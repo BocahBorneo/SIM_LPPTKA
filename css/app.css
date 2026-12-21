@@ -556,3 +556,96 @@ body:not(.sidebar-tutup) #sidebar{transform:translateX(0)}
 .btn-outline{background:#fff;border:1px solid var(--border);color:var(--text)}
 .btn-outline:hover{border-color:var(--emerald);color:var(--emerald)}
 .sh-rekap-gagal{max-width:160px;font-size:.78rem;line-height:1.35;color:#b91c1c}
+
+/* ===================== v1.8.0 — Kartu Identitas & Presensi Kegiatan ===================== */
+.badge-pill.abu{background:#F1F5F9;color:#475569}
+
+/* Kartu identitas LPPTKA-BKPRMI (ukuran kartu ATM: 85,6 × 54 mm) */
+.idcard-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px;margin-bottom:16px}
+.idcard{position:relative;background:#fff;border:1px solid var(--border);border-radius:14px;overflow:hidden;box-shadow:var(--shadow);display:flex;flex-direction:column;aspect-ratio:85.6/54;max-width:420px;width:100%}
+.idcard-kepala{display:flex;align-items:center;gap:8px;padding:8px 12px;background:linear-gradient(135deg,#0B1220,#0F6B4F);color:#fff}
+.idcard-logo{width:28px;height:28px;border-radius:50%;border:1.5px solid var(--gold);display:grid;place-items:center;font-size:.9rem;color:var(--gold);flex:0 0 auto}
+.idcard-inst{display:flex;flex-direction:column;line-height:1.1;min-width:0}
+.idcard-inst strong{font-family:Poppins,sans-serif;font-size:.78rem;letter-spacing:.03em;white-space:nowrap}
+.idcard-inst small{font-size:.55rem;color:#CBD5E1;letter-spacing:.12em}
+.idcard-jenis{margin-left:auto;font-size:.52rem;font-weight:700;letter-spacing:.06em;background:rgba(212,160,23,.22);color:var(--gold);border:1px solid rgba(212,160,23,.5);border-radius:999px;padding:2px 7px;white-space:nowrap}
+.idcard-isi{flex:1;display:flex;align-items:center;gap:10px;padding:8px 12px;min-height:0}
+.idcard-foto{width:44px;height:44px;border-radius:50%;background:#ECFDF5;color:var(--emerald);font-family:Poppins,sans-serif;font-weight:700;font-size:.95rem;display:grid;place-items:center;flex:0 0 auto;border:1.5px solid #A7F3D0}
+.idcard-data{flex:1;min-width:0}
+.idcard-data h4{margin:0 0 3px;font-family:Poppins,sans-serif;font-size:.8rem;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.idcard-data dl{margin:0;display:flex;flex-direction:column;gap:1px}
+.idcard-data dl>div{display:flex;gap:4px;font-size:.56rem;line-height:1.25}
+.idcard-data dt{color:var(--muted);flex:0 0 58px}
+.idcard-data dd{margin:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.idcard-qr{width:74px;height:74px;flex:0 0 auto;background:#fff;border:1px solid var(--border);border-radius:8px;padding:3px;display:grid;place-items:center}
+.idcard-qr svg{width:100%;height:100%;display:block}
+.idcard-qr-muat{font-size:.5rem;color:var(--muted);text-align:center}
+.idcard-kaki{padding:4px 12px 6px;font-size:.5rem;color:var(--muted);border-top:1px solid #F1F5F9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+@media(max-width:480px){
+  .idcard-grid{grid-template-columns:1fr}
+  .idcard{max-width:100%}
+}
+
+@media print{
+  @page{size:A4;margin:8mm}
+  body.cetak-kartu{background:#fff !important}
+  body.cetak-kartu #sidebar,body.cetak-kartu #header-app,body.cetak-kartu #nav-bawah,
+  body.cetak-kartu .no-print,body.cetak-kartu .tab-pill,body.cetak-kartu .toast,body.cetak-kartu #bilah-muat{display:none !important}
+  body.cetak-kartu #app-shell{display:block !important}
+  body.cetak-kartu #main-wrap{display:block}
+  body.cetak-kartu #isi{padding:0}
+  body.cetak-kartu .hal-header{display:none}
+  body.cetak-kartu .idcard-grid{display:grid;grid-template-columns:repeat(2,86mm);gap:4mm;justify-content:start;margin:0}
+  body.cetak-kartu .idcard{width:86mm;max-width:none;aspect-ratio:85.6/54;box-shadow:none;break-inside:avoid;page-break-inside:avoid;border-color:#94A3B8}
+  body.cetak-kartu .idcard-qr{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+  body.cetak-kartu .idcard-kepala,body.cetak-kartu .idcard-logo,body.cetak-kartu .idcard-jenis,body.cetak-kartu .idcard-foto{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+
+/* Presensi Kegiatan */
+.pk-ringkas{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.mini-stat.pk-hadir strong{color:#16A34A}.mini-stat.pk-izin strong{color:#2563EB}.mini-stat.pk-sakit strong{color:#D97706}
+.pk-scan{margin-bottom:14px;border-top:3px solid var(--emerald)}
+.pk-kamera{display:flex;flex-direction:column;gap:8px;margin-bottom:10px}
+.pk-video{display:none;width:100%;max-width:420px;height:240px;object-fit:cover;border-radius:14px;background:#0B1220;border:1px solid var(--border)}
+.pk-video.pk-video-on{display:block}
+.pk-scan-status{font-size:.78rem;color:var(--muted)}
+.pk-scan-status.pk-scan-aktif{color:var(--emerald);font-weight:600}
+.pk-scan-status.galat{color:#DC2626}
+.pk-manual{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap}
+.pk-manual .bidang input{font-family:monospace;font-size:.8rem}
+.pk-filter{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.pk-filter .toolbar-cari{flex:1 1 220px}
+.pk-filter select{flex:0 1 190px;min-width:140px}
+.pk-daftar{display:flex;flex-direction:column;gap:8px}
+.pk-baris{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border:1px solid var(--border);border-radius:12px;background:#fff;transition:opacity .15s}
+.pk-baris.pk-warna-hadir{border-left:4px solid #16A34A;background:#F0FDF4}
+.pk-baris.pk-warna-izin{border-left:4px solid #2563EB;background:#EFF6FF}
+.pk-baris.pk-warna-sakit{border-left:4px solid #F59E0B;background:#FFFBEB}
+.pk-baris.pk-sibuk{opacity:.55}
+.pk-orang{display:flex;flex-direction:column;gap:1px;min-width:0;flex:1}
+.pk-orang strong{font-size:.9rem;line-height:1.25}
+.pk-tanda{font-size:.68rem;color:#B45309;font-weight:600}
+.pk-status{display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex:0 0 auto}
+.pk-badge{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.pk-badge small{font-size:.66rem}
+.pk-pil{min-width:52px;min-height:34px;font-weight:600}
+.pk-pil[data-s="Hadir"].aktif{background:#16A34A;color:#fff;border-color:#16A34A}
+.pk-pil[data-s="Izin"].aktif{background:#2563EB;color:#fff;border-color:#2563EB}
+.pk-pil[data-s="Sakit"].aktif{background:#F59E0B;color:#fff;border-color:#F59E0B}
+.pk-pil:disabled{opacity:.5;cursor:wait}
+
+@media(max-width:900px){
+  .pk-ringkas{grid-template-columns:repeat(2,1fr)}
+}
+@media(max-width:700px){
+  .pk-baris{flex-direction:column;align-items:stretch}
+  .pk-status{flex-direction:row;align-items:center;justify-content:space-between;flex-wrap:wrap}
+  .pk-pil{min-width:0;flex:1;min-height:42px;font-size:.8rem}
+  .pilih-status{flex:1;width:100%}
+  .pk-manual{align-items:stretch}
+  .pk-manual .btn{min-height:44px;width:100%}
+  .pk-video{max-width:none;height:220px}
+  .pk-filter select{flex:1 1 100%}
+  .pk-filter .toolbar-cari{flex:1 1 100%}
+}

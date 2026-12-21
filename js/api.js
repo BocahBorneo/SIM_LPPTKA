@@ -59,3 +59,37 @@ function pastikanXlsx(){
   }
   return _xlsxJanji;
 }
+
+/* Pustaka QR (qrcode-generator) & pemindai QR (jsQR) dimuat malas — hanya saat halaman
+   Kartu Identitas / Presensi Kegiatan dibuka, tidak memperlambat boot. */
+function pastikanQr(){
+  if(window.qrcode)return Promise.resolve(window.qrcode);
+  if(!window._qrJanji){
+    window._qrJanji=new Promise(function(ok,gagal){
+      var s=document.createElement("script");
+      s.src="js/vendor/qrcode.min.js?v="+(window.CONFIG&&CONFIG.APP_VERSI||"1");
+      s.onload=function(){ if(window.qrcode)ok(window.qrcode); else { window._qrJanji=null; gagal(new Error("Pustaka QR gagal dimuat.")); } };
+      s.onerror=function(){ window._qrJanji=null; gagal(new Error("Pustaka QR gagal dimuat. Periksa koneksi internet lalu coba lagi.")); };
+      document.head.appendChild(s);
+    });
+  }
+  return window._qrJanji;
+}
+function pastikanJsQR(){
+  if(window.jsQR)return Promise.resolve(window.jsQR);
+  if(!window._jsqrJanji){
+    window._jsqrJanji=new Promise(function(ok,gagal){
+      var s=document.createElement("script");
+      s.src="js/vendor/jsQR.min.js?v="+(window.CONFIG&&CONFIG.APP_VERSI||"1");
+      s.onload=function(){ if(window.jsQR)ok(window.jsQR); else { window._jsqrJanji=null; gagal(new Error("Pemindai QR gagal dimuat.")); } };
+      s.onerror=function(){ window._jsqrJanji=null; gagal(new Error("Pemindai QR gagal dimuat. Periksa koneksi internet lalu coba lagi.")); };
+      document.head.appendChild(s);
+    });
+  }
+  return window._jsqrJanji;
+}
+
+/* v1.8.0 — Kartu identitas & Presensi Kegiatan: tandai sebagai aksi BACA agar boleh di-batch.
+   presensi.kegiatan hasilnya tidak bergantung payload; presensi.daftar bergantung payload. */
+aksiBaca("master.kartu.list presensi.kegiatan");
+aksiBacaPay("presensi.daftar");

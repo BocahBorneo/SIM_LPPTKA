@@ -476,46 +476,200 @@
   };
 
   /* ============== PEMBAYARAN ============== */
-  Kom.crud({
-    id: 'sh-bayar', judul: 'Pembayaran Syahadah', sub: 'Catat dan verifikasi pembayaran peserta.', aksi: 'sh.bayar', simpan: 'sh.bayar.simpan',
-    idField: 'id_bayar', cari: 'Cari peserta / metode…', tambah: 'Pembayaran', namaItem: 'Pembayaran', bolehTambah: bolehUnit,
-    form: [{ name: 'id_registrasi', label: 'Peserta', wajib: true }, { name: 'nominal', label: 'Nominal (Rp)', type: 'number', wajib: true }],
-    kolom: [
-      { key: 'nama_sdm', label: 'Peserta', render: function (r) {
-        return '<strong>' + esc(r.nama_sdm || '-') + '</strong><br><small class="meta">' + esc(metaUnitAsal(r)) + '</small>';
-      } },
-      { key: 'nama_kecamatan', label: 'Kecamatan', render: function (r) { return esc(r.nama_kecamatan || '—'); } },
-      { key: 'nomor_unit', label: 'Unit', render: function (r) {
-        return esc(r.nomor_unit ? '[' + r.nomor_unit + '] ' + (r.nama_unit || '') : (r.nama_unit || '—'));
-      } },
-      { key: 'nominal', label: 'Nominal', render: function (r) { return 'Rp ' + Kom.angka(r.nominal || 0); } },
-      { key: 'tanggal_bayar', label: 'Tanggal', render: function (r) { return esc(Kom.tgl(r.tanggal_bayar)); } },
-      { key: 'metode', label: 'Metode', render: function (r) { return esc(r.metode || '-'); } },
-      { key: 'status', label: 'Status', render: function (r) { return Kom.status(r.status || 'Menunggu'); } }
-    ],
-    bukaForm: function (dataRow, mode, ctx, selesai) {
-      Q('sh.peserta', { q: '', hal: 1, ukuran: 100 }).then(function (res) {
-        if (ctx.basi()) return;
-        var peserta = (res && res.baris) || [];
-        var fields = [
-          { name: 'id_registrasi', label: 'Peserta', type: 'select', wajib: true, lebar: true,
-            opsi: peserta.map(function (x) { return { v: x.id_registrasi, t: labelPesertaOpsi(x) }; }) },
-          { name: 'nominal', label: 'Nominal (Rp)', type: 'number', wajib: true },
-          { name: 'tanggal_bayar', label: 'Tanggal Bayar', type: 'date', def: tanggalHariIni() },
-          { name: 'metode', label: 'Metode', type: 'select', opsi: [{ v: 'Transfer', t: 'Transfer' }, { v: 'Tunai', t: 'Tunai' }], def: 'Transfer' },
-          { name: 'status', label: 'Status', type: 'select', opsi: [{ v: 'Menunggu', t: 'Menunggu' }, { v: 'Lunas', t: 'Lunas' }], def: 'Menunggu' }
-        ];
-        Kom.modal({ judul: (mode === 'ubah' ? 'Ubah ' : 'Tambah ') + 'Pembayaran Syahadah', isi: Kom.form(fields, dataRow || {}), labelOk: 'Simpan',
-          onOk: function (form, mk) {
-            mk.form = form;
-            Kom.simpanModal({ simpan: 'sh.bayar.simpan', form: fields, idField: 'id_bayar', pesanSimpan: 'Pembayaran tersimpan.' }, mode, dataRow || {}, mk, Sesi.me() || {}, function () { if (selesai) selesai(); });
-          } });
-      }).catch(function (er) { Kom.toast(Kom.errMsg(er), 'galat'); });
-    },
-    atas: function () { return tab('sh-bayar'); }
-  });
+  /** Pilihan kecamatan untuk filter (wilayah dalam cakupan + kecamatan yang ada di data). */
+  function opsiKecamatanBayar(ref, baris) {
+    var map = {};
+    ((ref && ref.wilayah) || []).forEach(function (w) { map[w.id_kecamatan] = w.nama; });
+    (baris || []).forEach(function (r) { if (r.id_kecamatan && !map[r.id_kecamatan]) map[r.id_kecamatan] = r.nama_kecamatan || r.id_kecamatan; });
+    return Object.keys(map).map(function (k) { return { v: k, t: map[k] }; }).sort(function (a, b) { return String(a.t).localeCompare(String(b.t), 'id'); });
+  }
 
-  /* ============== ABSENSI ============== */
+  Halaman['sh-bayar'] = {
+    muat: function () {
+      return [['sh.bayar', { q: '', hal: 1, ukuran: 25, id_agenda_sh: '', id_kecamatan: '' }], ['sh.agenda', { hal: 1, ukuran: 40 }], ['ref.data', {}]];
+    },
+    render: function (ctx) {
+      siapkan(ctx);
+      var me = Sesi.me() || {};
+      var bisaCatat = bolehUnit(me);
+      var st = { q: '', hal: 1, ukuran: 25, agenda: '', kec: '', mode: 'terdaftar' };
+      var dataBayar = null, daftarKeg = null, agendas = [], ref = null;
+
+      function muat(paksa) {
+        var opt = paksa ? { paksa: true } : undefined;
+        var pay = { q: st.q, hal: st.hal, ukuran: st.ukuran, id_agenda_sh: st.agenda, id_kecamatan: st.kec };
+        var daftar = [Q('sh.bayar', pay, opt), Q('sh.agenda', { hal: 1, ukuran: 40 }, opt), Q('ref.data', {}, opt)];
+        if (st.mode === 'terdaftar') daftar.push(Q('sh.peserta', { q: '', hal: 1, ukuran: 100, id_agenda_sh: st.agenda, id_kecamatan: st.kec }, opt));
+        return Promise.all(daftar).then(function (r) {
+          if (ctx.basi()) return;
+          dataBayar = r[0] || { baris: [], total: 0 };
+          agendas = (r[1] && r[1].baris) || [];
+          ref = r[2] || {};
+          Kom.ref = ref;
+          daftarKeg = (st.mode === 'terdaftar' && r[3]) ? (r[3].baris || []) : [];
+          gambar();
+        }).catch(function (er) { if (!ctx.basi()) galatKartu(ctx, 'Pembayaran Syahadah', 'Catat dan verifikasi pembayaran peserta.', 'sh-bayar', er); });
+      }
+
+      function pilihanAgenda() {
+        var h = '<option value="">Semua agenda</option>';
+        agendas.forEach(function (a) {
+          h += '<option value="' + esc(a.id_agenda_sh) + '"' + (String(a.id_agenda_sh) === String(st.agenda) ? ' selected' : '') + '>' +
+            esc((a.judul || '-') + ' — Syahadah ' + romawi(a.level_syahadah) + ' (' + (a.periode || '') + ')') + '</option>';
+        });
+        return h;
+      }
+
+      function pilihanKec(baris) {
+        var opsi = opsiKecamatanBayar(ref, baris);
+        if (st.kec && !opsi.some(function (o) { return o.v === st.kec; })) opsi.unshift({ v: st.kec, t: st.kec });
+        return '<option value="">Semua kecamatan</option>' + opsi.map(function (o) {
+          return '<option value="' + esc(o.v) + '"' + (String(o.v) === String(st.kec) ? ' selected' : '') + '>' + esc(o.t) + '</option>';
+        }).join('');
+      }
+
+      function gambar() {
+        var h = kepala('Pembayaran Syahadah', 'Saring per agenda lalu per kecamatan untuk memproses pembayaran peserta yang terdaftar.', 'sh-bayar',
+          bisaCatat ? '<button type="button" class="btn btn-hijau" id="bayar-tambah">+ Catat Pembayaran</button>' : '');
+        h += '<div class="kartu">';
+        h += '<div class="toolbar">' +
+          '<div class="toolbar-cari"><span>⌕</span><input id="bayar-cari" type="search" placeholder="Cari nama / unit / metode…" value="' + esc(st.q) + '"/></div>' +
+          '<label class="bidang" style="min-width:220px;flex:1"><span>Filter agenda</span><select id="bayar-agenda" class="filter-pilih">' + pilihanAgenda() + '</select></label>' +
+          '<label class="bidang" style="min-width:170px"><span>Filter kecamatan</span><select id="bayar-kec" class="filter-pilih">' + pilihanKec((dataBayar && dataBayar.baris) || []) + '</select></label>' +
+          '<button type="button" class="btn btn-ghost" id="btn-segar">↻ Segarkan</button>' +
+          '</div>';
+        /* Ringkasan per kecamatan pada agenda terpilih (dari data peserta terdaftar). */
+        if (st.mode === 'terdaftar') {
+          var perKec = {};
+          daftarKeg.forEach(function (p) {
+            var k = p.id_kecamatan || '';
+            if (!perKec[k]) perKec[k] = { id: k, nama: p.nama_kecamatan || k || 'Belum ditentukan', n: 0 };
+            perKec[k].n++;
+          });
+          var kunci = Object.keys(perKec).sort(function (a, b) { return String(perKec[a].nama).localeCompare(String(perKec[b].nama), 'id'); });
+          if (kunci.length) {
+            h += '<div class="pr-ringkas">' + kunci.map(function (k) {
+              var x = perKec[k];
+              var aktif = String(st.kec) === String(x.id);
+              return '<button type="button" class="pil-status' + (aktif ? ' aktif' : '') + '" data-kec="' + esc(x.id) + '"' + (x.id ? '' : ' title="Kecamatan belum diketahui"' ) + '>' + esc(x.nama) + ' · ' + x.n + ' peserta</button>';
+            }).join('') + '</div>';
+          }
+        }
+        h += '</div>';
+
+        /* Tab: Peserta terdaftar (per agenda) vs Pembayaran tercatat. */
+        h += '<div class="tab-pill" style="margin-top:0"><button type="button" class="tab-tombol' + (st.mode === 'terdaftar' ? ' aktif' : '') + '" data-mode="terdaftar">Peserta terdaftar' + (st.agenda ? '' : ' (pilih agenda)') + '</button>' +
+          '<button type="button" class="tab-tombol' + (st.mode === 'catat' ? ' aktif' : '') + '" data-mode="catat">Pembayaran tercatat</button></div>';
+
+        if (st.mode === 'terdaftar') {
+          if (!st.agenda) {
+            h += kosongKartu('Pilih agenda terlebih dahulu', 'Daerah «Filter agenda» di atas memuat nama/judul agenda. Setelah dipilih, daftar peserta yang terdaftar pada agenda tersebut tampil di sini (bisa disaring lagi per kecamatan).');
+            ctx.el.innerHTML = h;
+          } else {
+            var rows = daftarKeg;
+            h += '<div class="table-wrap"><table class="tabel"><thead><tr><th>Peserta</th><th>Kecamatan</th><th>Unit (No)</th><th>Level</th><th>Status Bayar</th><th>Status Peserta</th>' + (bisaCatat ? '<th class="kolom-aksi">AKSI</th>' : '') + '</tr></thead><tbody>';
+            if (!rows.length) h += selKosong(bisaCatat ? 7 : 6, 'Belum ada peserta terdaftar', 'Tidak ada peserta yang cocok dengan agenda/kecamatan ini. Daftarkan lewat menu Pendaftaran.');
+            rows.forEach(function (r, i) {
+              h += '<tr><td><strong>' + esc(r.nama_sdm || '-') + '</strong></td>' +
+                '<td>' + esc(r.nama_kecamatan || '—') + '</td>' +
+                '<td>' + esc(r.nomor_unit ? '[' + r.nomor_unit + '] ' + (r.nama_unit || '') : (r.nama_unit || '—')) + '</td>' +
+                '<td>Syahadah ' + esc(romawi(r.level_syahadah)) + '</td>' +
+                '<td>' + Kom.badge(r.status_bayar || 'Belum', r.status_bayar === 'Lunas' ? 'hijau' : 'amber') + '</td>' +
+                '<td>' + Kom.status(r.status) + '</td>' +
+                (bisaCatat ? '<td class="kolom-aksi"><button type="button" class="btn btn-kecil btn-hijau" data-bayar="' + i + '">Rp Catat</button></td>' : '') +
+                '</tr>';
+            });
+            h += '</tbody></table></div><p class="meta">' + Kom.angka(rows.length) + ' peserta terdaftar ditampilkan (maks. 100 baris terbaru sesuai filter).</p>';
+            ctx.el.innerHTML = h;
+          }
+        } else {
+          var rowsB = (dataBayar && dataBayar.baris) || [], totalB = (dataBayar && dataBayar.total) || rowsB.length;
+          h += '<div class="table-wrap"><table class="tabel"><thead><tr><th>Peserta</th><th>Agenda</th><th>Kecamatan</th><th>Unit (No)</th><th>Nominal</th><th>Tanggal</th><th>Metode</th><th>Status</th>' + (bisaCatat ? '<th class="kolom-aksi">AKSI</th>' : '') + '</tr></thead><tbody>';
+          if (!rowsB.length) h += selKosong(bisaCatat ? 9 : 8, 'Belum ada pembayaran', 'Catat pembayaran lewat tombol «+ Catat Pembayaran» atau dari tab «Peserta terdaftar».');
+          rowsB.forEach(function (r, i) {
+            h += '<tr><td><strong>' + esc(r.nama_sdm || '-') + '</strong><br><small class="meta">' + esc(metaUnitAsal(r)) + '</small></td>' +
+              '<td>' + esc(r.judul_agenda || '—') + '</td>' +
+              '<td>' + esc(r.nama_kecamatan || '—') + '</td>' +
+              '<td>' + esc(r.nomor_unit ? '[' + r.nomor_unit + '] ' + (r.nama_unit || '') : (r.nama_unit || '—')) + '</td>' +
+              '<td>Rp ' + Kom.angka(r.nominal || 0) + '</td><td>' + esc(Kom.tgl(r.tanggal_bayar)) + '</td><td>' + esc(r.metode || '-') + '</td>' +
+              '<td>' + Kom.status(r.status || 'Menunggu') + '</td>' +
+              (bisaCatat ? '<td class="kolom-aksi"><button type="button" class="btn btn-kecil btn-ghost" data-edit-bayar="' + i + '">✎ Ubah</button></td>' : '') +
+              '</tr>';
+          });
+          h += '</tbody></table></div>';
+          var hal = (dataBayar && dataBayar.hal) || 1, uk = (dataBayar && dataBayar.ukuran) || 25;
+          var halMax = Math.max(1, Math.ceil(totalB / uk));
+          h += '<div class="tabel-kaki"><span>Menampilkan ' + (totalB ? ((hal - 1) * uk + 1) : 0) + '–' + Math.min(totalB, hal * uk) + ' dari ' + Kom.angka(totalB) + ' data</span><div class="pagina">' +
+            '<button type="button" class="btn btn-kecil btn-ghost" data-hal="' + Math.max(1, hal - 1) + '"' + (hal <= 1 ? ' disabled' : '') + '>‹</button>' +
+            '<span class="pagina-info">Hal ' + hal + ' / ' + halMax + '</span>' +
+            '<button type="button" class="btn btn-kecil btn-ghost" data-hal="' + Math.min(halMax, hal + 1) + '"' + (hal >= halMax ? ' disabled' : '') + '>›</button></div></div>';
+          ctx.el.innerHTML = h;
+        }
+      }
+
+      function bukaFormBayar(dataRow, mode) {
+        /* Muat peserta (terdaftar) untuk pilihan dropdown — sekali panggilan, ikut filter agenda/kecamatan. */
+        Q('sh.peserta', { q: '', hal: 1, ukuran: 100, id_agenda_sh: st.agenda, id_kecamatan: st.kec }).then(function (res) {
+          if (ctx.basi()) return;
+          var peserta = (res && res.baris) || [];
+          var fields = [
+            { name: 'id_registrasi', label: 'Peserta', type: 'select', wajib: true, lebar: true,
+              opsi: peserta.map(function (x) { return { v: x.id_registrasi, t: labelPesertaOpsi(x) }; }) },
+            { name: 'nominal', label: 'Nominal (Rp)', type: 'number', wajib: true },
+            { name: 'tanggal_bayar', label: 'Tanggal Bayar', type: 'date', def: tanggalHariIni() },
+            { name: 'metode', label: 'Metode', type: 'select', opsi: [{ v: 'Transfer', t: 'Transfer' }, { v: 'Tunai', t: 'Tunai' }], def: 'Transfer' },
+            { name: 'status', label: 'Status', type: 'select', opsi: [{ v: 'Menunggu', t: 'Menunggu' }, { v: 'Lunas', t: 'Lunas' }], def: mode === 'ubah' ? undefined : 'Menunggu' }
+          ];
+          if (mode === 'ubah' && dataRow) { dataRow = Object.assign({}, dataRow, { tanggal_bayar: String(dataRow.tanggal_bayar || '').slice(0, 10) }); }
+          Kom.modal({ judul: (mode === 'ubah' ? 'Ubah ' : 'Tambah ') + 'Pembayaran Syahadah', isi: Kom.form(fields, dataRow || {}), labelOk: 'Simpan',
+            onOk: function (form, mk) {
+              mk.form = form;
+              Kom.simpanModal({ simpan: 'sh.bayar.simpan', form: fields, idField: 'id_bayar', pesanSimpan: 'Pembayaran tersimpan.' }, mode, dataRow || {}, mk, me, function () { Kom.segar(); muat(true); });
+            } });
+        }).catch(function (er) { Kom.toast(Kom.errMsg(er), 'galat'); });
+      }
+
+      ctx.on('#bayar-cari', 'input', debounce(function (e, t) { st.q = t.value; st.hal = 1; muat(true); }, 300));
+      ctx.on('#bayar-agenda', 'change', function (e, t) { st.agenda = t.value; st.hal = 1; muat(true); });
+      ctx.on('#bayar-kec', 'change', function (e, t) { st.kec = t.value; st.hal = 1; muat(true); });
+      ctx.on('#btn-segar', 'click', function () { muat(true); });
+      ctx.on('[data-mode]', 'click', function (e, t) { st.mode = t.getAttribute('data-mode'); st.hal = 1; muat(true); });
+      ctx.on('[data-kec]', 'click', function (e, t) {
+        var v = t.getAttribute('data-kec') || '';
+        st.kec = (String(st.kec) === String(v)) ? '' : v;
+        st.hal = 1; muat(true);
+      });
+      ctx.on('#bayar-tambah', 'click', function () { bukaFormBayar(null, 'tambah'); });
+      ctx.on('[data-bayar]', 'click', function (e, t) {
+        var r = daftarKeg[Number(t.getAttribute('data-bayar'))];
+        if (!r) return;
+        /* Buka form langsung lewat pengisian awal: nama peserta dipilih otomatis. */
+        Q('sh.peserta', { q: '', hal: 1, ukuran: 100, id_agenda_sh: st.agenda, id_kecamatan: st.kec }).then(function (res) {
+          if (ctx.basi()) return;
+          var peserta = (res && res.baris) || [];
+          var fields = [
+            { name: 'id_registrasi', label: 'Peserta', type: 'select', wajib: true, lebar: true,
+              opsi: peserta.map(function (x) { return { v: x.id_registrasi, t: labelPesertaOpsi(x) }; }) },
+            { name: 'nominal', label: 'Nominal (Rp)', type: 'number', wajib: true },
+            { name: 'tanggal_bayar', label: 'Tanggal Bayar', type: 'date', def: tanggalHariIni() },
+            { name: 'metode', label: 'Metode', type: 'select', opsi: [{ v: 'Transfer', t: 'Transfer' }, { v: 'Tunai', t: 'Tunai' }], def: 'Transfer' },
+            { name: 'status', label: 'Status', type: 'select', opsi: [{ v: 'Menunggu', t: 'Menunggu' }, { v: 'Lunas', t: 'Lunas' }], def: 'Menunggu' }
+          ];
+          Kom.modal({ judul: 'Catat Pembayaran — ' + (r.nama_sdm || ''), isi: Kom.form(fields, { id_registrasi: r.id_registrasi }), labelOk: 'Simpan',
+            onOk: function (form, mk) {
+              mk.form = form;
+              Kom.simpanModal({ simpan: 'sh.bayar.simpan', form: fields, idField: 'id_bayar', pesanSimpan: 'Pembayaran tersimpan.' }, 'tambah', {}, mk, me, function () { Kom.segar(); muat(true); });
+            } });
+        }).catch(function (er) { Kom.toast(Kom.errMsg(er), 'galat'); });
+      });
+      ctx.on('[data-edit-bayar]', 'click', function (e, t) {
+        var r = ((dataBayar && dataBayar.baris) || [])[Number(t.getAttribute('data-edit-bayar'))];
+        if (r) bukaFormBayar(r, 'ubah');
+      });
+      ctx.on('[data-hal]', 'click', function (e, t) { if (t.disabled) return; st.hal = Number(t.getAttribute('data-hal')) || 1; muat(true); });
+      return muat(false);
+    }
+  };
   Halaman['sh-absensi'] = {
     muat: function () { return [['sh.agenda', { hal: 1, ukuran: 30 }]]; },
     render: function (ctx) {
