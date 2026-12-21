@@ -554,13 +554,18 @@
         h += '<div class="kartu kartu-form"><h3>Kredensial Layanan</h3><form id="form-rah"><div class="form-grid">' +
           '<label class="bidang"><span>FONNTE_TOKEN (tersamar: ' + esc((info.fonnte && info.fonnte.tampil) || 'belum diatur') + ')</span><input name="FONNTE_TOKEN" type="password" placeholder="Kosongkan bila tidak diubah" autocomplete="off"/></label>' +
           '<label class="bidang"><span>GOOGLE_CLIENT_ID</span><input name="GOOGLE_CLIENT_ID" value="' + esc(info.google_client_id || '') + '"/></label>' +
+          '<label class="bidang"><span>ANTHROPIC_API_KEY — Asisten AI (tersamar: ' + esc((info.anthropic && info.anthropic.tampil) || 'belum diatur') + ')</span><input name="ANTHROPIC_API_KEY" type="password" placeholder="Kosongkan bila tidak diubah" autocomplete="off"/></label>' +
+          '<label class="bidang"><span>AI_MODEL (opsional)</span><input name="AI_MODEL" value="' + esc(info.ai_model || 'claude-sonnet-4-20250514') + '" placeholder="claude-sonnet-4-20250514"/></label>' +
           '</div><div class="modal-aksi"><button type="submit" class="btn btn-hijau">Simpan Kredensial</button></div></form>' +
           '<p class="meta">Gunakan nilai <code>__HAPUS__</code> untuk menghapus sebuah kredensial. Rahasia hanya disimpan di Script Properties.</p></div>';
         ctx.el.innerHTML = h;
         ctx.on('#form-rah', 'submit', function (e, f) {
           e.preventDefault();
           var fd = new FormData(f), data = {};
-          ['FONNTE_TOKEN', 'GOOGLE_CLIENT_ID'].forEach(function (k) { var v = fd.get(k); if (v) data[k] = v; });
+          ['FONNTE_TOKEN', 'GOOGLE_CLIENT_ID', 'ANTHROPIC_API_KEY', 'AI_MODEL'].forEach(function (k) {
+            var v = fd.get(k);
+            if (v !== null && v !== undefined && String(v) !== '') data[k] = v;
+          });
           T('pengaturan.rahasia.simpan', { data: data }, { lengkap: true }).then(function () { Kom.toast('Kredensial tersimpan.'); Kom.segar(); }).catch(function (er) { Kom.toast(Kom.errMsg(er), 'galat'); });
         });
       });

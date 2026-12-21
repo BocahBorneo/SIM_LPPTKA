@@ -672,3 +672,25 @@ button.kartu-kec.aktif{border-color:var(--emerald);box-shadow:0 0 0 2px rgba(22,
   .pk-filter select{flex:1 1 100%}
   .pk-filter .toolbar-cari{flex:1 1 100%}
 }
+
+/* —— Asisten AI —— */
+.asisten-wrap{display:flex;flex-direction:column;min-height:calc(100vh - 140px);max-height:calc(100vh - 120px);gap:12px}
+.asisten-log{flex:1;overflow-y:auto;padding:12px 8px;background:var(--surface);border:1px solid var(--border);border-radius:12px;display:flex;flex-direction:column;gap:10px}
+.asisten-baris{display:flex;flex-direction:column;max-width:92%}
+.asisten-baris.asisten-user{align-self:flex-end;align-items:flex-end}
+.asisten-baris.asisten-bot{align-self:flex-start}
+.asisten-baris small{font-size:.68rem;color:var(--muted);margin-bottom:3px;font-weight:600}
+.asisten-bubble{padding:10px 14px;border-radius:12px;font-size:.88rem;line-height:1.5;word-break:break-word}
+.asisten-user .asisten-bubble{background:var(--emerald);color:#fff;border-bottom-right-radius:4px}
+.asisten-bot .asisten-bubble{background:#fff;border:1px solid var(--border);border-bottom-left-radius:4px}
+.asisten-bubble code{font-size:.82em;background:rgba(0,0,0,.06);padding:1px 4px;border-radius:4px}
+.asisten-ketat .kartu{border-color:#FCD34D;background:#FFFBEB}
+.asisten-saran{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:4px}
+.btn-saran{font-size:.78rem;padding:6px 12px;border-radius:999px;border:1px solid var(--border);background:#fff;color:var(--text);cursor:pointer}
+.btn-saran:hover{border-color:var(--emerald);color:var(--emerald)}
+.asisten-form textarea{min-height:72px}
+.asisten-form .modal-aksi{align-items:flex-end}
+@media(max-width:700px){
+  .asisten-wrap{max-height:none;min-height:60vh}
+  .asisten-baris{max-width:100%}
+}

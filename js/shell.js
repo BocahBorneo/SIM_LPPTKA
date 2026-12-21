@@ -1,6 +1,6 @@
 var Shell = {
   IKON: {
-    grid: '▦', database: '◫', book: '◈', award: '★', medal: '◆', users: '◎', wallet: '◉',
+    grid: '▦', chat: '💬', database: '◫', book: '◈', award: '★', medal: '◆', users: '◎', wallet: '◉',
     trophy: '♛', file: '▤', doc: '▣', bell: '◐', settings: '⚙'
   },
 

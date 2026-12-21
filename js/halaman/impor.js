@@ -1,8 +1,8 @@
 /** Halaman Impor Data Massal (Master Data) — unggah CSV / tempel dari Excel */
 (function () {
   var MODUL = [
-    { id: 'santri', label: 'Data Santri', aksi: 'impor.santri', ikon: '👥', ket: 'Kunci unik: NIS + Unit (atau Nama + Unit bila NIS kosong). Kolom wajib: Nama, Unit. NIS kosong → otomatis per kecamatan (NIS-TMR-0001).' },
-    { id: 'ustadz', label: 'Data Ustadz/ah', aksi: 'impor.ustadz', ikon: '🎓', ket: 'Kunci unik: Nomor Induk (atau Email+Nama). Kolom wajib: Nama, Unit. Nomor Induk kosong → otomatis per kecamatan (NIU-TMR-0001).' },
+    { id: 'santri', label: 'Data Santri', aksi: 'impor.santri', ikon: '👥', ket: 'Kunci unik: NIS + Unit (atau Nama + Unit). Wajib: Nama + Unit (nomor atau nama unit). Isi kolom Kecamatan jika nama unit sama di kecamatan berbeda. NIS kosong → otomatis per kecamatan.' },
+    { id: 'ustadz', label: 'Data Ustadz/ah', aksi: 'impor.ustadz', ikon: '🎓', ket: 'Kunci unik: Nomor Induk + Unit (atau Nama + Unit). Wajib: Nama + Unit. Isi Nomor Unit dan/atau Kecamatan bila ada unit bernama sama di kecamatan lain. Nomor Induk kosong → otomatis per kecamatan.' },
     { id: 'unit', label: 'Data Unit', aksi: 'impor.unit', ikon: '🏫', ket: 'Kunci unik: Nomor Unit. Kolom wajib: Nomor Unit, Nama Unit, Kecamatan.' }
   ];
 
