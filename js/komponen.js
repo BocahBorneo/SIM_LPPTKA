@@ -349,6 +349,8 @@ var Kom = {
               if (a.setelah) a.setelah(rr.data || {}, r);
             }).catch(function (er) { t.disabled = false; Kom.toast(Kom.errMsg(er), 'galat'); });
           });
+
+          if (cfg.pasang) cfg.pasang(ctx, { st: st, me: me, ref: ref, pm: pm, muat: function () { muat(true); } });
         }
 
         function bukaForm(dataRow, mode) {

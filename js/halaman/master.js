@@ -13,6 +13,23 @@ Halaman.sdm = { render: function () { location.hash = '#/ustadz'; } };
  * Aksi baris "Hapus" — hanya Super Admin.
  * Backend menolak bila data masih dipakai (mis. unit masih punya ustadz/santri).
  */
+/** Guru keluar — nonaktifkan saja (tanpa hapus baris SDM). */
+function nonaktifkanUstadz_() {
+  return {
+    label: 'Nonaktifkan', kelas: 'btn-ghost',
+    tampil: function (r, me) {
+      if (!me || ['super_admin', 'pengurus_kota', 'supervisi_kec', 'kepala_unit', 'admin_unit'].indexOf(me.role) < 0) return false;
+      return String((r && r.status_aktif) || 'Aktif').toLowerCase() === 'aktif';
+    },
+    konfirmasi: function (r) {
+      return 'Tandai "' + (r.nama || '') + '" sebagai sudah tidak aktif?\n\nData tidak dihapus dari sistem. Untuk merapikan nomor induk yang terlewat, gunakan tombol Reset nomor induk.';
+    },
+    aksi: 'master.sdm.nonaktifkan',
+    payload: function (r) { return { id_sdm: r.id_sdm }; },
+    pesan: function () { return 'Ustadz/ah ditandai sudah tidak aktif.'; }
+  };
+}
+
 function hapusMaster_(tab, idField, label) {
   return {
     label: 'Hapus', kelas: 'btn-ghost',
@@ -90,11 +107,63 @@ Kom.crud({
 /* —— Ustadz/ah (data SDM / Guru) —— */
 Kom.crud({
   id: 'ustadz', judul: 'Master Data & Wilayah', namaItem: 'Ustadz/ah', cari: 'Cari nama / nomor induk / jabatan / unit…', tambah: 'Tambah Ustadz/ah',
-  sub: 'Data Ustadz/ah pengajar unit TKA/TPA/TPQ — termasuk nomor induk, jabatan (Kepala Unit, Pengurus, Supervisi, Munaqish), dan status aktif.',
+  sub: 'Data Ustadz/ah pengajar unit TKA/TPA/TPQ. Guru yang keluar cukup dinonaktifkan (bukan dihapus). Reset nomor induk per kecamatan bila ada nomor yang terlewat.',
   aksi: 'master.sdm.list', simpan: 'master.sdm.simpan',
   bolehTambah: function (me) { return ['super_admin', 'pengurus_kota', 'supervisi_kec', 'kepala_unit', 'admin_unit'].indexOf(me.role) >= 0; },
   filter: Kom.filterKecCrud,
-  aksiBaris: [hapusMaster_('SDM', 'id_sdm', 'Ustadz/ah')],
+  aksiBaris: [nonaktifkanUstadz_()],
+  tombolAtas: function (me) {
+    if (!me || ['super_admin', 'pengurus_kota', 'supervisi_kec'].indexOf(me.role) < 0) return '';
+    return '<button type="button" class="btn btn-ghost" id="btn-reset-niu" title="Penomoran ulang NIU per kecamatan">↻ Reset nomor induk</button>';
+  },
+  pasang: function (ctx, api) {
+    ctx.on('#btn-reset-niu', 'click', function () {
+      var st = api.st;
+      var me = api.me;
+      var idKec = st.filter || (me.id_kecamatan || '');
+      if (!idKec) {
+        Kom.toast('Pilih kecamatan dulu (klik kartu kecamatan di atas tabel).', 'info');
+        return;
+      }
+      T('master.sdm.reset_nomor.preview', { id_kecamatan: idKec }, { lengkap: true }).then(function (pv) {
+        var d = pv.data || {};
+        var baris = d.baris || [];
+        if (!baris.length) {
+          Kom.toast('Tidak ada data ustadz/ah di kecamatan ini.', 'info');
+          return;
+        }
+        var tabel = '<p><strong>' + esc(d.nama_kecamatan || idKec) + '</strong> — ' + baris.length + ' orang, ' +
+          (d.akan_diubah || 0) + ' nomor akan berubah.</p>' +
+          '<p class="meta">Urutan: aktif dulu, lalu sudah tidak aktif; di dalamnya diurut nama. Riwayat presensi lama tetap menyimpan nomor lama.</p>' +
+          '<div class="table-wrap impor-galat" style="max-height:220px"><table class="tabel"><thead><tr><th>Nama</th><th>Status</th><th>Lama</th><th>Baru</th></tr></thead><tbody>' +
+          baris.slice(0, 80).map(function (b) {
+            return '<tr><td>' + esc(b.nama) + '</td><td>' + esc(b.status_aktif) + '</td><td><code>' + esc(b.nomor_lama || '—') + '</code></td><td><code>' + esc(b.nomor_baru) + '</code></td></tr>';
+          }).join('') +
+          (baris.length > 80 ? '<tr><td colspan="4" class="meta">…dan ' + (baris.length - 80) + ' baris lainnya</td></tr>' : '') +
+          '</tbody></table></div>' +
+          '<label class="impor-cek" style="margin-top:12px"><input type="checkbox" id="reset-niu-ok"/> Saya mengerti nomor induk akan diubah sesuai pratinjau.</label>';
+        Kom.modal({
+          judul: 'Reset nomor induk ustadz/ah',
+          isi: tabel,
+          labelOk: 'Jalankan reset',
+          onOk: function (form, mk) {
+            var ok = form.querySelector('#reset-niu-ok');
+            if (!ok || !ok.checked) {
+              Kom.toast('Centang konfirmasi terlebih dahulu.', 'galat');
+              return false;
+            }
+            mk.tutup();
+            T('master.sdm.reset_nomor.jalankan', { id_kecamatan: idKec, konfirmasi: true }, { lengkap: true }).then(function (r) {
+              var x = r.data || {};
+              Kom.toast('Reset selesai: ' + (x.diubah || 0) + ' nomor diperbarui (' + (x.kode_kecamatan || '') + ').');
+              Kom.segar();
+              api.muat();
+            }).catch(function (er) { Kom.toast(Kom.errMsg(er), 'galat'); });
+          }
+        });
+      }).catch(function (er) { Kom.toast(Kom.errMsg(er), 'galat'); });
+    });
+  },
   kolom: [
     { key: 'nomor_induk', label: 'No. Induk', lebar: '110px', render: function (r) { return r.nomor_induk ? '<strong>' + esc(r.nomor_induk) + '</strong>' : '<span class="meta">—</span>'; } },
     { key: 'nama', label: 'Nama Ustadz/ah', render: function (r) { return '<strong>' + esc(r.nama) + '</strong>' + (r.telepon ? '<br><small>' + esc(r.telepon) + '</small>' : ''); } },
@@ -104,7 +173,11 @@ Kom.crud({
     { key: 'id_kecamatan', label: 'Kecamatan', render: function (r, pm) { return Kom.badge(r.nama_kecamatan || pm.kec[r.id_kecamatan] || '-', 'biru'); } },
     { key: 'id_unit', label: 'Unit', render: function (r, pm) { return esc(r.nama_unit || pm.unit[r.id_unit] || '-'); } },
     { key: 'email', label: 'Email', render: function (r) { return esc(r.email || '-'); } },
-    { key: 'status_aktif', label: 'Status', render: function (r) { return Kom.status(r.status_aktif || 'Aktif'); } }
+    { key: 'status_aktif', label: 'Status', render: function (r) {
+      var s = String(r.status_aktif || 'Aktif');
+      var label = s.toLowerCase() === 'nonaktif' ? 'Sudah tidak aktif' : s;
+      return Kom.status(label);
+    } }
   ],
   form: [
     { name: 'nama', label: 'Nama Lengkap Ustadz/ah', wajib: true, lebar: true, placeholder: 'mis. Ust. H. Ahmad Fauzi' },
@@ -114,7 +187,7 @@ Kom.crud({
     { name: 'id_unit', label: 'Unit', type: 'select', opsi: function (ref) { return Kom.opsiUnit(ref); } },
     { name: 'telepon', label: 'Telepon / HP / WA' },
     { name: 'email', label: 'Email (untuk akun login Google)', type: 'email', lebar: true, placeholder: 'nama@gmail.com' },
-    { name: 'status_aktif', label: 'Status', type: 'select', opsi: [{ v: 'Aktif', t: 'Aktif' }, { v: 'Nonaktif', t: 'Nonaktif' }], def: 'Aktif' }
+    { name: 'status_aktif', label: 'Status', type: 'select', opsi: [{ v: 'Aktif', t: 'Aktif' }, { v: 'Nonaktif', t: 'Sudah tidak aktif' }], def: 'Aktif' }
   ],
   atas: function (res, me, ref, pm, st) {
     return tabMaster_('ustadz') + Kom.gridKec(ref, { metrik: 'sdm', aktif: st && st.filter });
