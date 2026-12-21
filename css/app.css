@@ -215,9 +215,17 @@ body:not(.sidebar-tutup) #sidebar{transform:translateX(0)}
 .tab-pill button{padding:8px 16px;border-radius:999px;border:1px solid var(--border);background:#fff;font-size:.8rem;cursor:pointer}
 .tab-pill button.aktif{background:var(--emerald);color:#fff;border-color:var(--emerald)}
 .grid-kec{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
-.kartu-kec{padding:14px;border-radius:14px;border:1px solid var(--border);background:#fff}
+.kartu-kec{padding:14px;border-radius:14px;border:1px solid var(--border);background:#fff;text-align:left;width:100%;cursor:pointer;font:inherit;color:inherit;transition:border-color .15s,box-shadow .15s,transform .1s}
+button.kartu-kec:hover{border-color:#94A3B8;box-shadow:0 4px 14px rgba(15,23,42,.08)}
+button.kartu-kec.aktif{border-color:var(--emerald);box-shadow:0 0 0 2px rgba(22,163,74,.2);background:linear-gradient(180deg,#F0FDF4,#fff)}
 .kartu-kec dt{font-size:.65rem;color:var(--muted);text-transform:uppercase}
 .kartu-kec dd{margin:4px 0 0;font-family:Poppins,sans-serif;font-weight:600}
+.kartu-kec-jumlah{margin:10px 0 0;font-size:.72rem;color:var(--muted);display:flex;align-items:baseline;gap:6px}
+.kartu-kec-jumlah strong{font-family:Poppins,sans-serif;font-size:1.15rem;color:var(--emerald);line-height:1}
+.logo-img{width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block}
+.login-logo-ring .logo-img{border-radius:50%}
+.sb-logo{overflow:hidden;padding:0}
+.sb-logo .logo-img{border-radius:50%}
 
 @media(max-width:1200px){.kpi-grid{grid-template-columns:repeat(3,1fr)}.grid-3{grid-template-columns:1fr}.grid-kec{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:900px){.login-split{grid-template-columns:1fr}.login-panel{display:none}#btn-menu{display:inline}.kpi-grid{grid-template-columns:1fr 1fr}.grid-2{grid-template-columns:1fr}body:not(.sidebar-tutup) #sidebar{transform:translateX(0);box-shadow:8px 0 24px #0005}}
@@ -562,14 +570,19 @@ body:not(.sidebar-tutup) #sidebar{transform:translateX(0)}
 
 /* Kartu identitas LPPTKA-BKPRMI (ukuran kartu ATM: 85,6 × 54 mm) */
 .idcard-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px;margin-bottom:16px}
-.idcard{position:relative;background:#fff;border:1px solid var(--border);border-radius:14px;overflow:hidden;box-shadow:var(--shadow);display:flex;flex-direction:column;aspect-ratio:85.6/54;max-width:420px;width:100%}
-.idcard-kepala{display:flex;align-items:center;gap:8px;padding:8px 12px;background:linear-gradient(135deg,#0B1220,#0F6B4F);color:#fff}
-.idcard-logo{width:28px;height:28px;border-radius:50%;border:1.5px solid var(--gold);display:grid;place-items:center;font-size:.9rem;color:var(--gold);flex:0 0 auto}
+.idcard{position:relative;background:linear-gradient(145deg,#F8FAFC 0%,#FFF 42%,#ECFDF5 100%);border:1px solid #CBD5E1;border-radius:14px;overflow:hidden;box-shadow:0 8px 24px rgba(15,23,42,.1);display:flex;flex-direction:column;aspect-ratio:85.6/54;max-width:420px;width:100%}
+.idcard.terpilih-cetak{outline:2px solid var(--emerald);outline-offset:2px}
+.idcard-motif{position:absolute;inset:0;background:radial-gradient(circle at 100% 0%,rgba(15,107,79,.12),transparent 45%),radial-gradient(circle at 0% 100%,rgba(212,160,23,.1),transparent 40%);pointer-events:none}
+.idcard-pilih{position:absolute;top:6px;left:8px;z-index:3;display:flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:6px;background:rgba(255,255,255,.92);border:1px solid var(--border);cursor:pointer}
+.idcard-pilih input{margin:0;accent-color:var(--emerald)}
+.idcard-kepala{position:relative;z-index:1;display:flex;align-items:center;gap:8px;padding:8px 12px;background:linear-gradient(135deg,#0B1220 0%,#0F3D4F 55%,#0F6B4F 100%);color:#fff}
+.idcard-logo{width:32px;height:32px;border-radius:50%;border:1.5px solid var(--gold);display:grid;place-items:center;font-size:.9rem;color:var(--gold);flex:0 0 auto;overflow:hidden;background:rgba(0,0,0,.25)}
+.idcard-logo .idcard-logo-img{border-radius:50%}
 .idcard-inst{display:flex;flex-direction:column;line-height:1.1;min-width:0}
 .idcard-inst strong{font-family:Poppins,sans-serif;font-size:.78rem;letter-spacing:.03em;white-space:nowrap}
 .idcard-inst small{font-size:.55rem;color:#CBD5E1;letter-spacing:.12em}
 .idcard-jenis{margin-left:auto;font-size:.52rem;font-weight:700;letter-spacing:.06em;background:rgba(212,160,23,.22);color:var(--gold);border:1px solid rgba(212,160,23,.5);border-radius:999px;padding:2px 7px;white-space:nowrap}
-.idcard-isi{flex:1;display:flex;align-items:center;gap:10px;padding:8px 12px;min-height:0}
+.idcard-isi{position:relative;z-index:1;flex:1;display:flex;align-items:center;gap:10px;padding:8px 12px;min-height:0}
 .idcard-foto{width:44px;height:44px;border-radius:50%;background:#ECFDF5;color:var(--emerald);font-family:Poppins,sans-serif;font-weight:700;font-size:.95rem;display:grid;place-items:center;flex:0 0 auto;border:1.5px solid #A7F3D0}
 .idcard-data{flex:1;min-width:0}
 .idcard-data h4{margin:0 0 3px;font-family:Poppins,sans-serif;font-size:.8rem;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -577,10 +590,10 @@ body:not(.sidebar-tutup) #sidebar{transform:translateX(0)}
 .idcard-data dl>div{display:flex;gap:4px;font-size:.56rem;line-height:1.25}
 .idcard-data dt{color:var(--muted);flex:0 0 58px}
 .idcard-data dd{margin:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.idcard-qr{width:74px;height:74px;flex:0 0 auto;background:#fff;border:1px solid var(--border);border-radius:8px;padding:3px;display:grid;place-items:center}
+.idcard-qr{width:88px;height:88px;flex:0 0 auto;background:#fff;border:1px solid #94A3B8;border-radius:10px;padding:4px;display:grid;place-items:center;box-shadow:0 2px 8px rgba(15,23,42,.08)}
 .idcard-qr svg{width:100%;height:100%;display:block}
 .idcard-qr-muat{font-size:.5rem;color:var(--muted);text-align:center}
-.idcard-kaki{padding:4px 12px 6px;font-size:.5rem;color:var(--muted);border-top:1px solid #F1F5F9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.idcard-kaki{position:relative;z-index:1;padding:4px 12px 6px;font-size:.5rem;color:#64748B;border-top:1px solid rgba(148,163,184,.35);background:rgba(255,255,255,.72);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 @media(max-width:480px){
   .idcard-grid{grid-template-columns:1fr}
@@ -598,8 +611,18 @@ body:not(.sidebar-tutup) #sidebar{transform:translateX(0)}
   body.cetak-kartu .hal-header{display:none}
   body.cetak-kartu .idcard-grid{display:grid;grid-template-columns:repeat(2,86mm);gap:4mm;justify-content:start;margin:0}
   body.cetak-kartu .idcard{width:86mm;max-width:none;aspect-ratio:85.6/54;box-shadow:none;break-inside:avoid;page-break-inside:avoid;border-color:#94A3B8}
-  body.cetak-kartu .idcard-qr{print-color-adjust:exact;-webkit-print-color-adjust:exact}
-  body.cetak-kartu .idcard-kepala,body.cetak-kartu .idcard-logo,body.cetak-kartu .idcard-jenis,body.cetak-kartu .idcard-foto{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body.cetak-kartu .idcard-qr,body.cetak-kartu-pilih .idcard-qr{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+  body.cetak-kartu .idcard-kepala,body.cetak-kartu .idcard-logo,body.cetak-kartu .idcard-jenis,body.cetak-kartu .idcard-foto,
+  body.cetak-kartu-pilih .idcard-kepala,body.cetak-kartu-pilih .idcard-logo,body.cetak-kartu-pilih .idcard-jenis,body.cetak-kartu-pilih .idcard-foto{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body.cetak-kartu-pilih .idcard:not(.terpilih-cetak){display:none !important}
+  body.cetak-kartu-pilih .idcard-grid,body.cetak-kartu .idcard-grid{display:grid;grid-template-columns:repeat(2,86mm);gap:4mm;justify-content:start;margin:0}
+  body.cetak-kartu-pilih .idcard,body.cetak-kartu .idcard{width:86mm;max-width:none;aspect-ratio:85.6/54;box-shadow:none;break-inside:avoid;page-break-inside:avoid;border-color:#94A3B8}
+  body.cetak-kartu-pilih #sidebar,body.cetak-kartu-pilih #header-app,body.cetak-kartu-pilih #nav-bawah,
+  body.cetak-kartu-pilih .no-print,body.cetak-kartu-pilih .tab-pill,body.cetak-kartu-pilih .toast,body.cetak-kartu-pilih #bilah-muat{display:none !important}
+  body.cetak-kartu-pilih #app-shell{display:block !important}
+  body.cetak-kartu-pilih #main-wrap{display:block}
+  body.cetak-kartu-pilih #isi{padding:0}
+  body.cetak-kartu-pilih .hal-header{display:none}
 }
 
 /* Presensi Kegiatan */

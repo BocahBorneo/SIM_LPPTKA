@@ -8,7 +8,7 @@ Halaman.masuk = {
       ctx.el.innerHTML =
         '<div class="login-split">' +
         '<aside class="login-panel">' +
-        '<div class="login-logo-ring">☪</div>' +
+        '<div class="login-logo-ring">' + Kom.logo() + '</div>' +
         '<span class="login-salam">Assalamu\'alaikum, selamat datang</span>' +
         '<h1>' + esc(app) + '</h1>' +
         '<p class="tagline">Sistem Informasi Manajemen Terpadu • Bumi Paguntaka</p>' +

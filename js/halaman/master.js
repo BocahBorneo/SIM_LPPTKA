@@ -58,6 +58,7 @@ Kom.crud({
   aksi: 'master.unit.list', simpan: 'master.unit.simpan',
   bolehTambah: function (me) { return ['super_admin', 'pengurus_kota', 'supervisi_kec', 'kepala_unit', 'admin_unit'].indexOf(me.role) >= 0; },
   payloadList: function (me) { return {}; },
+  filter: Kom.filterKecCrud,
   aksiBaris: [hapusMaster_('Unit', 'id_unit', 'Unit')],
   kolom: [
     { key: 'nomor_unit', label: 'No. Unit', lebar: '110px', render: function (r) { return r.nomor_unit ? '<strong>' + esc(r.nomor_unit) + '</strong>' : '<span class="meta">—</span>'; } },
@@ -80,13 +81,8 @@ Kom.crud({
     { name: 'alamat', label: 'Alamat', lebar: true },
     { name: 'status', label: 'Status', type: 'select', opsi: [{ v: 'Aktif', t: 'Aktif' }, { v: 'Nonaktif', t: 'Nonaktif' }, { v: 'Cabang', t: 'Cabang' }], def: 'Aktif' }
   ],
-  atas: function (res, me, ref) {
-    var totalUnit = 0, totalSantri = 0;
-    var cards = (ref.wilayah || []).map(function (w) {
-      return '<div class="kartu-kec"><dt>Kecamatan</dt><dd>' + esc(w.nama) + '</dd>' +
-        '<div class="kartu-kec-garis"></div><small>' + esc(w.kode || '') + '</small></div>';
-    }).join('');
-    return tabMaster_('unit') + (cards ? '<div class="grid-kec">' + cards + '</div>' : '');
+  atas: function (res, me, ref, pm, st) {
+    return tabMaster_('unit') + Kom.gridKec(ref, { metrik: 'unit', aktif: st && st.filter });
   },
   idField: 'id_unit'
 });
@@ -97,6 +93,7 @@ Kom.crud({
   sub: 'Data Ustadz/ah pengajar unit TKA/TPA/TPQ — termasuk nomor induk, jabatan (Kepala Unit, Pengurus, Supervisi, Munaqish), dan status aktif.',
   aksi: 'master.sdm.list', simpan: 'master.sdm.simpan',
   bolehTambah: function (me) { return ['super_admin', 'pengurus_kota', 'supervisi_kec', 'kepala_unit', 'admin_unit'].indexOf(me.role) >= 0; },
+  filter: Kom.filterKecCrud,
   aksiBaris: [hapusMaster_('SDM', 'id_sdm', 'Ustadz/ah')],
   kolom: [
     { key: 'nomor_induk', label: 'No. Induk', lebar: '110px', render: function (r) { return r.nomor_induk ? '<strong>' + esc(r.nomor_induk) + '</strong>' : '<span class="meta">—</span>'; } },
@@ -104,6 +101,7 @@ Kom.crud({
     { key: 'jenis', label: 'Jenis', render: function (r) { return Kom.badge(r.jenis || 'Ustadz-ah', 'biru'); } },
     { key: 'jabatan', label: 'Jabatan', render: function (r) { return r.jabatan ? Kom.badge(r.jabatan, 'amber') : '<span class="meta">—</span>'; } },
     { key: 'label_syahadah', label: 'Label Syahadah', render: function (r) { return r.label_syahadah ? Kom.badge(r.label_syahadah, 'hijau') : '<span class="meta">—</span>'; } },
+    { key: 'id_kecamatan', label: 'Kecamatan', render: function (r, pm) { return Kom.badge(r.nama_kecamatan || pm.kec[r.id_kecamatan] || '-', 'biru'); } },
     { key: 'id_unit', label: 'Unit', render: function (r, pm) { return esc(r.nama_unit || pm.unit[r.id_unit] || '-'); } },
     { key: 'email', label: 'Email', render: function (r) { return esc(r.email || '-'); } },
     { key: 'status_aktif', label: 'Status', render: function (r) { return Kom.status(r.status_aktif || 'Aktif'); } }
@@ -118,7 +116,9 @@ Kom.crud({
     { name: 'email', label: 'Email (untuk akun login Google)', type: 'email', lebar: true, placeholder: 'nama@gmail.com' },
     { name: 'status_aktif', label: 'Status', type: 'select', opsi: [{ v: 'Aktif', t: 'Aktif' }, { v: 'Nonaktif', t: 'Nonaktif' }], def: 'Aktif' }
   ],
-  atas: function () { return tabMaster_('ustadz'); },
+  atas: function (res, me, ref, pm, st) {
+    return tabMaster_('ustadz') + Kom.gridKec(ref, { metrik: 'sdm', aktif: st && st.filter });
+  },
   idField: 'id_sdm'
 });
 
@@ -127,11 +127,13 @@ Kom.crud({
   id: 'santri', judul: 'Master Data & Wilayah', namaItem: 'Santri', cari: 'Cari nama / NIS / wali…', tambah: 'Tambah Santri',
   sub: 'Data santri aktif unit TKA/TPA/TPQ se-Kota Tarakan.',
   aksi: 'master.santri.list', simpan: 'master.santri.simpan',
+  filter: Kom.filterKecCrud,
   aksiBaris: [hapusMaster_('Santri', 'id_santri', 'Santri')],
   kolom: [
     { key: 'nis', label: 'NIS' },
     { key: 'nama', label: 'Nama', render: function (r) { return '<strong>' + esc(r.nama) + '</strong><br><small>' + esc(r.nama_wali || '') + '</small>'; } },
     { key: 'level', label: 'Level', render: function (r) { return Kom.badge(r.level || '-', 'biru'); } },
+    { key: 'id_kecamatan', label: 'Kecamatan', render: function (r, pm) { return Kom.badge(r.nama_kecamatan || pm.kec[r.id_kecamatan] || '-', 'biru'); } },
     { key: 'id_unit', label: 'Unit', render: function (r, pm) { return esc(pm.unit[r.id_unit] || '-'); } },
     { key: 'status', label: 'Status', render: function (r) { return Kom.status(r.status || 'Aktif'); } }
   ],
@@ -146,6 +148,8 @@ Kom.crud({
     { name: 'kontak_wali', label: 'Kontak Wali' },
     { name: 'status', label: 'Status', type: 'select', opsi: [{ v: 'Aktif', t: 'Aktif' }, { v: 'Lulus', t: 'Lulus' }, { v: 'Keluar', t: 'Keluar' }], def: 'Aktif' }
   ],
-  atas: function () { return tabMaster_('santri'); },
+  atas: function (res, me, ref, pm, st) {
+    return tabMaster_('santri') + Kom.gridKec(ref, { metrik: 'santri', aktif: st && st.filter });
+  },
   idField: 'id_santri'
 });

@@ -15,7 +15,7 @@ var Shell = {
     document.title = (brand.nama || 'SIM-LPPTKA') + ' — ' + (me.label_role || 'Dashboard');
 
     var html = '<div class="sb-brand"><div class="sb-logo-wrap">' +
-      '<div class="sb-logo">☪</div><div><strong>' + esc(brand.nama || 'SIM-LPPTKA Tarakan') + '</strong>' +
+      '<div class="sb-logo">' + Kom.logo() + '</div><div><strong>' + esc(brand.nama || 'SIM-LPPTKA Tarakan') + '</strong>' +
       '<small>' + esc(brand.tagline || 'Sistem Informasi Terpadu • Bumi Paguntaka') + '</small></div></div></div>';
     html += '<nav class="sb-nav">';
     menu.forEach(function (m) {

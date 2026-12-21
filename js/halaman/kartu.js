@@ -3,7 +3,6 @@
   function inisial(nama) {
     return String(nama || '?').trim().split(/\s+/).slice(0, 2).map(function (w) { return w[0] || ''; }).join('').toUpperCase() || '?';
   }
-  function jenisLabel(j) { return j === 'santri' ? 'Santri' : 'Ustadz/ah'; }
 
   Halaman.kartu = {
     muat: function () {
@@ -14,8 +13,13 @@
       document.body.classList.remove('halaman-masuk');
       if (window.innerWidth < 900) document.body.classList.add('sidebar-tutup');
       var me = Sesi.me() || {};
-      var st = { jenis: 'sdm', q: '', kec: '', unit: '', hal: 1, ukuran: 120 };
+      var st = { jenis: 'sdm', q: '', kec: '', unit: '', hal: 1, ukuran: 120, pilih: {} };
+      if (me.role === 'supervisi_kec' && me.id_kecamatan) st.kec = String(me.id_kecamatan);
       var res = null, ref = { wilayah: [], unit: [] }, fokusCari = false;
+
+      function jumlahPilih() {
+        return Object.keys(st.pilih).filter(function (k) { return st.pilih[k]; }).length;
+      }
 
       function muat(paksa) {
         var pay = { jenis: st.jenis, q: st.q, hal: st.hal, ukuran: st.ukuran, id_kecamatan: st.kec, id_unit: st.unit };
@@ -34,7 +38,9 @@
       }
 
       function opsiKec() {
-        var list = (ref.wilayah || []);
+        var list = Kom.opsiFilterKec(ref, me).map(function (o) {
+          return { id_kecamatan: o.v, nama: o.t };
+        }).filter(function (w) { return w.id_kecamatan; });
         return '<option value="">Semua kecamatan</option>' + list.map(function (w) {
           return '<option value="' + esc(w.id_kecamatan) + '"' + (String(w.id_kecamatan) === String(st.kec) ? ' selected' : '') + '>' + esc(w.nama) + '</option>';
         }).join('');
@@ -48,6 +54,8 @@
 
       function kartuHtml(r) {
         var jenis = st.jenis;
+        var id = String(r.id_orang);
+        var terpilih = !!st.pilih[id];
         var baris = [
           ['No. Induk', r.nomor_induk || '—'],
           ['Unit', r.nomor_unit ? r.nama_unit + ' (' + r.nomor_unit + ')' : (r.nama_unit || '—')],
@@ -55,10 +63,13 @@
         ];
         if (jenis === 'santri') baris.push(['Level', r.level || '—']);
         else baris.push(['Jabatan', r.jabatan || (r.jenis_sdm || '—')]);
-        return '<article class="idcard" data-id="' + esc(r.id_orang) + '">' +
-          '<header class="idcard-kepala"><div class="idcard-logo">☪</div>' +
+        var jenisLbl = jenis === 'santri' ? 'KARTU SANTRI' : 'KARTU USTADZ/AH';
+        return '<article class="idcard' + (terpilih ? ' terpilih-cetak' : '') + '" data-id="' + esc(id) + '">' +
+          '<label class="idcard-pilih no-print" title="Pilih untuk cetak"><input type="checkbox" class="idcard-cek" data-id="' + esc(id) + '"' + (terpilih ? ' checked' : '') + '/></label>' +
+          '<div class="idcard-motif" aria-hidden="true"></div>' +
+          '<header class="idcard-kepala"><div class="idcard-logo">' + Kom.logo('idcard-logo-img') + '</div>' +
           '<div class="idcard-inst"><strong>LPPTKA-BKPRMI</strong><small>KOTA TARAKAN</small></div>' +
-          '<span class="idcard-jenis">' + (jenis === 'santri' ? 'KARTU SANTRI' : 'KARTU USTADZ/AH') + '</span></header>' +
+          '<span class="idcard-jenis">' + jenisLbl + '</span></header>' +
           '<div class="idcard-isi">' +
             '<div class="idcard-foto">' + esc(inisial(r.nama)) + '</div>' +
             '<div class="idcard-data"><h4>' + esc(r.nama || '-') + '</h4><dl>' +
@@ -66,7 +77,7 @@
             '</dl></div>' +
             '<div class="idcard-qr" data-qr="' + esc(r.token) + '" data-nama="' + esc(r.nama) + '"><span class="idcard-qr-muat">QR…</span></div>' +
           '</div>' +
-          '<footer class="idcard-kaki">Pindai QR ini untuk absensi kegiatan • Kartu milik ' + esc(r.nama || '-') + '</footer>' +
+          '<footer class="idcard-kaki">Pindai QR untuk absensi kegiatan • ' + esc(r.nama || '-') + '</footer>' +
         '</article>';
       }
 
@@ -74,17 +85,23 @@
         var rows = (res && res.baris) || [];
         var total = (res && res.total) || rows.length;
         var hal = st.hal, uk = st.ukuran, halMax = Math.max(1, Math.ceil(total / uk));
+        var jp = jumlahPilih();
+        var metrik = st.jenis === 'santri' ? 'santri' : 'sdm';
         var h = Kom.kepala('Kartu Identitas', 'Kartu identitas LPPTKA-BKPRMI Kota Tarakan untuk semua nama di master — ber-QR absensi kegiatan.', '',
-          '<button type="button" class="btn btn-ghost no-print" id="kartu-cetak">🖨 Cetak / Simpan PDF</button>');
+          '<button type="button" class="btn btn-ghost no-print" id="kartu-cetak-hal" title="Cetak semua kartu di halaman ini">🖨 Cetak halaman</button>' +
+          '<button type="button" class="btn btn-ghost no-print" id="kartu-cetak-pilih"' + (jp ? '' : ' disabled') + '>🖨 Cetak terpilih (' + jp + ')</button>');
         h += '<div class="tab-pill no-print">' +
           '<button type="button" class="tab-tombol' + (st.jenis === 'sdm' ? ' aktif' : '') + '" data-jenis="sdm">Ustadz/ah</button>' +
           '<button type="button" class="tab-tombol' + (st.jenis === 'santri' ? ' aktif' : '') + '" data-jenis="santri">Santri</button></div>';
+        h += Kom.gridKec(ref, { metrik: metrik, aktif: st.kec });
         h += '<div class="kartu no-print"><div class="toolbar">' +
           '<div class="toolbar-cari"><span>⌕</span><input id="kartu-cari" type="search" placeholder="Cari nama / nomor induk / unit…" value="' + esc(st.q) + '"/></div>' +
-          '<select id="kartu-kec" class="filter-pilih">' + opsiKec() + '</select>' +
+          '<select id="kartu-kec" class="filter-pilih"' + (me.role === 'supervisi_kec' ? ' disabled title="Cakupan kecamatan Anda"' : '') + '>' + opsiKec() + '</select>' +
           '<select id="kartu-unit" class="filter-pilih">' + opsiUnit() + '</select>' +
+          '<button type="button" class="btn btn-ghost" id="kartu-pilih-semua">Pilih semua halaman</button>' +
+          '<button type="button" class="btn btn-ghost" id="kartu-bersih-pilih">Bersihkan pilihan</button>' +
           '<button type="button" class="btn btn-ghost" id="kartu-segar">↻ Segarkan</button></div>' +
-          '<p class="meta">Menampilkan ' + Kom.angka(rows.length) + ' dari ' + Kom.angka(total) + ' kartu. QR ditandatangani server (HMAC) sehingga tidak dapat dipalsukan. Cetak ukuran kartu ATM (85,6 × 54 mm).</p></div>';
+          '<p class="meta">Menampilkan ' + Kom.angka(rows.length) + ' dari ' + Kom.angka(total) + ' kartu. Centang kartu untuk cetak/PDF terpilih, atau cetak seluruh halaman. QR ditandatangani server (HMAC).</p></div>';
         h += '<div class="idcard-grid" id="kartu-grid">';
         if (!rows.length) {
           h += '<div class="kartu kosong-kartu"><div class="kosong"><div class="kosong-ikon">▦</div><strong>Belum ada data</strong><p>Coba ubah filter atau pastikan data master sudah diisi.</p></div></div>';
@@ -98,8 +115,18 @@
             '<button type="button" class="btn btn-kecil btn-ghost" data-hal="' + Math.min(halMax, hal + 1) + '"' + (hal >= halMax ? ' disabled' : '') + '>›</button></div></div>';
         }
         ctx.el.innerHTML = h;
+        ctx.el.querySelectorAll('.kartu-kec[data-kec]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            var id = btn.getAttribute('data-kec') || '';
+            if (me.role === 'supervisi_kec' && me.id_kecamatan && String(id) !== String(me.id_kecamatan)) return;
+            st.kec = (String(st.kec) === id) ? '' : id;
+            if (me.role === 'supervisi_kec' && me.id_kecamatan) st.kec = String(me.id_kecamatan);
+            st.unit = '';
+            st.hal = 1;
+            muat(true);
+          });
+        });
         isiQr();
-        /* Pertahankan fokus & posisi kursor di kotak cari saat daftar digambar ulang. */
         if (fokusCari) {
           var inp = ctx.el.querySelector('#kartu-cari');
           if (inp) { inp.focus(); try { inp.setSelectionRange(inp.value.length, inp.value.length); } catch (e) {} }
@@ -107,7 +134,6 @@
         }
       }
 
-      /* Render QR dari token kartu memakai pustaka qrcode-generator (dimuat malas). */
       function isiQr() {
         var kotak = ctx.el.querySelectorAll('.idcard-qr[data-qr]');
         if (!kotak.length) return;
@@ -120,7 +146,7 @@
               var qr = QR(0, 'M');
               qr.addData(token);
               qr.make();
-              el.innerHTML = qr.createSvgTag({ cellSize: 3, margin: 2, scalable: true, alt: el.getAttribute('data-nama') || '' });
+              el.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 1, scalable: true, alt: el.getAttribute('data-nama') || '' });
               el.classList.add('siap');
             } catch (e) {
               el.innerHTML = '<span class="idcard-qr-muat">QR gagal dibuat</span>';
@@ -131,21 +157,57 @@
         });
       }
 
+      function siapCetak(cb) {
+        var q = ctx.el.querySelectorAll('.idcard-qr[data-qr]');
+        var scope = cb === 'pilih' ? ctx.el.querySelectorAll('.idcard.terpilih-cetak .idcard-qr[data-qr]') : q;
+        var belum = Array.prototype.some.call(scope, function (el) { return !el.classList.contains('siap'); });
+        if (belum) { Kom.toast('Tunggu sebentar — QR masih dibuat…', 'info'); return false; }
+        if (cb === 'pilih' && !jumlahPilih()) { Kom.toast('Centang minimal satu kartu.', 'info'); return false; }
+        return true;
+      }
+
+      function jalankanCetak(mode) {
+        document.body.classList.remove('cetak-kartu', 'cetak-kartu-pilih');
+        document.body.classList.add(mode === 'pilih' ? 'cetak-kartu-pilih' : 'cetak-kartu');
+        window.print();
+      }
+
+      function togglePilih(id, on) {
+        if (on) st.pilih[id] = true;
+        else delete st.pilih[id];
+        var art = ctx.el.querySelector('.idcard[data-id="' + id + '"]');
+        if (art) art.classList.toggle('terpilih-cetak', !!on);
+        var btn = ctx.el.querySelector('#kartu-cetak-pilih');
+        var jp = jumlahPilih();
+        if (btn) { btn.disabled = !jp; btn.textContent = '🖨 Cetak terpilih (' + jp + ')'; }
+      }
+
       ctx.on('#kartu-cari', 'input', debounce(function (e, t) { st.q = t.value; st.hal = 1; fokusCari = true; muat(true); }, 300));
       ctx.on('#kartu-kec', 'change', function (e, t) { st.kec = t.value; st.unit = ''; st.hal = 1; muat(true); });
       ctx.on('#kartu-unit', 'change', function (e, t) { st.unit = t.value; st.hal = 1; muat(true); });
       ctx.on('#kartu-segar', 'click', function () { muat(true); });
-      ctx.on('[data-jenis]', 'click', function (e, t) { st.jenis = t.getAttribute('data-jenis'); st.hal = 1; muat(true); });
+      ctx.on('[data-jenis]', 'click', function (e, t) { st.jenis = t.getAttribute('data-jenis'); st.hal = 1; st.pilih = {}; muat(true); });
       ctx.on('[data-hal]', 'click', function (e, t) { if (t.disabled) return; st.hal = Number(t.getAttribute('data-hal')) || 1; muat(true); });
-      ctx.on('#kartu-cetak', 'click', function () {
-        var q = ctx.el.querySelectorAll('.idcard-qr[data-qr]');
-        var belum = Array.prototype.some.call(q, function (el) { return !el.classList.contains('siap'); });
-        if (belum) { Kom.toast('Tunggu sebentar — QR masih dibuat…', 'info'); return; }
-        document.body.classList.add('cetak-kartu');
-        window.print();
+      ctx.on('#kartu-pilih-semua', 'click', function () {
+        ctx.el.querySelectorAll('.idcard-cek').forEach(function (c) {
+          var id = c.getAttribute('data-id');
+          c.checked = true;
+          togglePilih(id, true);
+        });
       });
-      var akhirCetak = function () { document.body.classList.remove('cetak-kartu'); };
-      document.body.classList.remove('cetak-kartu');
+      ctx.on('#kartu-bersih-pilih', 'click', function () {
+        st.pilih = {};
+        ctx.el.querySelectorAll('.idcard-cek').forEach(function (c) { c.checked = false; });
+        ctx.el.querySelectorAll('.idcard').forEach(function (a) { a.classList.remove('terpilih-cetak'); });
+        var btn = ctx.el.querySelector('#kartu-cetak-pilih');
+        if (btn) { btn.disabled = true; btn.textContent = '🖨 Cetak terpilih (0)'; }
+      });
+      ctx.on('.idcard-cek', 'change', function (e, t) { togglePilih(t.getAttribute('data-id'), t.checked); });
+      ctx.on('#kartu-cetak-hal', 'click', function () { if (siapCetak('hal')) jalankanCetak('hal'); });
+      ctx.on('#kartu-cetak-pilih', 'click', function () { if (siapCetak('pilih')) jalankanCetak('pilih'); });
+
+      var akhirCetak = function () { document.body.classList.remove('cetak-kartu', 'cetak-kartu-pilih'); };
+      document.body.classList.remove('cetak-kartu', 'cetak-kartu-pilih');
       window.addEventListener('afterprint', akhirCetak);
       if (window.Router && Router._pembersih) Router._pembersih.push(function () { window.removeEventListener('afterprint', akhirCetak); });
 

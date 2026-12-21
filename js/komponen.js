@@ -63,6 +63,50 @@ var Kom = {
   },
 
   opsiKec: function (ref) { return ((ref && ref.wilayah) || []).map(function (r) { return { v: r.id_kecamatan, t: r.nama }; }); },
+
+  opsiFilterKec: function (ref, me) {
+    var o = [{ v: '', t: 'Semua kecamatan' }].concat(Kom.opsiKec(ref));
+    if (!me) return o;
+    if (me.role === 'supervisi_kec' && me.id_kecamatan) {
+      return o.filter(function (x) { return !x.v || String(x.v) === String(me.id_kecamatan); });
+    }
+    if (['kepala_unit', 'admin_unit', 'ustadz', 'wali', 'munaqish'].indexOf(me.role) >= 0 && me.id_kecamatan) {
+      return o.filter(function (x) { return !x.v || String(x.v) === String(me.id_kecamatan); });
+    }
+    return o;
+  },
+
+  logo: function (kelas) {
+    var url = (window.CONFIG && CONFIG.APP_LOGO_URL) || '';
+    if (!url) return '<span aria-hidden="true">☪</span>';
+    return '<img class="logo-img' + (kelas ? ' ' + kelas : '') + '" src="' + esc(url) + '" alt="Logo LPPTKA-BKPRMI" loading="lazy" referrerpolicy="no-referrer"/>';
+  },
+
+  /** Kartu ringkas per kecamatan — klik = filter daftar (butuh cfg.filter di crud). */
+  gridKec: function (ref, opts) {
+    opts = opts || {};
+    var metrik = opts.metrik || 'unit';
+    var aktif = opts.aktif || '';
+    var rk = (ref && ref.rekap_kec) || {};
+    var list = (ref && ref.wilayah) || [];
+    var label = metrik === 'sdm' ? 'Ustadz/ah' : (metrik === 'santri' ? 'Santri' : 'Unit');
+    if (!list.length) return '';
+    return '<div class="grid-kec no-print">' + list.map(function (w) {
+      var id = w.id_kecamatan;
+      var n = (rk[id] && rk[id][metrik]) || 0;
+      var sel = String(aktif) === String(id) ? ' aktif' : '';
+      return '<button type="button" class="kartu-kec' + sel + '" data-kec="' + esc(id) + '" title="Tampilkan ' + esc(label) + ' ' + esc(w.nama) + '">' +
+        '<dt>Kecamatan</dt><dd>' + esc(w.nama) + '</dd>' +
+        '<div class="kartu-kec-garis"></div>' +
+        '<small>' + esc(w.kode || '') + '</small>' +
+        '<p class="kartu-kec-jumlah"><strong>' + Kom.angka(n) + '</strong> <span>' + label + '</span></p></button>';
+    }).join('') + '</div>';
+  },
+
+  filterKecCrud: {
+    kunci: 'id_kecamatan',
+    opsi: function (ref, me) { return Kom.opsiFilterKec(ref, me); }
+  },
   opsiUnit: function (ref) {
     var w = (ref && ref.wilayah) || [];
     return ((ref && ref.unit) || []).map(function (r) {
@@ -214,7 +258,7 @@ var Kom = {
           var h = '<div class="hal-header"><div class="hal-kiri"><h1>' + esc(cfg.judul) + '</h1><div class="hal-divider"></div>' + (cfg.sub ? '<p class="sub">' + esc(cfg.sub) + '</p>' : '') + '</div><div class="hal-kanan">';
           if (cfg.tombolAtas) h += cfg.tombolAtas(me, ref) || '';
           h += '</div></div>';
-          if (cfg.atas) h += cfg.atas(res, me, ref, pm);
+          if (cfg.atas) h += cfg.atas(res, me, ref, pm, st);
           h += '<div class="kartu">';
           h += '<div class="toolbar">';
           h += '<div class="toolbar-cari"><span>⌕</span><input id="cari" type="search" placeholder="' + esc(cfg.cari || 'Cari…') + '" value="' + esc(st.q) + '"/></div>';
@@ -264,8 +308,18 @@ var Kom = {
             '<span class="pagina-info">Hal ' + hal + ' / ' + halMax + '</span>' +
             '<button type="button" class="btn btn-kecil btn-ghost" data-hal="' + (hal < halMax ? hal + 1 : halMax) + '"' + (hal >= halMax ? ' disabled' : '') + '>›</button>' +
             '</div></div></div>';
-          if (cfg.bawah) h += cfg.bawah(res, me, ref, pm);
+          if (cfg.bawah) h += cfg.bawah(res, me, ref, pm, st);
           ctx.el.innerHTML = h;
+
+          ctx.el.querySelectorAll('.kartu-kec[data-kec]').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+              if (!cfg.filter) return;
+              var id = btn.getAttribute('data-kec') || '';
+              st.filter = (String(st.filter) === id) ? '' : id;
+              st.hal = 1;
+              muat(true);
+            });
+          });
 
           var cari = ctx.el.querySelector('#cari');
           if (cari) cari.addEventListener('input', debounce(function () { st.q = cari.value; st.hal = 1; muat(true); }, 280));
