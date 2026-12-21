@@ -1,0 +1,95 @@
+Halaman.dashboard = {
+  muat: function () {
+    var bln = new Date().getMonth() + 1, thn = new Date().getFullYear();
+    return [["dash.data", { bulan: bln, tahun: thn }]];
+  },
+  render: function (ctx) {
+    document.body.classList.add("halaman-app");
+    document.body.classList.remove("halaman-masuk");
+    if (window.innerWidth < 900) document.body.classList.add("sidebar-tutup");
+    var pay = { bulan: new Date().getMonth() + 1, tahun: new Date().getFullYear() };
+    return Q("dash.data", pay).then(function (d) {
+      if (ctx.basi()) return;
+      var k = d.kpi || {};
+      var me = Sesi.me();
+      var sub = (me && me.label_role) ? me.label_role : "Cakupan: Seluruh Kota Tarakan";
+
+      function kpi(cls, label, val, tren, fmt) {
+        var t = Number(tren) || 0;
+        var naik = t >= 0;
+        var tr = tren !== undefined && tren !== null
+          ? '<span class="tren ' + (naik ? "naik" : "turun") + '">' + (naik ? "\u25b2" : "\u25bc") + Math.abs(t) + "%</span>" : "";
+        var tampil = fmt ? fmt(val) : Grafik.fmtAngka(val);
+        return '<article class="kpi ' + cls + '"><div class="kpi-atas"><span class="kpi-ikon">\u25c6</span>' + tr + '</div><small>' +
+          label + '</small><h3>' + tampil + '</h3>' + Grafik.spark(naik) + '</article>';
+      }
+
+      var html = '<div class="hal-header"><h1>Dashboard Eksekutif</h1><div class="hal-divider"></div><p class="sub">' + esc(sub) + '</p></div>';
+      html += '<div class="kpi-grid">';
+      html += kpi("k1", "Total Santri Aktif", k.total_santri, k.tren_santri);
+      html += kpi("k2", "Total Unit Aktif", k.total_unit, k.tren_unit);
+      html += kpi("k3", "Iuran Terkumpul", k.iuran_bulan, k.tren_iuran, Grafik.fmtRp);
+      html += kpi("k4", "Setoran ke Lembaga", k.setoran_bulan, k.tren_setoran, Grafik.fmtRp);
+      html += kpi("k5", "Guru/Ustadz-ah Aktif", k.guru_aktif, k.tren_guru);
+      html += kpi("k6", "Tunggakan", k.tunggakan_nominal, k.tren_tunggakan, Grafik.fmtRp);
+      html += "</div>";
+
+      html += '<div class="grid-3"><section class="kartu"><h3>Tren Iuran & Setoran</h3>';
+      html += '<span class="legend-pill"><i style="background:#2563EB"></i> Iuran (Rp Jt)</span>';
+      html += '<span class="legend-pill"><i style="background:#16A34A"></i> Setoran (Rp Jt)</span><div id="g-line"></div></section>';
+      html += '<section class="kartu"><h3>Sebaran Santri per Level</h3><div class="donut-wrap"><div id="g-donut"></div><ul class="legenda"></ul></div></section>';
+      var metode = (d.metode_bayar || []).filter(function (m) { return m.metode !== "Total"; });
+      var totalRow = (d.metode_bayar || []).filter(function (m) { return m.metode === "Total"; })[0];
+      html += '<section class="kartu"><h3>Ringkasan Iuran Bulan Ini</h3>';
+      metode.forEach(function (m) {
+        html += '<div class="metode-bar"><label><span>' + esc(m.metode) + '</span><span>' + Grafik.fmtRp(m.nominal) + ' (' + m.persen + '%)</span></label>';
+        html += '<div class="track"><i style="width:' + (m.persen || 0) + '%"></i></div></div>';
+      });
+      if (totalRow) {
+        html += '<div class="total-emas"><small>Total Terkumpul</small><br><strong>' + Grafik.fmtRp(totalRow.nominal) + '</strong></div>';
+      }
+      html += "</section></div>";
+
+      html += '<div class="grid-3"><section class="kartu"><h3>Top 5 Unit</h3><div class="table-wrap"><table class="tabel"><thead><tr><th>#</th><th>Unit</th><th>Kecamatan</th><th>Santri</th><th>Iuran</th></tr></thead><tbody>';
+      (d.top_unit || []).forEach(function (u, i) {
+        html += "<tr><td>" + (i + 1) + "</td><td>" + esc(u.nama_unit) + "</td><td>" + esc(u.kecamatan) + "</td><td>" + u.jumlah_santri + "</td><td>" + Grafik.fmtRp(u.iuran) + "</td></tr>";
+      });
+      html += '</tbody></table></div></section>';
+      var rg = d.ringkasan || {};
+      html += '<section class="kartu"><h3>Ringkasan Data Lembaga</h3><div class="ring-list">';
+      html += "<div><span>Total Unit</span><b>" + (rg.total_unit || 0) + "</b></div>";
+      html += "<div><span>Total Santri</span><b>" + (rg.total_santri || 0) + "</b></div>";
+      html += "<div><span>Guru Aktif</span><b>" + (rg.total_guru || 0) + "</b></div>";
+      html += "<div><span>Munaqosah</span><b>" + (rg.munaqosah_tahun || 0) + "</b></div>";
+      html += "<div><span>Syahadah Guru</span><b>" + (rg.syahadah_guru_lulus || 0) + "</b></div></div></section>";
+      html += '<section class="kartu"><h3>Tunggakan</h3><table class="tabel"><tbody>';
+      (d.tunggakan || []).forEach(function (t) {
+        var st = t.status === "Kritis" ? "merah" : "amber";
+        html += "<tr><td>" + esc(t.nama) + "</td><td>" + esc(t.id_unit) + "</td><td>" + t.bulan_tunggak + "</td><td>" + Grafik.fmtRp(t.nominal) + '</td><td><span class="badge-pill ' + st + '">' + esc(t.status) + "</span></td></tr>";
+      });
+      html += '</tbody></table></section></div>';
+
+      html += '<div class="grid-3"><section class="kartu"><h3>Tren Setoran</h3><div id="g-barv" class="bar-v-wrap"></div></section>';
+      html += '<section class="kartu"><h3>Transaksi Terbaru</h3><ul class="trx-list">';
+      (d.transaksi_terbaru || []).forEach(function (t) {
+        var cls = String(t.jenis || "IN").toLowerCase();
+        if (cls !== "tf" && cls !== "qr") cls = "in";
+        html += '<li><div class="trx-ikon ' + cls + '">' + esc(t.jenis || "IN") + "</div><div><strong>" + esc(t.kode || t.id) + "</strong><br><span>" + Grafik.fmtRp(t.nominal) + " &middot; " + esc(t.jam || "") + "</span></div></li>";
+      });
+      html += '</ul></section><section class="kartu"><h3>Per Kecamatan</h3><div id="g-barh"></div></section></div>';
+
+      ctx.el.innerHTML = html;
+      var tren = d.tren_iuran_setoran || [];
+      var iuranJt = tren.map(function (x) { return (Number(x.iuran) || 0) / 1e6; });
+      var setoranJt = tren.map(function (x) { return (Number(x.setoran) || 0) / 1e6; });
+      var lbl = ["J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"];
+      Grafik.line(document.getElementById("g-line"), [
+        { data: iuranJt, color: "#2563EB" },
+        { data: setoranJt, color: "#16A34A" }
+      ], lbl);
+      Grafik.donut(document.getElementById("g-donut"), d.level || []);
+      Grafik.barV(document.getElementById("g-barv"), tren);
+      Grafik.barH(document.getElementById("g-barh"), d.kecamatan || []);
+    });
+  }
+};

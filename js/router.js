@@ -1,0 +1,36 @@
+var Halaman={};
+var Router={seq:0,HST:{},_pembersih:[],
+tampilkanUtama:function(id,ctx){location.hash="#/"+id;},navigasi:function(id,q){this.tampilkanUtama(id,q||{});},
+_queryHash:function(raw){var q={},s=(raw||"").split("?")[1];if(!s)return q;
+s.split("&").forEach(function(pair){var i=pair.indexOf("="),k=i<0?pair:pair.slice(0,i),v=i<0?"":pair.slice(i+1);
+try{k=decodeURIComponent(k.replace(/\+/g," "));v=decodeURIComponent(v.replace(/\+/g," "));}catch(x){}
+if(k)q[k]=v;});return q;},
+segarkanDiam:debounce(function(){var raw=location.hash.replace(/^#\/?/,"")||"dashboard";
+var id=raw.split("?")[0]||"dashboard";var d=Halaman[id];
+if(d&&d.render)Router._render(id,Object.assign({},Router.HST[id]||{},Router._queryHash(raw)),true);},120),
+_mulai:function(){window.addEventListener("hashchange",function(){Router._route();});Router._daftarNiat();Router._route();},
+/** Prefetch saat niat: kursor menyentuh / jari menekan tautan menu → ambil datanya lebih awal. */
+_daftarNiat:function(){var terakhir={};
+function niat(e){var a=e.target&&e.target.closest?e.target.closest('a[href^="#/"]'):null;if(!a)return;
+var id=(a.getAttribute("href")||"").slice(2).split(/[?\/]/)[0];var d=Halaman[id];
+if(!d||!d.muat||Date.now()-(terakhir[id]||0)<30000)return;terakhir[id]=Date.now();
+try{Data.prefetch(d.muat({}),true);}catch(x){}}
+["mouseover","touchstart","focusin"].forEach(function(ev){document.addEventListener(ev,niat,{passive:true});});
+Router._niatSiap=true;},
+_bersih:function(){this._pembersih.forEach(function(f){try{f();}catch(e){}});this._pembersih=[];},
+_route:function(){var raw=location.hash.replace(/^#\/?/,"")||"masuk";var id=raw.split("?")[0]||"masuk";
+var token=Sesi.muatToken();if(!token&&id!=="masuk"&&id!=="verifikasi"){location.hash="#/masuk";return;}
+if(token&&id==="masuk"){location.hash="#/dashboard";return;}
+if(token&&id!=="verifikasi"&&window.Sesi)Sesi.bukaLayarApp();
+var d=Halaman[id]||Halaman._placeholder;Router.HST[id]=Router.HST[id]||{};
+Router._render(id,Object.assign({},Router.HST[id],Router._queryHash(raw)),false);},
+_render:function(id,q,diam){var d=Halaman[id]||Halaman._placeholder;var seq=++Router.seq,el=document.getElementById(id==="masuk"||id==="verifikasi"?"isi-login":"isi");
+if(!el)return;
+Router._bersih();el.innerHTML="";
+var ctx={q:q,el:el,seq:seq,basi:function(){return ctx.seq!==Router.seq;},
+on:function(sel,ev,fn){var h=function(e){var t=e.target&&e.target.closest?e.target.closest(sel):null;if(t)fn(e,t);};el.addEventListener(ev,h);Router._pembersih.push(function(){el.removeEventListener(ev,h);});}};
+var sk=null;if(!diam){var adaCache=false;try{var m=d.muat?d.muat(q):[];adaCache=!!(m&&m.length&&m.every(function(x){return Data.ada(x[0],x[1]);}));}catch(e){}
+if(!adaCache)sk=setTimeout(function(){if(ctx.seq===Router.seq)el.innerHTML='<div class="skeleton"></div>';},150);}
+Promise.resolve(d.render?d.render(ctx):Promise.resolve()).then(function(){
+if(sk)clearTimeout(sk);if(ctx.basi())return;}).catch(function(er){if(sk)clearTimeout(sk);if(ctx.basi())return;el.innerHTML='<div class="kartu"><p class="galat">'+esc((er&&er.message)||er)+'</p></div>';});}};
+Halaman._placeholder={render:function(ctx){ctx.el.innerHTML='<div class="hal-header"><h1>Modul</h1><div class="hal-divider"></div><p class="sub">Halaman belum tersedia.</p></div><div class="kartu"><p>Menu ini belum memiliki tampilan. Silakan hubungi admin bila menu ini seharusnya aktif.</p></div>';}};
