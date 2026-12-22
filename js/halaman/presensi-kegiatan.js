@@ -17,6 +17,52 @@
       '<div class="kartu"><p class="galat">' + esc(Kom.errMsg(er)) + '</p></div>';
   }
 
+  /* ====== Notifikasi besar setelah pindai QR + suara AI (Web Speech API) ====== */
+  var _okTimer = null, _okLatar = null;
+  function suaraAi_(teks) {
+    try {
+      if (!('speechSynthesis' in window) || !window.SpeechSynthesisUtterance) return;
+      var synth = window.speechSynthesis;
+      synth.cancel();
+      var u = new SpeechSynthesisUtterance(teks);
+      u.lang = 'id-ID';
+      u.rate = 0.95; u.pitch = 1.02; u.volume = 1;
+      var daftar = synth.getVoices ? synth.getVoices() : [];
+      var id = daftar.filter(function (v) { return /^id[-_]/i.test(v.lang || ''); })[0];
+      if (id) u.voice = id;
+      synth.speak(u);
+    } catch (e) {}
+  }
+  function tutupNotifQr() {
+    if (_okTimer) { clearTimeout(_okTimer); _okTimer = null; }
+    if (_okLatar) { var x = _okLatar; _okLatar = null; x.classList.remove('tampil'); setTimeout(function () { if (x.parentNode) x.parentNode.removeChild(x); }, 180); }
+  }
+  /** Tampilkan pemberitahuan raksasa: siapa yang absen, status, waktu. jenis: sukses | info | galat */
+  function notifQr_(o) {
+    o = o || {};
+    tutupNotifQr();
+    var jenis = o.jenis || 'sukses';
+    var ikon = jenis === 'galat' ? '✕' : (jenis === 'info' ? '✓' : '✓');
+    var latar = document.createElement('div');
+    latar.className = 'pk-ok-latar';
+    latar.setAttribute('role', 'alertdialog');
+    latar.setAttribute('aria-live', 'assertive');
+    latar.innerHTML = '<div class="pk-ok-kartu' + (jenis === 'info' ? ' pk-ok-info' : (jenis === 'galat' ? ' pk-ok-galat' : '')) + '">' +
+      '<div class="pk-ok-ikon">' + ikon + '</div>' +
+      '<p class="pk-ok-label">' + esc(o.label || (jenis === 'galat' ? 'QR tidak terbaca' : 'Kehadiran tercatat')) + '</p>' +
+      (o.nama ? '<h2 class="pk-ok-nama">' + esc(o.nama) + '</h2>' : '') +
+      (o.meta ? '<p class="pk-ok-meta">' + esc(o.meta) + '</p>' : '') +
+      (o.status ? '<div class="pk-ok-status">' + esc(o.status) + '</div>' : '') +
+      (o.pesan ? '<p class="pk-ok-waktu">' + esc(o.pesan) + '</p>' : '') +
+      (o.waktu ? '<p class="pk-ok-waktu">' + esc(o.waktu) + '</p>' : '') +
+      '<button type="button" class="pk-ok-tutup">Tutup</button></div>';
+    document.body.appendChild(latar);
+    _okLatar = latar;
+    requestAnimationFrame(function () { requestAnimationFrame(function () { latar.classList.add('tampil'); }); });
+    latar.addEventListener('click', function (e) { if (e.target === latar || (e.target.closest && e.target.closest('.pk-ok-tutup'))) tutupNotifQr(); });
+    _okTimer = setTimeout(tutupNotifQr, jenis === 'galat' ? 6000 : 4500);
+  }
+
   /* ====== Pemindai QR (kamera HP/laptop) memakai jsQR — dimuat malas ====== */
   function BuatPemindai(video, canvas, padaHasil, padaStatus) {
     var stream = null, aktif = false, raf = null, ctx2d = canvas.getContext('2d', { willReadFrequently: true });
@@ -173,7 +219,7 @@
         var el = ctx.el.querySelector('#pk-scan-status');
         if (el) { el.textContent = pesan; el.className = 'pk-scan-status ' + (galat ? 'galat' : 'pk-scan-aktif'); }
       });
-      if (window.Router && Router._pembersih) Router._pembersih.push(function () { if (pemindai) pemindai.hentikan(); });
+      if (window.Router && Router._pembersih) Router._pembersih.push(function () { if (pemindai) pemindai.hentikan(); tutupNotifQr(); try { if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch (e) {} });
     }
 
     function muat(paksa) {
@@ -314,17 +360,34 @@
       teks = String(teks || '').trim();
       if (!teks) return;
       var now = Date.now();
-      if (teks === kunciScan.teks && now - kunciScan.t < 3500) return;   // QR sama belum lewat 3,5 dtk → abaikan ganda
+      if (teks === kunciScan.teks && (now - kunciScan.t < 3500 || _okLatar)) return;   // QR sama belum lewat 3,5 dtk (atau notifikasi masih tampil) → abaikan ganda
       kunciScan.teks = teks; kunciScan.t = now;
       var sesudah = [['presensi.daftar', payDaftar()], ['presensi.kegiatan', {}]];
       T('presensi.scan', { jenis_kegiatan: jk, id_kegiatan: idKeg, qr: teks, status: 'Hadir' }, { lengkap: true, sesudah: sesudah })
         .then(function (r) {
-          var nama = (r && r.nama) || 'Peserta';
-          Kom.toast(nama + (r && r.ganda ? ' sudah tercatat Hadir.' : ' — Hadir tercatat lewat QR.'), r && r.ganda ? 'info' : 'sukses');
+          r = (r && r.data) ? r.data : (r || {});
+          var nama = r.nama || 'Peserta';
+          var ganda = !!r.ganda;
+          var asal = [r.nomor_induk, r.jenis_orang === 'santri' ? 'Santri' : 'Ustadz/ah'].filter(Boolean).join(' • ');
+          var waktu = r.waktu ? 'Waktu: ' + r.waktu : '';
+          notifQr_({
+            jenis: ganda ? 'info' : 'sukses',
+            label: ganda ? 'Sudah tercatat sebelumnya' : 'Alhamdulillah, kehadiran tercatat',
+            nama: nama, meta: asal,
+            status: (r.status || 'Hadir') + (ganda ? ' (sudah tercatat)' : ''),
+            waktu: waktu
+          });
+          suaraAi_(ganda
+            ? (nama + ' sudah tercatat hadir sebelumnya.')
+            : ('Alhamdulillah, ' + nama + ' telah hadir. Terima kasih.'));
+          Kom.toast(nama + (ganda ? ' sudah tercatat Hadir.' : ' — Hadir tercatat lewat QR.'), ganda ? 'info' : 'sukses');
           return bacaUlang();
         })
         .catch(function (er) {
-          Kom.toast('QR: ' + Kom.errMsg(er), 'galat');
+          var pesan = Kom.errMsg(er);
+          notifQr_({ jenis: 'galat', label: 'QR tidak terbaca', nama: pesan, pesan: 'Coba arahkan kamera lagi atau gunakan kolom manual.', waktu: '' });
+          suaraAi_('Maaf, kartu tidak dikenali. Silakan coba lagi.');
+          Kom.toast('QR: ' + pesan, 'galat');
         });
     }
 

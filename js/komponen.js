@@ -181,6 +181,39 @@ var Kom = {
     setTimeout(function () { t.remove(); }, 3000);
   },
 
+  /** Ganti isi halaman tanpa melepas fokus/kursor kotak cari dan posisi gulir (mencegah input "lompat"). */
+  gantiIsi: function (el, html) {
+    if (!el) return;
+    var aktif = document.activeElement;
+    var dalam = !!(aktif && aktif !== el && el.contains && el.contains(aktif));
+    var fokus = dalam && aktif.id ? aktif.id : '';
+    var nilai = null, selA = null, selB = null;
+    if (fokus) {
+      try {
+        if ('value' in aktif) nilai = aktif.value;
+        selA = aktif.selectionStart; selB = aktif.selectionEnd;
+      } catch (x) {}
+    }
+    var gulir = window.pageYOffset || document.documentElement.scrollTop || 0;
+    el.innerHTML = html;
+    if (fokus) {
+      var baru = null;
+      try { baru = el.querySelector('#' + (window.CSS && CSS.escape ? CSS.escape(fokus) : fokus)); } catch (x) {}
+      if (baru && baru.focus) {
+        try {
+          /* Bawa nilai ketikan terbaru (bukan st.q yang mungkin tertinggal satu ketikan) agar huruf yang sedang diketik tidak hilang. */
+          if (nilai !== null && ('value' in baru) && baru.value !== nilai) baru.value = nilai;
+          baru.focus({ preventScroll: true });
+          if (selA != null && selB != null && baru.setSelectionRange) {
+            var panjang = String(baru.value || '').length;
+            baru.setSelectionRange(Math.min(selA, panjang), Math.min(selB, panjang));
+          }
+        } catch (x) {}
+      }
+    }
+    if (gulir) { try { window.scrollTo(0, gulir); } catch (x) {} }
+  },
+
   errMsg: function (er) {
     if (!er) return 'Terjadi kesalahan.';
     if (er.message) return er.message;
@@ -312,7 +345,7 @@ var Kom = {
             '<button type="button" class="btn btn-kecil btn-ghost" data-hal="' + (hal < halMax ? hal + 1 : halMax) + '"' + (hal >= halMax ? ' disabled' : '') + '>›</button>' +
             '</div></div></div>';
           if (cfg.bawah) h += cfg.bawah(res, me, ref, pm, st);
-          ctx.el.innerHTML = h;
+          Kom.gantiIsi(ctx.el, h);
 
           ctx.el.querySelectorAll('.kartu-kec[data-kec]').forEach(function (btn) {
             btn.addEventListener('click', function () {

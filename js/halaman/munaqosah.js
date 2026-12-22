@@ -73,7 +73,7 @@
         h += '</tbody></table></div>' +
           '<div class="tabel-kaki"><span>Menampilkan ' + ((st.hal - 1) * 25 + (rows.length ? 1 : 0)) + '–' + Math.min(d.total || 0, st.hal * 25) + ' dari ' + Kom.angka(d.total || 0) + ' data</span>' +
           '<div class="pagina"><button type="button" class="btn btn-kecil btn-ghost" data-hal="' + Math.max(1, st.hal - 1) + '"' + (st.hal <= 1 ? ' disabled' : '') + '>‹</button><span class="pagina-info">Hal ' + st.hal + ' / ' + Math.max(1, Math.ceil((d.total || 0) / 25)) + '</span><button type="button" class="btn btn-kecil btn-ghost" data-hal="' + (st.hal + 1) + '"' + (st.hal * 25 >= (d.total || 0) ? ' disabled' : '') + '>›</button></div></div></div>';
-        ctx.el.innerHTML = h;
+        Kom.gantiIsi(ctx.el, h);
 
         ctx.el.querySelectorAll('[data-hal]').forEach(function (b) { b.addEventListener('click', function () { st.hal = Number(b.getAttribute('data-hal')) || 1; muat(true); }); });
         ctx.on('#btn-ajukan', 'click', function () { bukaForm({}, 'tambah'); });

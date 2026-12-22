@@ -497,6 +497,9 @@ button.kartu-kec.aktif{border-color:var(--emerald);box-shadow:0 0 0 2px rgba(22,
 }
 .sh-split{display:grid;grid-template-columns:minmax(200px,260px) 1fr;gap:16px;align-items:start}
 .sh-split-kiri{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:12px}
+.sh-split-kepala{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.sh-split-kepala .sh-split-judul{margin:0}
+.sh-split-kosong{margin:8px 2px 0}
 .sh-split-judul{font-size:.85rem;font-weight:600;margin:0 0 10px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
 .sh-list-kat,.sh-list-peserta{list-style:none;margin:0;padding:0}
 .sh-kat-btn,.sh-peserta-btn{display:flex;flex-direction:column;align-items:flex-start;width:100%;text-align:left;padding:10px 12px;margin-bottom:6px;border:1px solid var(--border);border-radius:10px;background:#fff;cursor:pointer;font:inherit}
@@ -567,6 +570,17 @@ button.kartu-kec.aktif{border-color:var(--emerald);box-shadow:0 0 0 2px rgba(22,
 .btn-outline{background:#fff;border:1px solid var(--border);color:var(--text)}
 .btn-outline:hover{border-color:var(--emerald);color:var(--emerald)}
 .sh-rekap-gagal{max-width:160px;font-size:.78rem;line-height:1.35;color:#b91c1c}
+/* Input Nilai — kartu identitas peserta terpilih & ringkasan total */
+.sh-peserta-terpilih{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:14px 16px;margin-bottom:14px;border:1px solid #A7F3D0;border-left:5px solid var(--emerald);border-radius:12px;background:linear-gradient(135deg,#ECFDF5,#FFFFFF 70%)}
+.sh-peserta-terpilih-isi{min-width:0;flex:1}
+.sh-peserta-label{display:block;font-size:.68rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#047857;margin-bottom:3px}
+.sh-peserta-nama{margin:0;font-family:Poppins,Inter,sans-serif;font-size:1.3rem;font-weight:700;line-height:1.2;color:#0F172A;word-break:break-word}
+.sh-peserta-meta{margin:4px 0 0;font-size:.82rem;font-weight:600;color:#334155}
+.sh-peserta-agenda{margin:2px 0 0;font-size:.78rem;color:var(--muted)}
+.sh-nilai-ringkas-kartu{display:flex;flex-wrap:wrap;gap:10px;padding:14px 16px;margin-top:16px;border:1px solid var(--border);border-radius:12px;background:var(--surface,#f8fafc)}
+.sh-nilai-total{flex:1 1 120px;min-width:0}
+.sh-nilai-total small{display:block;font-size:.7rem;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.sh-nilai-total strong{display:block;font-family:Poppins,Inter,sans-serif;font-size:1.15rem;font-weight:700;color:#0F172A;margin-top:2px}
 
 /* ===================== v1.8.0 — Kartu Identitas & Presensi Kegiatan ===================== */
 .badge-pill.abu{background:#F1F5F9;color:#475569}
@@ -632,6 +646,28 @@ button.kartu-kec.aktif{border-color:var(--emerald);box-shadow:0 0 0 2px rgba(22,
   body.cetak-kartu-pilih #isi{padding:0}
   body.cetak-kartu-pilih .hal-header{display:none}
 }
+
+/* Overlay notifikasi besar setelah pindai QR (Presensi Kegiatan) */
+.pk-ok-latar{position:fixed;inset:0;z-index:400;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(4,30,22,.78);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);opacity:0;transition:opacity .18s ease;cursor:pointer}
+.pk-ok-latar.tampil{opacity:1}
+.pk-ok-kartu{width:100%;max-width:520px;text-align:center;padding:34px 28px 28px;border-radius:26px;background:linear-gradient(165deg,#064E3B 0%,#047857 55%,#059669 100%);color:#fff;box-shadow:0 28px 70px rgba(0,0,0,.45),inset 0 0 0 2px rgba(255,255,255,.14);transform:scale(.9);transition:transform .22s cubic-bezier(.17,.89,.32,1.28)}
+.pk-ok-latar.tampil .pk-ok-kartu{transform:scale(1)}
+.pk-ok-kartu.pk-ok-info{background:linear-gradient(165deg,#1E3A8A 0%,#1D4ED8 55%,#2563EB 100%)}
+.pk-ok-kartu.pk-ok-galat{background:linear-gradient(165deg,#7F1D1D 0%,#B91C1C 55%,#DC2626 100%)}
+.pk-ok-ikon{width:112px;height:112px;margin:0 auto 16px;display:grid;place-items:center;border-radius:50%;background:rgba(255,255,255,.16);box-shadow:0 0 0 9px rgba(255,255,255,.09);font-size:3.4rem;line-height:1;font-weight:800}
+.pk-ok-latar.tampil .pk-ok-ikon{animation:pkDetak .55s ease-out}
+@keyframes pkDetak{0%{transform:scale(.4)}60%{transform:scale(1.12)}100%{transform:scale(1)}}
+.pk-ok-label{font-size:.8rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;opacity:.8;margin:0 0 6px}
+.pk-ok-nama{font-family:Poppins,Inter,sans-serif;font-size:clamp(1.7rem,5.4vw,2.7rem);font-weight:800;line-height:1.12;margin:0 0 8px;word-break:break-word}
+.pk-ok-meta{font-size:.95rem;font-weight:600;opacity:.92;margin:0 0 12px}
+.pk-ok-status{display:inline-block;padding:8px 22px;border-radius:999px;background:#fff;color:#047857;font-size:1.05rem;font-weight:800;letter-spacing:.05em;text-transform:uppercase;margin-bottom:8px}
+.pk-ok-kartu.pk-ok-info .pk-ok-status{color:#1D4ED8}
+.pk-ok-kartu.pk-ok-galat .pk-ok-status{color:#B91C1C}
+.pk-ok-waktu{font-size:.8rem;opacity:.8;margin:0}
+.pk-ok-tutup{margin-top:18px;padding:10px 26px;border-radius:999px;border:0;background:rgba(255,255,255,.95);color:#064E3B;font-weight:700;font-size:.9rem;cursor:pointer}
+.pk-ok-kartu.pk-ok-info .pk-ok-tutup{color:#1E3A8A}
+.pk-ok-kartu.pk-ok-galat .pk-ok-tutup{color:#7F1D1D}
+@media(max-width:520px){.pk-ok-kartu{padding:24px 18px 20px;border-radius:20px}.pk-ok-ikon{width:88px;height:88px;font-size:2.6rem}}
 
 /* Presensi Kegiatan */
 .pk-ringkas{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}

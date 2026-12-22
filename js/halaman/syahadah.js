@@ -321,6 +321,30 @@
     if (!res) return [];
     return res.opsi || (res.data && res.data.opsi) || [];
   }
+  /**
+   * Ambil SEMUA peserta Syahadah sesuai filter (melampaui batas 100 baris/panggilan
+   * server pada daftarModul_). Dipanggil Pembayaran & Input Nilai agar peserta di
+   * kecamatan selain halaman pertama (mis. Tarakan Timur) tidak terpotong.
+   */
+  function ambilSemuaPeserta_(pay, opt) {
+    var dasar = Object.assign({ q: '', hal: 1, ukuran: 100 }, pay || {});
+    return Q('sh.peserta', dasar, opt).then(function (r0) {
+      r0 = r0 || {};
+      var baris = (r0.baris || []).slice();
+      var total = Number(r0.total) || baris.length;
+      var ukuran = Number(r0.ukuran) || 100;
+      var halMax = Math.max(1, Math.ceil(total / ukuran));
+      if (halMax <= 1) return { baris: baris, total: total };
+      var janji = [];
+      for (var h = 2; h <= halMax; h++) {
+        janji.push(Q('sh.peserta', Object.assign({}, dasar, { hal: h }), opt).then(function (r) { return (r && r.baris) || []; }));
+      }
+      return Promise.all(janji).then(function (arr) {
+        arr.forEach(function (b) { baris = baris.concat(b); });
+        return { baris: baris, total: total };
+      });
+    });
+  }
 
   /* ============== AGENDA KEGIATAN ============== */
   Kom.crud({
@@ -421,7 +445,7 @@
           '<span class="pagina-info">Hal ' + st.hal + ' / ' + halMax + '</span>' +
           '<button type="button" class="btn btn-kecil btn-ghost" data-hal="' + (st.hal < halMax ? st.hal + 1 : halMax) + '"' + (st.hal >= halMax ? ' disabled' : '') + '>›</button>' +
           '</div></div></div>';
-        ctx.el.innerHTML = h;
+        Kom.gantiIsi(ctx.el, h);
       }
 
       function bukaForm() {
@@ -502,20 +526,53 @@
       var me = Sesi.me() || {};
       var bisaCatat = bolehUnit(me);
       var st = { q: '', hal: 1, ukuran: 25, agenda: '', kec: '', mode: 'terdaftar' };
-      var dataBayar = null, daftarKeg = null, agendas = [], ref = null;
+      var dataBayar = null, agendas = [], ref = null;
+      var semuaKeg = [], tampilKeg = [], cacheKeg = { ag: null, baris: null };
+
+      /** Semua peserta terdaftar pada agenda terpilih (semua halaman server), di-cache per agenda. */
+      function ambilKegAgenda(opt) {
+        if (cacheKeg.baris && cacheKeg.ag === st.agenda) return Promise.resolve(cacheKeg.baris);
+        return ambilSemuaPeserta_({ q: '', id_agenda_sh: st.agenda }, opt).then(function (ps) {
+          var baris = (ps && ps.baris) || [];
+          cacheKeg = { ag: st.agenda, baris: baris };
+          return baris;
+        });
+      }
+
+      /** Saring peserta terdaftar di klien: kecamatan & pencarian (nama / nomor unit / unit / kecamatan). */
+      function saringKeg() {
+        var ql = String(st.q || '').trim().toLowerCase();
+        return (semuaKeg || []).filter(function (p) {
+          if (st.kec && String(p.id_kecamatan || '') !== String(st.kec)) return false;
+          if (ql) {
+            var s = String((p.nama_sdm || '') + ' ' + (p.nomor_unit || '') + ' ' + (p.nama_unit || '') + ' ' + (p.nama_kecamatan || '')).toLowerCase();
+            if (s.indexOf(ql) < 0) return false;
+          }
+          return true;
+        });
+      }
 
       function muat(paksa) {
         var opt = paksa ? { paksa: true } : undefined;
         var pay = { q: st.q, hal: st.hal, ukuran: st.ukuran, id_agenda_sh: st.agenda, id_kecamatan: st.kec };
-        var daftar = [Q('sh.bayar', pay, opt), Q('sh.agenda', { hal: 1, ukuran: 40 }, opt), Q('ref.data', {}, opt)];
-        if (st.mode === 'terdaftar') daftar.push(Q('sh.peserta', { q: '', hal: 1, ukuran: 100, id_agenda_sh: st.agenda, id_kecamatan: st.kec }, opt));
+        var daftar = [
+          Q('sh.bayar', pay, opt),
+          Q('sh.agenda', { hal: 1, ukuran: 40 }, opt),
+          Q('ref.data', {}, opt)
+        ];
+        /* Peserta terdaftar dimuat SEMUA halaman (bukan hanya 100 baris pertama) agar
+           kecamatan lain seperti Tarakan Timur ikut tampil & ringkasannya akurat. */
+        if (st.mode === 'terdaftar') {
+          if (paksa) cacheKeg = { ag: null, baris: null };
+          daftar.push(st.agenda ? ambilKegAgenda(opt) : Promise.resolve([]));
+        }
         return Promise.all(daftar).then(function (r) {
           if (ctx.basi()) return;
           dataBayar = r[0] || { baris: [], total: 0 };
           agendas = (r[1] && r[1].baris) || [];
           ref = r[2] || {};
           Kom.ref = ref;
-          daftarKeg = (st.mode === 'terdaftar' && r[3]) ? (r[3].baris || []) : [];
+          semuaKeg = (st.mode === 'terdaftar' && r[3]) ? (r[3] || []) : [];
           gambar();
         }).catch(function (er) { if (!ctx.basi()) galatKartu(ctx, 'Pembayaran Syahadah', 'Catat dan verifikasi pembayaran peserta.', 'sh-bayar', er); });
       }
@@ -544,13 +601,13 @@
         h += '<div class="toolbar">' +
           '<div class="toolbar-cari"><span>⌕</span><input id="bayar-cari" type="search" placeholder="Cari nama / unit / metode…" value="' + esc(st.q) + '"/></div>' +
           '<label class="bidang" style="min-width:220px;flex:1"><span>Filter agenda</span><select id="bayar-agenda" class="filter-pilih">' + pilihanAgenda() + '</select></label>' +
-          '<label class="bidang" style="min-width:170px"><span>Filter kecamatan</span><select id="bayar-kec" class="filter-pilih">' + pilihanKec((dataBayar && dataBayar.baris) || []) + '</select></label>' +
+          '<label class="bidang" style="min-width:170px"><span>Filter kecamatan</span><select id="bayar-kec" class="filter-pilih">' + pilihanKec(st.mode === 'terdaftar' ? semuaKeg : ((dataBayar && dataBayar.baris) || [])) + '</select></label>' +
           '<button type="button" class="btn btn-ghost" id="btn-segar">↻ Segarkan</button>' +
           '</div>';
-        /* Ringkasan per kecamatan pada agenda terpilih (dari data peserta terdaftar). */
+        /* Ringkasan per kecamatan pada agenda terpilih (dari semua peserta terdaftar, semua kecamatan). */
         if (st.mode === 'terdaftar') {
           var perKec = {};
-          daftarKeg.forEach(function (p) {
+          semuaKeg.forEach(function (p) {
             var k = p.id_kecamatan || '';
             if (!perKec[k]) perKec[k] = { id: k, nama: p.nama_kecamatan || k || 'Belum ditentukan', n: 0 };
             perKec[k].n++;
@@ -573,11 +630,11 @@
         if (st.mode === 'terdaftar') {
           if (!st.agenda) {
             h += kosongKartu('Pilih agenda terlebih dahulu', 'Daerah «Filter agenda» di atas memuat nama/judul agenda. Setelah dipilih, daftar peserta yang terdaftar pada agenda tersebut tampil di sini (bisa disaring lagi per kecamatan).');
-            ctx.el.innerHTML = h;
+            Kom.gantiIsi(ctx.el, h);
           } else {
-            var rows = daftarKeg;
+            var rows = tampilKeg = saringKeg();
             h += '<div class="table-wrap"><table class="tabel"><thead><tr><th>Peserta</th><th>Kecamatan</th><th>Unit (No)</th><th>Level</th><th>Status Bayar</th><th>Status Peserta</th>' + (bisaCatat ? '<th class="kolom-aksi">AKSI</th>' : '') + '</tr></thead><tbody>';
-            if (!rows.length) h += selKosong(bisaCatat ? 7 : 6, 'Belum ada peserta terdaftar', 'Tidak ada peserta yang cocok dengan agenda/kecamatan ini. Daftarkan lewat menu Pendaftaran.');
+            if (!rows.length) h += selKosong(bisaCatat ? 7 : 6, 'Belum ada peserta terdaftar', semuaKeg.length ? 'Tidak ada peserta yang cocok dengan pencarian/kecamatan ini.' : 'Belum ada peserta pada agenda ini. Daftarkan lewat menu Pendaftaran.');
             rows.forEach(function (r, i) {
               h += '<tr><td><strong>' + esc(r.nama_sdm || '-') + '</strong></td>' +
                 '<td>' + esc(r.nama_kecamatan || '—') + '</td>' +
@@ -588,8 +645,8 @@
                 (bisaCatat ? '<td class="kolom-aksi"><button type="button" class="btn btn-kecil btn-hijau" data-bayar="' + i + '">Rp Catat</button></td>' : '') +
                 '</tr>';
             });
-            h += '</tbody></table></div><p class="meta">' + Kom.angka(rows.length) + ' peserta terdaftar ditampilkan (maks. 100 baris terbaru sesuai filter).</p>';
-            ctx.el.innerHTML = h;
+            h += '</tbody></table></div><p class="meta">' + Kom.angka(rows.length) + ' peserta terdaftar ditampilkan' + (st.kec ? ' untuk kecamatan terpilih' : ' (semua kecamatan)') + '.</p>';
+            Kom.gantiIsi(ctx.el, h);
           }
         } else {
           var rowsB = (dataBayar && dataBayar.baris) || [], totalB = (dataBayar && dataBayar.total) || rowsB.length;
@@ -612,13 +669,13 @@
             '<button type="button" class="btn btn-kecil btn-ghost" data-hal="' + Math.max(1, hal - 1) + '"' + (hal <= 1 ? ' disabled' : '') + '>‹</button>' +
             '<span class="pagina-info">Hal ' + hal + ' / ' + halMax + '</span>' +
             '<button type="button" class="btn btn-kecil btn-ghost" data-hal="' + Math.min(halMax, hal + 1) + '"' + (hal >= halMax ? ' disabled' : '') + '>›</button></div></div>';
-          ctx.el.innerHTML = h;
+          Kom.gantiIsi(ctx.el, h);
         }
       }
 
       function bukaFormBayar(dataRow, mode) {
-        /* Muat peserta (terdaftar) untuk pilihan dropdown — sekali panggilan, ikut filter agenda/kecamatan. */
-        Q('sh.peserta', { q: '', hal: 1, ukuran: 100, id_agenda_sh: st.agenda, id_kecamatan: st.kec }).then(function (res) {
+        /* Muat peserta (terdaftar) untuk pilihan dropdown — semua halaman, ikut filter agenda/kecamatan. */
+        ambilSemuaPeserta_({ q: '', id_agenda_sh: st.agenda, id_kecamatan: st.kec }).then(function (res) {
           if (ctx.basi()) return;
           var peserta = (res && res.baris) || [];
           var fields = [
@@ -638,22 +695,30 @@
         }).catch(function (er) { Kom.toast(Kom.errMsg(er), 'galat'); });
       }
 
-      ctx.on('#bayar-cari', 'input', debounce(function (e, t) { st.q = t.value; st.hal = 1; muat(true); }, 300));
-      ctx.on('#bayar-agenda', 'change', function (e, t) { st.agenda = t.value; st.hal = 1; muat(true); });
-      ctx.on('#bayar-kec', 'change', function (e, t) { st.kec = t.value; st.hal = 1; muat(true); });
+      /* Pencarian di tab «Peserta terdaftar» menyaring daftar yang sudah dimuat penuh di klien
+         (tanpa panggilan jaringan per ketikan, fokus kotak cari tetap terjaga). */
+      ctx.on('#bayar-cari', 'input', debounce(function (e, t) {
+        st.q = t.value; st.hal = 1;
+        if (st.mode === 'terdaftar') { gambar(); return; }
+        muat(true);
+      }, 250));
+      ctx.on('#bayar-agenda', 'change', function (e, t) { st.agenda = t.value; st.hal = 1; cacheKeg = { ag: null, baris: null }; muat(true); });
+      ctx.on('#bayar-kec', 'change', function (e, t) { st.kec = t.value; st.hal = 1; if (st.mode === 'terdaftar') { gambar(); return; } muat(true); });
       ctx.on('#btn-segar', 'click', function () { muat(true); });
       ctx.on('[data-mode]', 'click', function (e, t) { st.mode = t.getAttribute('data-mode'); st.hal = 1; muat(true); });
       ctx.on('[data-kec]', 'click', function (e, t) {
         var v = t.getAttribute('data-kec') || '';
         st.kec = (String(st.kec) === String(v)) ? '' : v;
-        st.hal = 1; muat(true);
+        st.hal = 1;
+        if (st.mode === 'terdaftar') { gambar(); return; }
+        muat(true);
       });
       ctx.on('#bayar-tambah', 'click', function () { bukaFormBayar(null, 'tambah'); });
       ctx.on('[data-bayar]', 'click', function (e, t) {
-        var r = daftarKeg[Number(t.getAttribute('data-bayar'))];
+        var r = tampilKeg[Number(t.getAttribute('data-bayar'))];
         if (!r) return;
         /* Buka form langsung lewat pengisian awal: nama peserta dipilih otomatis. */
-        Q('sh.peserta', { q: '', hal: 1, ukuran: 100, id_agenda_sh: st.agenda, id_kecamatan: st.kec }).then(function (res) {
+        ambilSemuaPeserta_({ q: '', id_agenda_sh: st.agenda, id_kecamatan: st.kec }).then(function (res) {
           if (ctx.basi()) return;
           var peserta = (res && res.baris) || [];
           var fields = [
@@ -706,7 +771,7 @@
         var h = kepala('Absensi Syahadah', 'Kehadiran peserta & panitia pada agenda syahadah.', 'sh-absensi');
         if (!agendas.length) {
           h += '<div class="kartu">' + kosongKartu('Belum ada agenda', 'Buat agenda terlebih dahulu di menu Agenda Kegiatan.') + '</div>';
-          ctx.el.innerHTML = h; return;
+          Kom.gantiIsi(ctx.el, h); return;
         }
         h += '<div class="kartu"><div class="toolbar"><label class="bidang" style="flex:1;min-width:220px"><span>Agenda</span><select id="sh-ab-ag" class="filter-pilih">' +
           agendas.map(function (a) { return '<option value="' + esc(a.id_agenda_sh) + '"' + (a.id_agenda_sh === st.id ? ' selected' : '') + '>' + esc((a.judul || '-') + ' — Syahadah ' + romawi(a.level_syahadah)) + '</option>'; }).join('') +
@@ -716,7 +781,7 @@
           '<option value="">Semua kecamatan</option>' + Kom.opsiFilterKec(refAbs || Kom.ref, me).map(function (o) {
             return '<option value="' + esc(o.v) + '"' + (String(o.v) === String(st.kec) ? ' selected' : '') + '>' + esc(o.t) + '</option>';
           }).join('') + '</select></div>';
-        if (!ab) { h += '<p class="meta">Memuat absensi…</p></div>'; ctx.el.innerHTML = h; return; }
+        if (!ab) { h += '<p class="meta">Memuat absensi…</p></div>'; Kom.gantiIsi(ctx.el, h); return; }
         var ag = ab.agenda || {};
         h += '<div class="kartu-kepala"><div><h3>Token Absensi</h3><p class="meta">Bagikan token ini kepada peserta/panitia: <strong>' + esc(ag.token_absensi || '-') + '</strong></p></div>' +
           '<span class="badge-pill hijau">Hadir ' + esc(String(ab.hadir || 0)) + ' / ' + esc(String(ab.total || 0)) + '</span></div>';
@@ -730,7 +795,7 @@
             '</tr>';
         });
         h += '</tbody></table></div></div>';
-        ctx.el.innerHTML = h;
+        Kom.gantiIsi(ctx.el, h);
       }
 
       ctx.on('#sh-ab-ag', 'change', function (e, t) { st.id = t.value; ab = null; muat(true); });
@@ -790,7 +855,7 @@
           h += '<div class="kartu">';
           if (!agendas.length) {
             h += kosongKartu('Belum ada agenda', 'Buat agenda kegiatan terlebih dahulu di menu Agenda.');
-            h += '</div>'; ctx.el.innerHTML = h; return;
+            h += '</div>'; Kom.gantiIsi(ctx.el, h); return;
           }
           h += '<div class="toolbar"><label class="bidang" style="flex:1;min-width:200px"><span>Agenda</span><select id="sh-ag" class="filter-pilih">' +
             agendas.map(function (a) { return '<option value="' + esc(a.id_agenda_sh) + '"' + (a.id_agenda_sh === st.ag ? ' selected' : '') + '>' + esc((a.judul || '-') + ' — Syahadah ' + romawi(a.level_syahadah) + ' • ' + (a.periode || '')) + '</option>'; }).join('') +
@@ -812,7 +877,7 @@
               (boleh ? '<td class="kolom-aksi"><button type="button" class="btn btn-kecil btn-ghost" data-edit="' + i + '">✎ Ubah</button></td>' : '') + '</tr>';
           });
           h += '</tbody></table></div></div>';
-          ctx.el.innerHTML = h;
+          Kom.gantiIsi(ctx.el, h);
         }
 
         function bukaForm(dataRow, mode) {
@@ -941,7 +1006,7 @@
           }
         }
         h += '</div></div>';
-        ctx.el.innerHTML = h;
+        Kom.gantiIsi(ctx.el, h);
         ctx.el.querySelectorAll('.sh-inp-butir-maks').forEach(function (inp) {
           inp.setAttribute('max', String(bkMaksKat()));
         });
@@ -1053,7 +1118,7 @@
 
   /* ============== INPUT NILAI ============== */
   Halaman['sh-nilai'] = {
-    muat: function () { return [['sh.peserta', { q: '', hal: 1, ukuran: 80 }], ['sh.agenda', { hal: 1, ukuran: 40 }]]; },
+    muat: function () { return [['sh.agenda', { hal: 1, ukuran: 40 }]]; },
     render: function (ctx) {
       siapkan(ctx);
       var me = Sesi.me() || {};
@@ -1061,7 +1126,18 @@
       var semuaPeserta = [], agendas = [];
       var st = { reg: (ctx.q && ctx.q.reg) || '', ag: (ctx.q && ctx.q.ag) || '', q: '', kec: '', agSiap: false };
       if (me.role === 'supervisi_kec' && me.id_kecamatan) st.kec = String(me.id_kecamatan);
-      var data = null;
+      var data = null, seqNilai = 0;
+
+      function pesertaById(id) {
+        for (var i = 0; i < semuaPeserta.length; i++) if (String(semuaPeserta[i].id_registrasi) === String(id)) return semuaPeserta[i];
+        return null;
+      }
+      function nomorIndukPeserta(p) {
+        if (!p) return '';
+        var sdm = (Kom.ref && Kom.ref.sdm) || [];
+        for (var i = 0; i < sdm.length; i++) if (String(sdm[i].id_sdm) === String(p.id_sdm)) return sdm[i].nomor_induk || '';
+        return p.nomor_induk || '';
+      }
 
       function saringPeserta() {
         return semuaPeserta.filter(function (p) {
@@ -1069,37 +1145,47 @@
           if (st.kec && String(p.id_kecamatan || '') !== String(st.kec)) return false;
           if (st.q) {
             var ql = st.q.toLowerCase();
-            var s = String((p.nama_sdm || '') + ' ' + (p.nomor_unit || '') + ' ' + (p.nama_kecamatan || '')).toLowerCase();
+            var s = String((p.nama_sdm || '') + ' ' + nomorIndukPeserta(p) + ' ' + (p.nomor_unit || '') + ' ' + (p.nama_kecamatan || '')).toLowerCase();
             if (s.indexOf(ql) < 0) return false;
           }
           return true;
         });
       }
 
+      /** Muat ulang data nilai peserta terpilih saja (dengan penjaga urutan agar ketikan cepat tidak tumpang tindih). */
+      function muatNilai(opt, dariCari) {
+        var reg = st.reg;
+        if (!reg) { data = null; gambar(); return Promise.resolve(); }
+        var seq = ++seqNilai;
+        return Q('sh.nilai', { id_registrasi: reg }, opt).then(function (n) {
+          if (ctx.basi() || seq !== seqNilai || reg !== st.reg) return;
+          data = n;
+          gambar(dariCari ? 'cari' : null);
+        }).catch(function (er) { if (!ctx.basi() && seq === seqNilai) Kom.toast(Kom.errMsg(er), 'galat'); });
+      }
+
       function muat(refresh) {
         var opt = refresh ? { paksa: true } : undefined;
         return Promise.all([
-          Q('sh.peserta', { q: '', hal: 1, ukuran: 200, id_kecamatan: st.kec }, opt),
           Q('sh.agenda', { hal: 1, ukuran: 40 }, opt),
           Q('ref.data', {}, opt)
         ]).then(function (r) {
           if (ctx.basi()) return;
-          semuaPeserta = (r[0] && r[0].baris) || [];
-          agendas = (r[1] && r[1].baris) || [];
-          Kom.ref = r[2] || Kom.ref;
+          agendas = (r[0] && r[0].baris) || [];
+          Kom.ref = r[1] || Kom.ref;
           if (!st.agSiap) {
             if (!st.ag && agendas[0]) st.ag = String(agendas[0].id_agenda_sh);
             st.agSiap = true;
           } else if (st.ag && !agendas.some(function (a) { return String(a.id_agenda_sh) === String(st.ag); })) {
             st.ag = '';
           }
-          var daftar = saringPeserta();
-          if (!daftar.some(function (x) { return x.id_registrasi === st.reg; })) st.reg = daftar[0] ? daftar[0].id_registrasi : '';
-          if (!st.reg) { data = null; gambar(daftar); return; }
-          return Q('sh.nilai', { id_registrasi: st.reg }, opt).then(function (n) {
+          return ambilSemuaPeserta_({ q: '', id_agenda_sh: st.ag, id_kecamatan: st.kec }, opt).then(function (ps) {
             if (ctx.basi()) return;
-            data = n;
-            gambar(saringPeserta());
+            semuaPeserta = (ps && ps.baris) || [];
+            var daftar = saringPeserta();
+            if (!daftar.some(function (x) { return String(x.id_registrasi) === String(st.reg); })) st.reg = daftar[0] ? daftar[0].id_registrasi : '';
+            if (!st.reg) { data = null; gambar(); return; }
+            return muatNilai(opt, true);
           });
         }).catch(function (er) { if (!ctx.basi()) galatKartu(ctx, 'Input Nilai', '', 'sh-nilai', er); });
       }
@@ -1108,10 +1194,64 @@
         return ['Dinilai', 'Lulus', 'Tidak Lulus'].indexOf(p.status || '') >= 0 || (p.nilai_akhir && Number(p.nilai_akhir) > 0);
       }
 
-      function gambar(daftar) {
-        daftar = daftar || saringPeserta();
+      function gambarListPeserta(daftar) {
+        var h = '<div class="sh-split-kepala"><h3 class="sh-split-judul">Daftar Peserta</h3><span class="sh-count">' + Kom.angka(daftar.length) + ' peserta</span></div><ul class="sh-list-peserta">';
+        daftar.forEach(function (p) {
+          var aktif = String(p.id_registrasi) === String(st.reg);
+          var ni = nomorIndukPeserta(p);
+          h += '<li><button type="button" class="sh-peserta-btn' + (aktif ? ' aktif' : '') + '" data-reg="' + esc(p.id_registrasi) + '">' +
+            '<strong>' + esc(p.nama_sdm || '-') + '</strong><span class="meta">' + esc([ni || p.nomor_unit || '', p.nama_kecamatan || ''].filter(Boolean).join(' • ')) + '</span>' +
+            (sudahDinilai(p) ? Kom.badge('Sudah dinilai', 'hijau') : Kom.badge('Belum dinilai', 'abu')) + '</button></li>';
+        });
+        h += '</ul>';
+        if (!daftar.length) h += '<p class="meta sh-split-kosong">Tidak ada peserta yang cocok. Ubah kata pencarian atau filter kecamatan.</p>';
+        return h;
+      }
+
+      function gambarDaftarSaja() {
+        var el = ctx.el.querySelector('#sh-nilai-kiri');
+        if (!el) return;
+        el.innerHTML = gambarListPeserta(saringPeserta());
+      }
+
+      function isiRingkas() {
+        var box = ctx.el.querySelector('#sh-n-ringkas');
+        if (!box) return;
+        var baris = (data && data.baris) || [];
+        if (!baris.length) { box.innerHTML = ''; return; }
+        var total = 0, terisi = 0, gagal = 0;
+        baris.forEach(function (kat, ki) {
+          var blk = ctx.el.querySelector('.sh-blok-nilai[data-ki="' + ki + '"]');
+          var met = shNormMetode(kat.metode_nilai);
+          var maks = Number(kat.nilai_maks) || 100;
+          var items = [];
+          if (blk) blk.querySelectorAll('.sh-inp-butir').forEach(function (inp) {
+            items.push({ skor: inp.value === '' ? '' : Number(inp.value), skor_maks: Number(inp.getAttribute('data-maks')) || maks });
+          });
+          var ag = hitungSkorKategori(met, items, maks);
+          if (ag === null && kat.skor !== '' && kat.skor !== null && kat.skor !== undefined) ag = Number(kat.skor);
+          if (ag === null) return;
+          terisi++; total += ag;
+          var min = Number(kat.min_lulus) || 0;
+          if (min > 0 && ag < min) gagal++;
+        });
+        var rata = terisi ? Math.round(total / terisi * 100) / 100 : null;
+        var lengkap = terisi === baris.length && baris.length > 0;
+        var status, warna;
+        if (!terisi) { status = 'BELUM DIISI'; warna = 'abu'; }
+        else if (lengkap && gagal === 0) { status = 'LULUS'; warna = 'hijau'; }
+        else if (lengkap) { status = 'REMEDIAL'; warna = 'merah'; }
+        else { status = 'BELUM LENGKAP'; warna = 'amber'; }
+        box.innerHTML = '<div class="sh-nilai-total"><small>Total Nilai</small><strong>' + (terisi ? total.toFixed(2) : '—') + '</strong></div>' +
+          '<div class="sh-nilai-total"><small>Rata-rata</small><strong>' + (rata !== null ? rata.toFixed(2) : '—') + '</strong></div>' +
+          '<div class="sh-nilai-total"><small>Status</small><strong>' + Kom.badge(status, warna) + '</strong></div>' +
+          '<div class="sh-nilai-total"><small>Kategori terisi</small><strong>' + terisi + ' / ' + baris.length + '</strong></div>';
+      }
+
+      function gambar() {
+        var daftar = saringPeserta();
         var h = kepala('Input Nilai', 'Pilih peserta di kiri, isi komponen penilaian di kanan.', 'sh-nilai');
-        h += '<div class="kartu toolbar"><div class="toolbar-cari"><span>⌕</span><input id="sh-nq" type="search" placeholder="Nama / unit…" value="' + esc(st.q) + '"/></div>' +
+        h += '<div class="kartu toolbar"><div class="toolbar-cari"><span>⌕</span><input id="sh-nq" type="search" autocomplete="off" placeholder="Cari nama / nomor induk / unit…" value="' + esc(st.q) + '"/></div>' +
           '<select id="sh-n-ag" class="filter-pilih"><option value="">Semua agenda</option>' +
           agendas.map(function (a) { return '<option value="' + esc(a.id_agenda_sh) + '"' + (String(a.id_agenda_sh) === String(st.ag) ? ' selected' : '') + '>' + esc(a.judul || '') + '</option>'; }).join('') +
           '</select>' +
@@ -1121,21 +1261,28 @@
           }).join('') + '</select>' +
           (bisaImpor ? '<button type="button" class="btn btn-ghost" id="btn-sh-n-impor">⬆ Impor Nilai CSV</button>' : '') +
           '</div>';
-        if (!daftar.length) {
+        if (!semuaPeserta.length) {
           h += '<div class="kartu">' + kosongKartu('Belum ada peserta', 'Daftarkan peserta di menu Pendaftaran untuk agenda ini.') + '</div>';
-          ctx.el.innerHTML = h; return;
+          Kom.gantiIsi(ctx.el, h); return;
         }
         h += '<div class="sh-split">';
-        h += '<aside class="sh-split-kiri"><ul class="sh-list-peserta">';
-        daftar.forEach(function (p) {
-          var aktif = p.id_registrasi === st.reg;
-          h += '<li><button type="button" class="sh-peserta-btn' + (aktif ? ' aktif' : '') + '" data-reg="' + esc(p.id_registrasi) + '">' +
-            '<strong>' + esc(p.nama_sdm || '-') + '</strong><span class="meta">' + esc(p.nomor_unit || '') + ' • ' + esc(p.nama_kecamatan || '') + '</span>' +
-            (sudahDinilai(p) ? Kom.badge('Sudah dinilai', 'hijau') : Kom.badge('Belum', 'abu')) + '</button></li>';
-        });
-        h += '</ul></aside><div class="sh-split-kanan">';
+        h += '<aside class="sh-split-kiri" id="sh-nilai-kiri">' + gambarListPeserta(daftar) + '</aside><div class="sh-split-kanan">';
+        var pilih = pesertaById(st.reg);
+        if (pilih) {
+          var asalPilih = [nomorIndukPeserta(pilih) || pilih.nomor_unit || '', pilih.nama_kecamatan || '', 'Syahadah ' + romawi(pilih.level_syahadah)].filter(Boolean).join(' • ');
+          var agPilih = (agendas.filter(function (a) { return String(a.id_agenda_sh) === String(pilih.id_agenda_sh); })[0] || {}).judul || '';
+          h += '<div class="sh-peserta-terpilih" id="sh-n-terpilih">' +
+            '<div class="sh-peserta-terpilih-isi"><small class="sh-peserta-label">Peserta terpilih</small>' +
+            '<h2 class="sh-peserta-nama">' + esc(pilih.nama_sdm || '-') + '</h2>' +
+            '<p class="sh-peserta-meta">' + esc(asalPilih || '—') + '</p>' +
+            (agPilih ? '<p class="sh-peserta-agenda">' + esc(agPilih) + '</p>' : '') + '</div>' +
+            (sudahDinilai(pilih) ? Kom.badge('Sudah dinilai', 'hijau') : Kom.badge('Belum dinilai', 'abu')) + '</div>';
+        } else {
+          h += kosongKartu('Pilih peserta', 'Ketik nama peserta di kotak pencarian lalu pilih salah satu dari daftar kiri.');
+        }
         var baris = (data && data.baris) || [];
-        if (!baris.length) h += kosongKartu('Belum ada kategori', 'Atur bank soal & pedoman untuk agenda peserta ini.');
+        if (pilih && data === null) h += '<p class="meta">Memuat data nilai peserta…</p>';
+        else if (pilih && !baris.length) h += kosongKartu('Belum ada kategori', 'Atur bank soal & pedoman untuk agenda peserta ini.');
         baris.forEach(function (kat, ki) {
           var met = shNormMetode(kat.metode_nilai);
           var butir = kat.butir && kat.butir.length ? kat.butir : [{ id_soal: '', judul_butir: 'Nilai', skor_maks: kat.nilai_maks, skor: kat.skor, teks_soal: '' }];
@@ -1163,10 +1310,14 @@
           if (kat.predikat) h += ' ' + Kom.badge(kat.predikat, warnaPredikat(kat.predikat));
           h += '</p></article>';
         });
-        h += '<div class="form-aksi"><button type="button" class="btn" id="sh-n-simpan">Simpan Nilai</button>' +
-          '<button type="button" class="btn btn-hijau" id="sh-n-lanjut">Simpan &amp; Lanjut</button></div>';
+        if (pilih && baris.length) {
+          h += '<div class="sh-nilai-ringkas-kartu" id="sh-n-ringkas"></div>';
+          h += '<div class="form-aksi"><button type="button" class="btn" id="sh-n-simpan">Simpan Nilai</button>' +
+            '<button type="button" class="btn btn-hijau" id="sh-n-lanjut">Simpan &amp; Lanjut</button></div>';
+        }
         h += '</div></div>';
-        ctx.el.innerHTML = h;
+        Kom.gantiIsi(ctx.el, h);
+        isiRingkas();
       }
 
       function kumpulNilai() {
@@ -1200,6 +1351,7 @@
         var ag = hitungSkorKategori(met, items, maks);
         var el = blk.querySelector('.sh-agregat-' + ki);
         if (el) el.textContent = ag !== null ? ag.toFixed(2) : '—';
+        isiRingkas();
       }
 
       function simpan(lanjut) {
@@ -1215,17 +1367,24 @@
           if (window.Data && Data.setelahTulis) Data.setelahTulis(['sh.nilai', 'sh.peserta', 'sh.rekap'], []);
           if (lanjut) {
             var daftar = saringPeserta();
-            var idx = daftar.findIndex(function (p) { return p.id_registrasi === st.reg; });
+            var idx = daftar.findIndex(function (p) { return String(p.id_registrasi) === String(st.reg); });
             if (idx >= 0 && daftar[idx + 1]) { st.reg = daftar[idx + 1].id_registrasi; return muat(true); }
           }
           return muat(true);
         }).catch(function (er) { Kom.toast(Kom.errMsg(er), 'galat'); });
       }
 
-      ctx.on('#sh-nq', 'input', debounce(function (e, t) { st.q = t.value; muat(false); }, 300));
+      /* Pencarian menyaring daftar peserta di sisi klien saja — kotak cari tidak dirender ulang
+         sehingga fokus & ketikan tidak terputus, dan semua peserta (semua kecamatan) ikut dicari. */
+      ctx.on('#sh-nq', 'input', debounce(function (e, t) { st.q = t.value; gambarDaftarSaja(); }, 150));
       ctx.on('#sh-n-ag', 'change', function (e, t) { st.ag = t.value; st.agSiap = true; st.reg = ''; data = null; muat(true); });
       ctx.on('#sh-n-kec', 'change', function (e, t) { st.kec = t.value; st.reg = ''; data = null; muat(true); });
-      ctx.on('.sh-peserta-btn', 'click', function (e, t) { st.reg = t.getAttribute('data-reg'); data = null; muat(false); });
+      ctx.on('.sh-peserta-btn', 'click', function (e, t) {
+        var id = t.getAttribute('data-reg');
+        if (!id || id === st.reg) return;
+        st.reg = id; data = null; gambar();
+        muatNilai(undefined, false);
+      });
       ctx.on('#btn-sh-n-impor', 'click', function () {
         if (!agendas.length) { Kom.toast('Belum ada agenda kegiatan. Buat agenda di menu Agenda Kegiatan terlebih dahulu.', 'galat'); return; }
         var opsi = agendas.map(function (a) { return { v: a.id_agenda_sh, t: (a.judul || a.id_agenda_sh) + (a.periode ? ' — ' + a.periode : '') }; });
@@ -1329,7 +1488,7 @@
             '<td class="sh-rekap-gagal">' + (gagal.length ? esc(gagal.join(', ')) : '—') + '</td></tr>';
         });
         h += '</tbody></table></div></div>';
-        ctx.el.innerHTML = h;
+        Kom.gantiIsi(ctx.el, h);
       }
 
       ctx.on('#sh-rq', 'input', debounce(function (e, t) { st.q = t.value; muat(true); }, 350));
@@ -1378,7 +1537,7 @@
             '<small class="meta">' + esc(x.nomor_sertifikat || '') + '</small></div>' +
             '<a class="btn btn-kecil btn-ghost" href="' + esc(link) + '">Verifikasi ↗</a></div></div>';
         });
-        ctx.el.innerHTML = h;
+        Kom.gantiIsi(ctx.el, h);
       }
 
       ctx.on('#sh-sq', 'input', debounce(function (e, t) { st.q = t.value; muat(true); }, 350));
@@ -1432,11 +1591,11 @@
           }).join('') + '</select></div>';
         if (!rows.length) {
           h += '<div class="kartu">' + kosongKartu('Tidak ada peserta remedial', 'Peserta yang ada kategori di bawah nilai minimum (status Remedial) akan tampil di sini.') + '</div>';
-          ctx.el.innerHTML = h; return;
+          Kom.gantiIsi(ctx.el, h); return;
         }
         if (!tampil.length) {
           h += '<div class="kartu">' + kosongKartu('Tidak ada yang cocok', 'Ubah pencarian atau filter kecamatan untuk melihat peserta remedial lainnya.') + '</div>';
-          ctx.el.innerHTML = h; return;
+          Kom.gantiIsi(ctx.el, h); return;
         }
         h += '<div class="kartu"><div class="table-wrap"><table class="tabel"><thead><tr><th>Peserta</th><th>Kecamatan</th><th>Unit (No)</th><th>Level</th><th>Nilai</th><th>Predikat</th><th>Surat</th>' + (kelola ? '<th class="kolom-aksi">AKSI</th>' : '') + '</tr></thead><tbody>';
         tampil.forEach(function (x) {
@@ -1452,7 +1611,7 @@
             (kelola ? '<td class="kolom-aksi"><button type="button" class="btn btn-kecil btn-hijau" data-d="' + i + '">Terbitkan</button></td>' : '') + '</tr>';
         });
         h += '</tbody></table></div></div>';
-        ctx.el.innerHTML = h;
+        Kom.gantiIsi(ctx.el, h);
       }
 
       ctx.on('#sh-rm-cari', 'input', debounce(function (e, t) { st.q = t.value; gambar(); }, 300));
@@ -1486,7 +1645,7 @@
       h += '<div class="kartu"><div class="toolbar">' +
         '<input id="sh-tok" class="filter-pilih" style="flex:1;min-width:220px" placeholder="SHD/GURU-TRK/2026/SH1/XXXX.token" value="' + esc(token0) + '"/>' +
         '<button type="button" class="btn btn-hijau" id="sh-cek">Periksa</button></div><div id="sh-out"></div></div>';
-      ctx.el.innerHTML = h;
+      Kom.gantiIsi(ctx.el, h);
 
       function cek() {
         var inp = ctx.el.querySelector('#sh-tok');
