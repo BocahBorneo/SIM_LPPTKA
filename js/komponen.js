@@ -151,6 +151,8 @@ var Kom = {
   },
 
   modal: function (o) {
+    /* Tutup modal lama bila ada (cegah tumpukan dari handler ganda). */
+    document.querySelectorAll('.modal-latar').forEach(function (m) { if (m.parentNode) m.parentNode.removeChild(m); });
     var lay = document.createElement('div');
     lay.className = 'modal-latar';
     lay.innerHTML = '<div class="modal-kotak" role="dialog" aria-modal="true">' +
@@ -161,13 +163,33 @@ var Kom = {
       '<button type="submit" class="btn btn-hijau">' + esc(o.labelOk || 'Simpan') + '</button></div></form></div>';
     document.body.appendChild(lay);
     var form = lay.querySelector('form');
-    function tutup() { lay.remove(); }
+    var tutupDipanggil = false;
+    function tutup() {
+      if (tutupDipanggil) return;
+      tutupDipanggil = true;
+      document.removeEventListener('keydown', onKey);
+      if (lay.parentNode) lay.parentNode.removeChild(lay);
+    }
+    function onKey(e) {
+      if (e.key === 'Escape') { e.preventDefault(); tutup(); }
+    }
+    document.addEventListener('keydown', onKey);
+    lay.querySelectorAll('[data-tutup]').forEach(function (btn) {
+      btn.addEventListener('click', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        tutup();
+      });
+    });
     lay.addEventListener('click', function (e) {
-      if (e.target === lay || (e.target.closest && e.target.closest('[data-tutup]'))) tutup();
+      if (e.target === lay) tutup();
     });
     form.addEventListener('submit', function (e) {
       e.preventDefault();
-      if (o.onOk) o.onOk(form, { tutup: tutup, galat: function (m) { lay.querySelector('.modal-galat').textContent = m || ''; } });
+      if (o.onOk) {
+        var hasil = o.onOk(form, { tutup: tutup, galat: function (m) { var g = lay.querySelector('.modal-galat'); if (g) g.textContent = m || ''; } });
+        if (hasil === false) tutupDipanggil = false;
+      }
     });
     return { lay: lay, form: form, tutup: tutup };
   },
@@ -274,6 +296,8 @@ var Kom = {
         if (window.innerWidth < 900) document.body.classList.add('sidebar-tutup');
         var me = Sesi.me() || {};
         var st = { q: '', hal: 1, ukuran: 25, filter: (cfg.filter && cfg.filter.def && cfg.filter.def(me)) || '' };
+        /** Baris & aksi terbaru — handler klik `#isi` hanya didaftarkan sekali per kunjungan halaman. */
+        var live = { rows: [], aksiBaris: [] };
 
         function pay() { return Kom.payList(cfg, me, st); }
         function muat(paksa) {
@@ -287,6 +311,7 @@ var Kom = {
 
         function gambar(res) {
           var rows = (res && res.baris) || [];
+          live.rows = rows;
           var total = (res && res.total) || rows.length;
           var ref = Kom.ref;
           var pm = Kom.peta(ref);
@@ -310,6 +335,7 @@ var Kom = {
           h += '<div class="table-wrap"><table class="tabel"><thead><tr>';
           (cfg.kolom || []).forEach(function (k) { h += '<th' + (k.lebar ? ' style="width:' + k.lebar + '"' : '') + '>' + esc(k.label) + '</th>'; });
           var aksiBaris = (cfg.aksiBaris || []).filter(function (a) { return !a.tampil || a.tampil(null, me); });
+          live.aksiBaris = aksiBaris;
           var adaEdit = bolehTambah && cfg.edit !== false && (!cfg.editRole || cfg.editRole(me));
           if (aksiBaris.length || adaEdit) h += '<th class="kolom-aksi">AKSI</th>';
           h += '</tr></thead><tbody>';
@@ -366,27 +392,6 @@ var Kom = {
           ctx.el.querySelectorAll('[data-hal]').forEach(function (b) {
             b.addEventListener('click', function () { if (b.disabled) return; st.hal = Number(b.getAttribute('data-hal')) || 1; muat(true); });
           });
-          ctx.on('#btn-segar', 'click', function () { muat(true); });
-
-          ctx.on('#btn-tambah', 'click', function () { bukaForm({}, 'tambah'); });
-          ctx.on('[data-edit]', 'click', function (e, t) { bukaForm(rows[Number(t.getAttribute('data-edit'))], 'ubah'); });
-          ctx.on('[data-aksi]', 'click', function (e, t) {
-            var ai = Number(t.getAttribute('data-aksi'));
-            var r = rows[Number(t.getAttribute('data-idx'))];
-            var a = aksiBaris[ai];
-            if (!a || !r) return;
-            if (a.konfirmasi && !confirm(typeof a.konfirmasi === 'function' ? a.konfirmasi(r) : a.konfirmasi)) return;
-            if (a.buka) { a.buka(r, ctx, function () { Kom.segar(); muat(true); }); return; }
-            t.disabled = true;
-            T(a.aksi, a.payload(r), { lengkap: true }).then(function (rr) {
-              Kom.toast(a.pesan ? a.pesan(rr.data || {}, r) : (a.label + ' berhasil.'));
-              Kom.segar();
-              muat(true);
-              if (a.setelah) a.setelah(rr.data || {}, r);
-            }).catch(function (er) { t.disabled = false; Kom.toast(Kom.errMsg(er), 'galat'); });
-          });
-
-          if (cfg.pasang) cfg.pasang(ctx, { st: st, me: me, ref: ref, pm: pm, muat: function () { muat(true); } });
         }
 
         function bukaForm(dataRow, mode) {
@@ -401,6 +406,40 @@ var Kom = {
               Kom.simpanModal(cfg, mode, dataRow, mk, me, function () { Kom.segar(); muat(true); });
             }
           });
+        }
+
+        /* Delegasi klik pada #isi — daftar SEKALI saja (setiap muat ulang tabel tidak menambah listener lagi). */
+        if (!ctx._crudKomHook) {
+          ctx._crudKomHook = true;
+          ctx.on('#btn-segar', 'click', function () { muat(true); });
+          ctx.on('#btn-tambah', 'click', function () { bukaForm({}, 'tambah'); });
+          ctx.on('[data-edit]', 'click', function (e, t) {
+            var r = live.rows[Number(t.getAttribute('data-edit'))];
+            if (r) bukaForm(r, 'ubah');
+          });
+          ctx.on('[data-aksi]', 'click', function (e, t) {
+            var ai = Number(t.getAttribute('data-aksi'));
+            var r = live.rows[Number(t.getAttribute('data-idx'))];
+            var a = live.aksiBaris[ai];
+            if (!a || !r) return;
+            if (a.konfirmasi && !confirm(typeof a.konfirmasi === 'function' ? a.konfirmasi(r) : a.konfirmasi)) return;
+            if (a.buka) { a.buka(r, ctx, function () { Kom.segar(); muat(true); }); return; }
+            t.disabled = true;
+            T(a.aksi, a.payload(r), { lengkap: true }).then(function (rr) {
+              Kom.toast(a.pesan ? a.pesan(rr.data || {}, r) : (a.label + ' berhasil.'));
+              Kom.segar();
+              muat(true);
+              if (a.setelah) a.setelah(rr.data || {}, r);
+            }).catch(function (er) { t.disabled = false; Kom.toast(Kom.errMsg(er), 'galat'); });
+          });
+          if (cfg.pasang) {
+            cfg.pasang(ctx, {
+              st: st, me: me,
+              get ref() { return Kom.ref; },
+              get pm() { return Kom.peta(Kom.ref); },
+              muat: function () { muat(true); }
+            });
+          }
         }
 
         return muat(false);

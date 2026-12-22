@@ -149,7 +149,7 @@ Kom.crud({
           onOk: function (form, mk) {
             var ok = form.querySelector('#reset-niu-ok');
             if (!ok || !ok.checked) {
-              Kom.toast('Centang konfirmasi terlebih dahulu.', 'galat');
+              mk.galat('Centang konfirmasi terlebih dahulu.');
               return false;
             }
             mk.tutup();
