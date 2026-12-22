@@ -33,7 +33,7 @@ function nonaktifkanUstadz_() {
 function hapusMaster_(tab, idField, label) {
   return {
     label: 'Hapus', kelas: 'btn-ghost',
-    tampil: function (me) { return me.role === 'super_admin'; },
+    tampil: function (r, me) { return !!(me && me.role === 'super_admin'); },
     konfirmasi: function (r) {
       return 'Hapus permanen ' + label + ' "' + (r.nama || r.nama_unit || r.nama_kecamatan || r.nomor_unit || '') + '"?\n\n' +
         'Tindakan ini tidak dapat dibatalkan. Jika data masih dipakai di modul lain, sistem akan menolak dan menyarankan menonaktifkan saja.';
