@@ -362,19 +362,26 @@
 
   Halaman['sh-daftar'] = {
     muat: function () {
-      return [['sh.peserta', { q: '', hal: 1, ukuran: 25 }], ['sh.agenda.opsi', {}], ['ref.data', {}]];
+      return [['sh.peserta', { q: '', hal: 1, ukuran: 25, id_kecamatan: '' }], ['sh.agenda.opsi', {}], ['ref.data', {}]];
     },
     render: function (ctx) {
       siapkan(ctx);
       var me = Sesi.me() || {};
       var kelola = bolehKelola(me), bisaTambah = bolehUnit(me);
-      var st = { q: '', hal: 1, ukuran: 25 };
+      var st = { q: '', hal: 1, ukuran: 25, kec: '' };
+      if (me.role === 'supervisi_kec' && me.id_kecamatan) st.kec = String(me.id_kecamatan);
       var rows = [], total = 0;
+
+      function opsiKecSelect(ref) {
+        return '<option value="">Semua kecamatan</option>' + Kom.opsiFilterKec(ref || Kom.ref, me).map(function (o) {
+          return '<option value="' + esc(o.v) + '"' + (String(o.v) === String(st.kec) ? ' selected' : '') + '>' + esc(o.t) + '</option>';
+        }).join('');
+      }
 
       function muat(refresh) {
         var opt = refresh ? { paksa: true } : undefined;
         return Promise.all([
-          Q('sh.peserta', { q: st.q, hal: st.hal, ukuran: st.ukuran }, opt),
+          Q('sh.peserta', { q: st.q, hal: st.hal, ukuran: st.ukuran, id_kecamatan: st.kec }, opt),
           Q('sh.agenda.opsi', {}, opt),
           Q('ref.data', {}, opt)
         ]).then(function (r) {
@@ -389,7 +396,8 @@
       function gambar() {
         var h = kepala('Pendaftaran Syahadah', 'Alur: daftar → bayar → hadir → dinilai → lulus / remedial.', 'sh-daftar',
           bisaTambah ? '<button type="button" class="btn btn-ghost" id="btn-sh-impor">⬆ Impor CSV</button><button type="button" class="btn btn-hijau" id="btn-sh-tambah">+ Peserta</button>' : '');
-        h += '<div class="kartu"><div class="toolbar"><div class="toolbar-cari"><span>⌕</span><input id="sh-cari" type="search" placeholder="Cari nama / unit…" value="' + esc(st.q) + '"/></div></div>';
+        h += '<div class="kartu"><div class="toolbar"><div class="toolbar-cari"><span>⌕</span><input id="sh-cari" type="search" placeholder="Cari nama / unit…" value="' + esc(st.q) + '"/></div>' +
+          '<select id="sh-daftar-kec" class="filter-pilih"' + (me.role === 'supervisi_kec' ? ' disabled title="Cakupan kecamatan Anda"' : '') + '>' + opsiKecSelect(Kom.ref) + '</select></div>';
         h += '<div class="table-wrap"><table class="tabel"><thead><tr><th>Peserta</th><th>Kecamatan</th><th>Unit (No)</th><th>Level</th><th>Label</th><th>Bayar</th><th>Status</th>' +
           (kelola ? '<th class="kolom-aksi">AKSI</th>' : '') + '</tr></thead><tbody>';
         if (!rows.length) h += selKosong(kelola ? 8 : 7, 'Belum ada peserta', 'Klik «+ Peserta» untuk mendaftarkan ustadz/ah.');
@@ -449,6 +457,7 @@
         });
       });
       ctx.on('#sh-cari', 'input', debounce(function (e, t) { st.q = t.value; st.hal = 1; muat(true); }, 350));
+      ctx.on('#sh-daftar-kec', 'change', function (e, t) { st.kec = t.value; st.hal = 1; muat(true); });
       ctx.on('[data-hal]', 'click', function (e, t) { if (t.disabled) return; st.hal = Number(t.getAttribute('data-hal')) || 1; muat(true); });
       ctx.on('[data-st]', 'click', function (e, t) {
         var r = rows[Number(t.getAttribute('data-st'))];
@@ -676,17 +685,20 @@
       siapkan(ctx);
       var me = Sesi.me() || {};
       var bisaTandai = bolehUnit(me);
-      var st = { id: '' }, agendas = [], ab = null;
+      var st = { id: '', q: '', kec: '' }, agendas = [], ab = null, refAbs = null;
+      if (me.role === 'supervisi_kec' && me.id_kecamatan) st.kec = String(me.id_kecamatan);
 
       function muat(refresh) {
         var opt = refresh ? { paksa: true } : undefined;
-        return Q('sh.agenda', { hal: 1, ukuran: 30 }, opt).then(function (r) {
+        return Promise.all([Q('sh.agenda', { hal: 1, ukuran: 30 }, opt), Q('ref.data', {}, opt)]).then(function (r) {
           if (ctx.basi()) return;
-          agendas = (r && r.baris) || [];
+          agendas = (r[0] && r[0].baris) || [];
+          refAbs = r[1] || {};
+          Kom.ref = refAbs;
           var ada = agendas.some(function (a) { return a.id_agenda_sh === st.id; });
           if (!ada) st.id = agendas[0] ? agendas[0].id_agenda_sh : '';
           if (!st.id) { ab = null; gambar(); return; }
-          return Q('sh.absensi', { id_agenda_sh: st.id }, opt).then(function (res) { if (ctx.basi()) return; ab = res; gambar(); });
+          return Q('sh.absensi', { id_agenda_sh: st.id, id_kecamatan: st.kec, q: st.q }, opt).then(function (res) { if (ctx.basi()) return; ab = res; gambar(); });
         }).catch(function (er) { if (!ctx.basi()) galatKartu(ctx, 'Absensi Syahadah', '', 'sh-absensi', er); });
       }
 
@@ -698,7 +710,12 @@
         }
         h += '<div class="kartu"><div class="toolbar"><label class="bidang" style="flex:1;min-width:220px"><span>Agenda</span><select id="sh-ab-ag" class="filter-pilih">' +
           agendas.map(function (a) { return '<option value="' + esc(a.id_agenda_sh) + '"' + (a.id_agenda_sh === st.id ? ' selected' : '') + '>' + esc((a.judul || '-') + ' — Syahadah ' + romawi(a.level_syahadah)) + '</option>'; }).join('') +
-          '</select></label></div>';
+          '</select></label>' +
+          '<div class="toolbar-cari"><span>⌕</span><input id="sh-ab-cari" type="search" placeholder="Cari nama / unit…" value="' + esc(st.q) + '"/></div>' +
+          '<select id="sh-ab-kec" class="filter-pilih"' + (me.role === 'supervisi_kec' ? ' disabled title="Cakupan kecamatan Anda"' : '') + '>' +
+          '<option value="">Semua kecamatan</option>' + Kom.opsiFilterKec(refAbs || Kom.ref, me).map(function (o) {
+            return '<option value="' + esc(o.v) + '"' + (String(o.v) === String(st.kec) ? ' selected' : '') + '>' + esc(o.t) + '</option>';
+          }).join('') + '</select></div>';
         if (!ab) { h += '<p class="meta">Memuat absensi…</p></div>'; ctx.el.innerHTML = h; return; }
         var ag = ab.agenda || {};
         h += '<div class="kartu-kepala"><div><h3>Token Absensi</h3><p class="meta">Bagikan token ini kepada peserta/panitia: <strong>' + esc(ag.token_absensi || '-') + '</strong></p></div>' +
@@ -717,6 +734,8 @@
       }
 
       ctx.on('#sh-ab-ag', 'change', function (e, t) { st.id = t.value; ab = null; muat(true); });
+      ctx.on('#sh-ab-cari', 'input', debounce(function (e, t) { st.q = t.value; ab = null; muat(true); }, 350));
+      ctx.on('#sh-ab-kec', 'change', function (e, t) { st.kec = t.value; ab = null; muat(true); });
       ctx.on('[data-h]', 'click', function (e, t) {
         if (!ab) return;
         var r = (ab.baris || [])[Number(t.getAttribute('data-h'))];
@@ -870,10 +889,11 @@
           }).join('') + '</select></label></div>';
         h += '<div class="sh-split">';
         h += '<aside class="sh-panel sh-panel-kiri"><div class="sh-panel-head"><h3 class="sh-panel-title">Kategori Materi</h3><span class="sh-count">' + kats.length + '</span></div><ul class="sh-list-kat">';
-        kats.forEach(function (x) {
+        kats.forEach(function (x, xi) {
           var akt = x.id_kategori === st.kat;
+          var noUrut = Number(x.urutan) || (xi + 1);
           h += '<li><button type="button" class="sh-kat-btn' + (akt ? ' aktif' : '') + '" data-kat="' + esc(x.id_kategori) + '">' +
-            '<span class="sh-kat-nama">' + esc(x.nama_kategori) + '</span>' +
+            '<span class="sh-kat-baris"><span class="sh-kat-urut">' + esc(String(noUrut)) + '</span><span class="sh-kat-nama">' + esc(x.nama_kategori) + '</span></span>' +
             '<span class="sh-kat-maks">maks ' + esc(String(x.nilai_maks || 100)) + '</span></button></li>';
         });
         if (boleh) h += '<li class="sh-list-aksi"><button type="button" class="btn btn-kecil btn-outline btn-block" id="sh-bk-tambah-kat">+ Kategori</button></li>';
@@ -891,6 +911,8 @@
               '<option value="jumlah"' + (met === 'jumlah' ? ' selected' : '') + '>Jumlah butir</option>' +
               '<option value="rata"' + (met === 'rata' ? ' selected' : '') + '>Rata-rata butir</option></select></label>';
             h += '<label class="sh-field"><span class="sh-field-label">Nilai maksimal</span><input id="bk-maks" type="number" min="1" step="any" class="sh-input" value="' + esc(String(k.nilai_maks || 100)) + '"/></label>';
+            h += '<label class="sh-field"><span class="sh-field-label">No. urut kategori</span><input id="bk-urutan" type="number" min="1" step="1" class="sh-input" value="' + esc(String(Number(k.urutan) || (kats.map(function (z) { return z.id_kategori; }).indexOf(k.id_kategori) + 1) || 1)) + '"/>' +
+              '<span class="sh-hint">Kategori ditampilkan urut dari nomor terkecil (mis. Terjemahan Lafdziyah = 2).</span></label>';
             h += '</div>';
             h += '<label class="sh-field"><span class="sh-field-label">Minimal lulus</span><input id="bk-min" type="number" min="0" step="any" class="sh-input sh-input-sm" value="' + esc(String(k.min_lulus || 0)) + '"/>' +
               '<span class="sh-hint">0 = tanpa batas minimum</span></label>';
@@ -957,7 +979,9 @@
       ctx.on('#sh-bk-tambah-kat', 'click', function () {
         var nama = prompt('Nama kategori materi:');
         if (!nama || !st.ag) return;
-        T('sh.bank.simpan', { data: { id_agenda_sh: st.ag, kategori: { nama_kategori: nama, metode_nilai: 'jumlah', nilai_maks: 100, min_lulus: 75 } } }, { lengkap: true })
+        var katsAda = (bank && bank.kategori) || [];
+        var urutBaru = katsAda.reduce(function (m, z) { return Math.max(m, Number(z.urutan) || 0); }, 0) + 1;
+        T('sh.bank.simpan', { data: { id_agenda_sh: st.ag, kategori: { nama_kategori: nama, metode_nilai: 'jumlah', nilai_maks: 100, min_lulus: 75, urutan: urutBaru } } }, { lengkap: true })
           .then(function (res) {
             Kom.toast('Kategori ditambahkan');
             var d = (res && res.data) || res;
@@ -1007,6 +1031,7 @@
             id_kategori: k0.id_kategori,
             metode_nilai: metode,
             nilai_maks: maks,
+            urutan: Number((ctx.el.querySelector('#bk-urutan') || {}).value) || 1,
             min_lulus: Number((ctx.el.querySelector('#bk-min') || {}).value) || 0,
             kisi_kisi: (ctx.el.querySelector('#bk-kisi') || {}).value || ''
           },
@@ -1034,12 +1059,14 @@
       var me = Sesi.me() || {};
       var bisaImpor = bolehUnit(me);
       var semuaPeserta = [], agendas = [];
-      var st = { reg: (ctx.q && ctx.q.reg) || '', ag: (ctx.q && ctx.q.ag) || '', q: '', agSiap: false };
+      var st = { reg: (ctx.q && ctx.q.reg) || '', ag: (ctx.q && ctx.q.ag) || '', q: '', kec: '', agSiap: false };
+      if (me.role === 'supervisi_kec' && me.id_kecamatan) st.kec = String(me.id_kecamatan);
       var data = null;
 
       function saringPeserta() {
         return semuaPeserta.filter(function (p) {
           if (st.ag && String(p.id_agenda_sh) !== String(st.ag)) return false;
+          if (st.kec && String(p.id_kecamatan || '') !== String(st.kec)) return false;
           if (st.q) {
             var ql = st.q.toLowerCase();
             var s = String((p.nama_sdm || '') + ' ' + (p.nomor_unit || '') + ' ' + (p.nama_kecamatan || '')).toLowerCase();
@@ -1052,12 +1079,14 @@
       function muat(refresh) {
         var opt = refresh ? { paksa: true } : undefined;
         return Promise.all([
-          Q('sh.peserta', { q: '', hal: 1, ukuran: 80 }, opt),
-          Q('sh.agenda', { hal: 1, ukuran: 40 }, opt)
+          Q('sh.peserta', { q: '', hal: 1, ukuran: 200, id_kecamatan: st.kec }, opt),
+          Q('sh.agenda', { hal: 1, ukuran: 40 }, opt),
+          Q('ref.data', {}, opt)
         ]).then(function (r) {
           if (ctx.basi()) return;
           semuaPeserta = (r[0] && r[0].baris) || [];
           agendas = (r[1] && r[1].baris) || [];
+          Kom.ref = r[2] || Kom.ref;
           if (!st.agSiap) {
             if (!st.ag && agendas[0]) st.ag = String(agendas[0].id_agenda_sh);
             st.agSiap = true;
@@ -1086,6 +1115,10 @@
           '<select id="sh-n-ag" class="filter-pilih"><option value="">Semua agenda</option>' +
           agendas.map(function (a) { return '<option value="' + esc(a.id_agenda_sh) + '"' + (String(a.id_agenda_sh) === String(st.ag) ? ' selected' : '') + '>' + esc(a.judul || '') + '</option>'; }).join('') +
           '</select>' +
+          '<select id="sh-n-kec" class="filter-pilih"' + (me.role === 'supervisi_kec' ? ' disabled title="Cakupan kecamatan Anda"' : '') + '>' +
+          '<option value="">Semua kecamatan</option>' + Kom.opsiFilterKec(Kom.ref, me).map(function (o) {
+            return '<option value="' + esc(o.v) + '"' + (String(o.v) === String(st.kec) ? ' selected' : '') + '>' + esc(o.t) + '</option>';
+          }).join('') + '</select>' +
           (bisaImpor ? '<button type="button" class="btn btn-ghost" id="btn-sh-n-impor">⬆ Impor Nilai CSV</button>' : '') +
           '</div>';
         if (!daftar.length) {
@@ -1191,6 +1224,7 @@
 
       ctx.on('#sh-nq', 'input', debounce(function (e, t) { st.q = t.value; muat(false); }, 300));
       ctx.on('#sh-n-ag', 'change', function (e, t) { st.ag = t.value; st.agSiap = true; st.reg = ''; data = null; muat(true); });
+      ctx.on('#sh-n-kec', 'change', function (e, t) { st.kec = t.value; st.reg = ''; data = null; muat(true); });
       ctx.on('.sh-peserta-btn', 'click', function (e, t) { st.reg = t.getAttribute('data-reg'); data = null; muat(false); });
       ctx.on('#btn-sh-n-impor', 'click', function () {
         if (!agendas.length) { Kom.toast('Belum ada agenda kegiatan. Buat agenda di menu Agenda Kegiatan terlebih dahulu.', 'galat'); return; }
@@ -1308,22 +1342,33 @@
 
   /* ============== SERTIFIKAT ============== */
   Halaman['sh-sertifikat'] = {
-    muat: function () { return [['sh.sertifikat', { q: '', hal: 1, ukuran: 50 }]]; },
+    muat: function () { return [['sh.sertifikat', { q: '', hal: 1, ukuran: 50, id_kecamatan: '' }], ['ref.data', {}]]; },
     render: function (ctx) {
       siapkan(ctx);
-      var st = { q: '' }, rows = [];
+      var me = Sesi.me() || {};
+      var st = { q: '', kec: '' }, rows = [];
+      if (me.role === 'supervisi_kec' && me.id_kecamatan) st.kec = String(me.id_kecamatan);
 
       function muat(refresh) {
-        return Q('sh.sertifikat', { q: st.q, hal: 1, ukuran: 50 }, refresh ? { paksa: true } : undefined).then(function (r) {
+        var opt = refresh ? { paksa: true } : undefined;
+        return Promise.all([
+          Q('sh.sertifikat', { q: st.q, hal: 1, ukuran: 50, id_kecamatan: st.kec }, opt),
+          Q('ref.data', {}, opt)
+        ]).then(function (r) {
           if (ctx.basi()) return;
-          rows = (r && r.baris) || [];
+          rows = (r[0] && r[0].baris) || [];
+          Kom.ref = r[1] || Kom.ref;
           gambar();
         }).catch(function (er) { if (!ctx.basi()) galatKartu(ctx, 'Sertifikat Syahadah', '', 'sh-sertifikat', er); });
       }
 
       function gambar() {
         var h = kepala('Sertifikat Syahadah Guru', 'Sertifikat terbit untuk peserta berstatus Lulus. Tautan verifikasi memakai QR/HMAC.', 'sh-sertifikat');
-        h += '<div class="kartu"><div class="toolbar"><div class="toolbar-cari"><span>⌕</span><input id="sh-sq" type="search" placeholder="Cari nama / nomor…" value="' + esc(st.q) + '"/></div></div></div>';
+        h += '<div class="kartu"><div class="toolbar"><div class="toolbar-cari"><span>⌕</span><input id="sh-sq" type="search" placeholder="Cari nama / nomor…" value="' + esc(st.q) + '"/></div>' +
+          '<select id="sh-s-kec" class="filter-pilih"' + (me.role === 'supervisi_kec' ? ' disabled title="Cakupan kecamatan Anda"' : '') + '>' +
+          Kom.opsiFilterKec(Kom.ref, me).map(function (o) {
+            return '<option value="' + esc(o.v) + '"' + (String(o.v) === String(st.kec) ? ' selected' : '') + '>' + esc(o.t) + '</option>';
+          }).join('') + '</select></div></div>';
         if (!rows.length) h += '<div class="kartu">' + kosongKartu('Belum ada sertifikat', 'Sertifikat terbit otomatis saat peserta ditandai Lulus.') + '</div>';
         rows.forEach(function (x) {
           var link = '#/verifikasi?token=' + encodeURIComponent((x.nomor_sertifikat || '') + '.' + (x.token_qr || ''));
@@ -1337,37 +1382,65 @@
       }
 
       ctx.on('#sh-sq', 'input', debounce(function (e, t) { st.q = t.value; muat(true); }, 350));
+      ctx.on('#sh-s-kec', 'change', function (e, t) { st.kec = t.value; muat(true); });
       return muat(false);
     }
   };
 
   /* ============== SURAT REMEDIAL ============== */
   Halaman['sh-remedial'] = {
-    muat: function () { return [['sh.rekap', {}]]; },
+    muat: function () { return [['sh.rekap', {}], ['ref.data', {}]]; },
     render: function (ctx) {
       siapkan(ctx);
       var me = Sesi.me() || {};
       var kelola = bolehKelola(me);
+      var st = { q: '', kec: '' };
+      if (me.role === 'supervisi_kec' && me.id_kecamatan) st.kec = String(me.id_kecamatan);
       var rows = [];
 
+      function saring() {
+        return rows.filter(function (x) {
+          if (st.kec && String(x.id_kecamatan || '') !== String(st.kec)) return false;
+          if (st.q) {
+            var ql = st.q.toLowerCase();
+            var s = String((x.nama_sdm || '') + ' ' + (x.nama_unit || '') + ' ' + (x.nomor_unit || '') + ' ' + (x.nama_kecamatan || '')).toLowerCase();
+            if (s.indexOf(ql) < 0) return false;
+          }
+          return true;
+        });
+      }
+
       function muat(refresh) {
-        return Q('sh.rekap', {}, refresh ? { paksa: true } : undefined).then(function (r) {
+        var opt = refresh ? { paksa: true } : undefined;
+        return Promise.all([Q('sh.rekap', {}, opt), Q('ref.data', {}, opt)]).then(function (r) {
           if (ctx.basi()) return;
-          rows = ((r && r.baris) || []).filter(function (x) {
+          rows = ((r[0] && r[0].baris) || []).filter(function (x) {
             return x.status_kelulusan === 'Remedial' || x.status === 'Remedial' || x.status === 'Tidak Lulus' || x.predikat === 'Remedial';
           });
+          Kom.ref = r[1] || Kom.ref;
           gambar();
         }).catch(function (er) { if (!ctx.basi()) galatKartu(ctx, 'Surat Remedial', '', 'sh-remedial', er); });
       }
 
       function gambar() {
+        var tampil = saring();
         var h = kepala('Surat Remedial Syahadah', 'Terbitkan surat pemanggilan remedial (template dokumen TPL-SH-REMEDIAL).', 'sh-remedial');
+        h += '<div class="kartu toolbar"><div class="toolbar-cari"><span>⌕</span><input id="sh-rm-cari" type="search" placeholder="Cari nama / unit / kecamatan…" value="' + esc(st.q) + '"/></div>' +
+          '<select id="sh-rm-kec" class="filter-pilih"' + (me.role === 'supervisi_kec' ? ' disabled title="Cakupan kecamatan Anda"' : '') + '>' +
+          Kom.opsiFilterKec(Kom.ref, me).map(function (o) {
+            return '<option value="' + esc(o.v) + '"' + (String(o.v) === String(st.kec) ? ' selected' : '') + '>' + esc(o.t) + '</option>';
+          }).join('') + '</select></div>';
         if (!rows.length) {
           h += '<div class="kartu">' + kosongKartu('Tidak ada peserta remedial', 'Peserta yang ada kategori di bawah nilai minimum (status Remedial) akan tampil di sini.') + '</div>';
           ctx.el.innerHTML = h; return;
         }
+        if (!tampil.length) {
+          h += '<div class="kartu">' + kosongKartu('Tidak ada yang cocok', 'Ubah pencarian atau filter kecamatan untuk melihat peserta remedial lainnya.') + '</div>';
+          ctx.el.innerHTML = h; return;
+        }
         h += '<div class="kartu"><div class="table-wrap"><table class="tabel"><thead><tr><th>Peserta</th><th>Kecamatan</th><th>Unit (No)</th><th>Level</th><th>Nilai</th><th>Predikat</th><th>Surat</th>' + (kelola ? '<th class="kolom-aksi">AKSI</th>' : '') + '</tr></thead><tbody>';
-        rows.forEach(function (x, i) {
+        tampil.forEach(function (x) {
+          var i = rows.indexOf(x);
           var na = (x.nilai_akhir === '' || x.nilai_akhir === null || x.nilai_akhir === undefined) ? '—' : String(x.nilai_akhir);
           h += '<tr><td><strong>' + esc(x.nama_sdm || '-') + '</strong></td>' +
             '<td>' + esc(x.nama_kecamatan || '—') + '</td>' +
@@ -1381,6 +1454,9 @@
         h += '</tbody></table></div></div>';
         ctx.el.innerHTML = h;
       }
+
+      ctx.on('#sh-rm-cari', 'input', debounce(function (e, t) { st.q = t.value; gambar(); }, 300));
+      ctx.on('#sh-rm-kec', 'change', function (e, t) { st.kec = t.value; gambar(); });
 
       ctx.on('[data-d]', 'click', function (e, t) {
         var x = rows[Number(t.getAttribute('data-d'))];

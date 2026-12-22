@@ -66,7 +66,7 @@
         var jenisLbl = jenis === 'santri' ? 'KARTU SANTRI' : 'KARTU USTADZ/AH';
         return '<article class="idcard' + (terpilih ? ' terpilih-cetak' : '') + '" data-id="' + esc(id) + '">' +
           '<label class="idcard-pilih no-print" title="Pilih untuk cetak"><input type="checkbox" class="idcard-cek" data-id="' + esc(id) + '"' + (terpilih ? ' checked' : '') + '/></label>' +
-          '<div class="idcard-motif" aria-hidden="true"></div>' +
+          '<div class="idcard-motif" aria-hidden="true"></div><div class="idcard-bilah-emas" aria-hidden="true"></div>' +
           '<header class="idcard-kepala"><div class="idcard-logo">' + Kom.logo('idcard-logo-img') + '</div>' +
           '<div class="idcard-inst"><strong>LPPTKA-BKPRMI</strong><small>KOTA TARAKAN</small></div>' +
           '<span class="idcard-jenis">' + jenisLbl + '</span></header>' +
@@ -88,8 +88,8 @@
         var jp = jumlahPilih();
         var metrik = st.jenis === 'santri' ? 'santri' : 'sdm';
         var h = Kom.kepala('Kartu Identitas', 'Kartu identitas LPPTKA-BKPRMI Kota Tarakan untuk semua nama di master — ber-QR absensi kegiatan.', '',
-          '<button type="button" class="btn btn-ghost no-print" id="kartu-cetak-hal" title="Cetak semua kartu di halaman ini">🖨 Cetak halaman</button>' +
-          '<button type="button" class="btn btn-ghost no-print" id="kartu-cetak-pilih"' + (jp ? '' : ' disabled') + '>🖨 Cetak terpilih (' + jp + ')</button>');
+          '<button type="button" class="btn btn-ghost no-print" id="kartu-cetak-hal" title="Buka dialog cetak — pilih &quot;Simpan sebagai PDF&quot; untuk unduh">🖨 Cetak / PDF halaman</button>' +
+          '<button type="button" class="btn btn-hijau no-print" id="kartu-cetak-pilih"' + (jp ? '' : ' disabled') + ' title="Hanya kartu yang dicentang">🖨 Cetak / PDF terpilih (' + jp + ')</button>');
         h += '<div class="tab-pill no-print">' +
           '<button type="button" class="tab-tombol' + (st.jenis === 'sdm' ? ' aktif' : '') + '" data-jenis="sdm">Ustadz/ah</button>' +
           '<button type="button" class="tab-tombol' + (st.jenis === 'santri' ? ' aktif' : '') + '" data-jenis="santri">Santri</button></div>';
@@ -101,7 +101,7 @@
           '<button type="button" class="btn btn-ghost" id="kartu-pilih-semua">Pilih semua halaman</button>' +
           '<button type="button" class="btn btn-ghost" id="kartu-bersih-pilih">Bersihkan pilihan</button>' +
           '<button type="button" class="btn btn-ghost" id="kartu-segar">↻ Segarkan</button></div>' +
-          '<p class="meta">Menampilkan ' + Kom.angka(rows.length) + ' dari ' + Kom.angka(total) + ' kartu. Centang kartu untuk cetak/PDF terpilih, atau cetak seluruh halaman. QR ditandatangani server (HMAC).</p></div>';
+          '<p class="meta">Menampilkan ' + Kom.angka(rows.length) + ' dari ' + Kom.angka(total) + ' kartu. Centang kartu lalu klik <strong>Cetak / PDF terpilih</strong>, atau cetak seluruh halaman. Di dialog cetak browser, pilih tujuan <strong>Simpan sebagai PDF</strong> untuk mengunduh. QR ditandatangani server (HMAC).</p></div>';
         h += '<div class="idcard-grid" id="kartu-grid">';
         if (!rows.length) {
           h += '<div class="kartu kosong-kartu"><div class="kosong"><div class="kosong-ikon">▦</div><strong>Belum ada data</strong><p>Coba ubah filter atau pastikan data master sudah diisi.</p></div></div>';

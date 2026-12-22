@@ -35,9 +35,10 @@ var Kom = {
     }).join('') + '</div>';
   },
 
-  kepala: function (judul, sub, kanan) {
+  kepala: function (judul, sub, kanan, kanan2) {
+    var isiKanan = [kanan, kanan2].filter(function (x) { return x; }).join('');
     return '<div class="hal-header"><div class="hal-kiri"><h1>' + esc(judul) + '</h1><div class="hal-divider"></div>' +
-      (sub ? '<p class="sub">' + esc(sub) + '</p>' : '') + '</div><div class="hal-kanan">' + (kanan || '') + '</div></div>';
+      (sub ? '<p class="sub">' + esc(sub) + '</p>' : '') + '</div><div class="hal-kanan">' + isiKanan + '</div></div>';
   },
 
   kartuKpi: function (items) {
@@ -105,6 +106,7 @@ var Kom = {
 
   filterKecCrud: {
     kunci: 'id_kecamatan',
+    def: function (me) { return (me && me.role === 'supervisi_kec' && me.id_kecamatan) ? String(me.id_kecamatan) : ''; },
     opsi: function (ref, me) { return Kom.opsiFilterKec(ref, me); }
   },
   opsiUnit: function (ref) {
@@ -230,7 +232,7 @@ var Kom = {
     Halaman[cfg.id] = {
       muat: function (me) {
         me = me || Sesi.me() || {};
-        var pay = Kom.payList(cfg, me, { q: '', hal: 1, ukuran: 25, filter: '' });
+        var pay = Kom.payList(cfg, me, { q: '', hal: 1, ukuran: 25, filter: (cfg.filter && cfg.filter.def && cfg.filter.def(me)) || '' });
         return [[cfg.aksi, pay], ['ref.data', {}]];
       },
       render: function (ctx) {
@@ -238,7 +240,7 @@ var Kom = {
         document.body.classList.remove('halaman-masuk');
         if (window.innerWidth < 900) document.body.classList.add('sidebar-tutup');
         var me = Sesi.me() || {};
-        var st = { q: '', hal: 1, ukuran: 25, filter: '' };
+        var st = { q: '', hal: 1, ukuran: 25, filter: (cfg.filter && cfg.filter.def && cfg.filter.def(me)) || '' };
 
         function pay() { return Kom.payList(cfg, me, st); }
         function muat(paksa) {
@@ -263,7 +265,8 @@ var Kom = {
           h += '<div class="toolbar">';
           h += '<div class="toolbar-cari"><span>⌕</span><input id="cari" type="search" placeholder="' + esc(cfg.cari || 'Cari…') + '" value="' + esc(st.q) + '"/></div>';
           if (cfg.filter) {
-            h += '<select id="filter-pilih" class="filter-pilih">' + (cfg.filter.opsi(ref, me) || []).map(function (o) {
+            var kunciKec = cfg.filter.kunci === 'id_kecamatan' && me.role === 'supervisi_kec';
+            h += '<select id="filter-pilih" class="filter-pilih"' + (kunciKec ? ' disabled title="Cakupan kecamatan Anda"' : '') + '>' + (cfg.filter.opsi(ref, me) || []).map(function (o) {
               return '<option value="' + esc(o.v) + '"' + (String(o.v) === String(st.filter) ? ' selected' : '') + '>' + esc(o.t) + '</option>';
             }).join('') + '</select>';
           }
@@ -273,7 +276,7 @@ var Kom = {
           h += '</div>';
           h += '<div class="table-wrap"><table class="tabel"><thead><tr>';
           (cfg.kolom || []).forEach(function (k) { h += '<th' + (k.lebar ? ' style="width:' + k.lebar + '"' : '') + '>' + esc(k.label) + '</th>'; });
-          var aksiBaris = (cfg.aksiBaris || []).filter(function (a) { return !a.tampil || a.tampil(me); });
+          var aksiBaris = (cfg.aksiBaris || []).filter(function (a) { return !a.tampil || a.tampil(null, me); });
           var adaEdit = bolehTambah && cfg.edit !== false && (!cfg.editRole || cfg.editRole(me));
           if (aksiBaris.length || adaEdit) h += '<th class="kolom-aksi">AKSI</th>';
           h += '</tr></thead><tbody>';

@@ -530,6 +530,9 @@ button.kartu-kec.aktif{border-color:var(--emerald);box-shadow:0 0 0 2px rgba(22,
 .sh-list-kat{padding:8px}
 .sh-list-aksi{padding:8px 8px 12px}
 .sh-kat-btn{gap:2px}
+.sh-kat-baris{display:flex;align-items:center;gap:8px;width:100%}
+.sh-kat-urut{flex:none;min-width:22px;height:22px;padding:0 5px;display:inline-flex;align-items:center;justify-content:center;border-radius:999px;background:#ecfdf5;border:1px solid #a7f3d0;color:#047857;font-size:.72rem;font-weight:700;line-height:1}
+.sh-kat-btn.aktif .sh-kat-urut{background:#059669;border-color:#059669;color:#fff}
 .sh-kat-nama{font-weight:600;font-size:.9rem;color:var(--text)}
 .sh-kat-maks{font-size:.7rem;color:var(--muted)}
 .sh-kat-header{margin-bottom:16px;padding-bottom:12px;border-bottom:1px solid var(--border)}
@@ -570,9 +573,13 @@ button.kartu-kec.aktif{border-color:var(--emerald);box-shadow:0 0 0 2px rgba(22,
 
 /* Kartu identitas LPPTKA-BKPRMI (ukuran kartu ATM: 85,6 × 54 mm) */
 .idcard-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px;margin-bottom:16px}
-.idcard{position:relative;background:linear-gradient(145deg,#F8FAFC 0%,#FFF 42%,#ECFDF5 100%);border:1px solid #CBD5E1;border-radius:14px;overflow:hidden;box-shadow:0 8px 24px rgba(15,23,42,.1);display:flex;flex-direction:column;aspect-ratio:85.6/54;max-width:420px;width:100%}
+.idcard{position:relative;background:linear-gradient(152deg,#FFFBEB 0%,#F0FDF4 38%,#FFF 72%);border:1px solid #94C9A8;border-radius:14px;overflow:hidden;box-shadow:0 10px 28px rgba(15,60,45,.12);display:flex;flex-direction:column;aspect-ratio:85.6/54;max-width:420px;width:100%}
 .idcard.terpilih-cetak{outline:2px solid var(--emerald);outline-offset:2px}
-.idcard-motif{position:absolute;inset:0;background:radial-gradient(circle at 100% 0%,rgba(15,107,79,.12),transparent 45%),radial-gradient(circle at 0% 100%,rgba(212,160,23,.1),transparent 40%);pointer-events:none}
+.idcard-motif{position:absolute;inset:0;opacity:.55;pointer-events:none;background:
+  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80' viewBox='0 0 80 80'%3E%3Cg fill='none' stroke='%230F6B4F' stroke-width='.45' opacity='.35'%3E%3Cpath d='M40 4 L76 40 L40 76 L4 40 Z'/%3E%3Ccircle cx='40' cy='40' r='12'/%3E%3Cpath d='M40 20 L60 40 L40 60 L20 40 Z' stroke='%23D4A017'/%3E%3C/g%3E%3C/svg%3E") 0 0/56px 56px,
+  radial-gradient(circle at 92% 8%,rgba(212,160,23,.18),transparent 42%),
+  radial-gradient(circle at 4% 96%,rgba(15,107,79,.14),transparent 38%)}
+.idcard-motif::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(255,255,255,.45) 0%,rgba(255,255,255,.08) 45%,rgba(240,253,244,.35) 100%)}
 .idcard-pilih{position:absolute;top:6px;left:8px;z-index:3;display:flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:6px;background:rgba(255,255,255,.92);border:1px solid var(--border);cursor:pointer}
 .idcard-pilih input{margin:0;accent-color:var(--emerald)}
 .idcard-kepala{position:relative;z-index:1;display:flex;align-items:center;gap:8px;padding:8px 12px;background:linear-gradient(135deg,#0B1220 0%,#0F3D4F 55%,#0F6B4F 100%);color:#fff}
@@ -585,11 +592,12 @@ button.kartu-kec.aktif{border-color:var(--emerald);box-shadow:0 0 0 2px rgba(22,
 .idcard-isi{position:relative;z-index:1;flex:1;display:flex;align-items:center;gap:10px;padding:8px 12px;min-height:0}
 .idcard-foto{width:44px;height:44px;border-radius:50%;background:#ECFDF5;color:var(--emerald);font-family:Poppins,sans-serif;font-weight:700;font-size:.95rem;display:grid;place-items:center;flex:0 0 auto;border:1.5px solid #A7F3D0}
 .idcard-data{flex:1;min-width:0}
-.idcard-data h4{margin:0 0 3px;font-family:Poppins,sans-serif;font-size:.8rem;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.idcard-data dl{margin:0;display:flex;flex-direction:column;gap:1px}
-.idcard-data dl>div{display:flex;gap:4px;font-size:.56rem;line-height:1.25}
-.idcard-data dt{color:var(--muted);flex:0 0 58px}
-.idcard-data dd{margin:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.idcard-data h4{margin:0 0 4px;font-family:Poppins,sans-serif;font-size:.82rem;font-weight:700;line-height:1.22;color:#0F172A;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 0 rgba(255,255,255,.85)}
+.idcard-data dl{margin:0;display:flex;flex-direction:column;gap:2px}
+.idcard-data dl>div{display:flex;gap:4px;font-size:.58rem;line-height:1.3}
+.idcard-data dt{color:#64748B;flex:0 0 60px;font-weight:500}
+.idcard-data dd{margin:0;font-weight:600;color:#1E293B;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.idcard-bilah-emas{position:absolute;top:28%;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,rgba(212,160,23,.55),transparent);z-index:0;pointer-events:none}
 .idcard-qr{width:88px;height:88px;flex:0 0 auto;background:#fff;border:1px solid #94A3B8;border-radius:10px;padding:4px;display:grid;place-items:center;box-shadow:0 2px 8px rgba(15,23,42,.08)}
 .idcard-qr svg{width:100%;height:100%;display:block}
 .idcard-qr-muat{font-size:.5rem;color:var(--muted);text-align:center}
@@ -612,8 +620,8 @@ button.kartu-kec.aktif{border-color:var(--emerald);box-shadow:0 0 0 2px rgba(22,
   body.cetak-kartu .idcard-grid{display:grid;grid-template-columns:repeat(2,86mm);gap:4mm;justify-content:start;margin:0}
   body.cetak-kartu .idcard{width:86mm;max-width:none;aspect-ratio:85.6/54;box-shadow:none;break-inside:avoid;page-break-inside:avoid;border-color:#94A3B8}
   body.cetak-kartu .idcard-qr,body.cetak-kartu-pilih .idcard-qr{print-color-adjust:exact;-webkit-print-color-adjust:exact}
-  body.cetak-kartu .idcard-kepala,body.cetak-kartu .idcard-logo,body.cetak-kartu .idcard-jenis,body.cetak-kartu .idcard-foto,
-  body.cetak-kartu-pilih .idcard-kepala,body.cetak-kartu-pilih .idcard-logo,body.cetak-kartu-pilih .idcard-jenis,body.cetak-kartu-pilih .idcard-foto{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body.cetak-kartu .idcard-kepala,body.cetak-kartu .idcard-logo,body.cetak-kartu .idcard-jenis,body.cetak-kartu .idcard-foto,body.cetak-kartu .idcard-motif,
+  body.cetak-kartu-pilih .idcard-kepala,body.cetak-kartu-pilih .idcard-logo,body.cetak-kartu-pilih .idcard-jenis,body.cetak-kartu-pilih .idcard-foto,body.cetak-kartu-pilih .idcard-motif{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   body.cetak-kartu-pilih .idcard:not(.terpilih-cetak){display:none !important}
   body.cetak-kartu-pilih .idcard-grid,body.cetak-kartu .idcard-grid{display:grid;grid-template-columns:repeat(2,86mm);gap:4mm;justify-content:start;margin:0}
   body.cetak-kartu-pilih .idcard,body.cetak-kartu .idcard{width:86mm;max-width:none;aspect-ratio:85.6/54;box-shadow:none;break-inside:avoid;page-break-inside:avoid;border-color:#94A3B8}

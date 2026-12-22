@@ -25,20 +25,26 @@
   ];
 
   Halaman['mq-daftar'] = {
-    muat: function () { return [['mq.daftar', { q: '', hal: 1, ukuran: 25 }], ['ref.data', {}], ['ref.santri', {}]]; },
+    muat: function () { return [['mq.daftar', { q: '', hal: 1, ukuran: 25, id_kecamatan: '' }], ['ref.data', {}]]; },
     render: function (ctx) {
       document.body.classList.add('halaman-app'); document.body.classList.remove('halaman-masuk');
       if (window.innerWidth < 900) document.body.classList.add('sidebar-tutup');
       var me = Sesi.me() || {};
-      var st = { q: '', hal: 1 };
+      var st = { q: '', hal: 1, kec: '' };
+      if (me.role === 'supervisi_kec' && me.id_kecamatan) st.kec = String(me.id_kecamatan);
       var bolehTambah = ['super_admin', 'pengurus_kota', 'supervisi_kec', 'kepala_unit', 'admin_unit', 'munaqish'].indexOf(me.role) >= 0;
       function muat(paksa) {
-        var pay = { q: st.q, hal: st.hal, ukuran: 25 };
-        return Promise.all([Q('mq.daftar', pay, paksa ? { paksa: true } : undefined), Q('ref.data', {}), Q('ref.santri', {})]).then(function (r) {
+        var pay = { q: st.q, hal: st.hal, ukuran: 25, id_kecamatan: st.kec };
+        return Promise.all([Q('mq.daftar', pay, paksa ? { paksa: true } : undefined), Q('ref.data', {})]).then(function (r) {
           if (ctx.basi()) return;
-          Kom.ref = r[2]; Kom.ref.santri = (r[1] || {}).santri || [];
+          Kom.ref = Object.assign({}, r[1] || {}, { santri: (r[1] || {}).santri || [] });
           gambar(r[0], r[1], r[2]);
-        });
+        }).catch(function (er) { if (!ctx.basi()) Kom.toast(Kom.errMsg(er), 'galat'); });
+      }
+      function opsiKec() {
+        return Kom.opsiFilterKec(Kom.ref, me).map(function (o) {
+          return '<option value="' + esc(o.v) + '"' + (String(o.v) === String(st.kec) ? ' selected' : '') + '>' + esc(o.t) + '</option>';
+        }).join('');
       }
       function gambar(d, refData, santri) {
         var rows = d.baris || [];
@@ -47,12 +53,14 @@
         h += tab('mq-daftar');
         h += '<div class="kartu"><div class="kartu-kepala"><h3>Alur Status Munaqosah</h3><span class="badge-pill hijau">Periode ' + new Date().getFullYear() + '</span></div>' + alur('Dijadwalkan') + '</div>';
         h += '<div class="kartu"><div class="kartu-kepala"><div><h3>Daftar Pengajuan Munaqosah</h3><p class="meta">Data peserta munaqosah TPA/TPQ se-Kota Tarakan</p></div><span class="badge-pill biru">Total: ' + (d.total || rows.length) + ' Santri</span></div>';
-        h += '<div class="table-wrap"><table class="tabel"><thead><tr><th>No. Registrasi</th><th>Santri</th><th>Unit</th><th>Level</th><th>Tingkat</th><th>Status</th><th class="kolom-aksi">AKSI</th></tr></thead><tbody>';
-        if (!rows.length) h += '<tr><td colspan="7" class="kosong"><div class="kosong-ikon">⌕</div><strong>Belum ada pengajuan</strong><p>Klik «Ajukan Munaqosah» untuk mendaftarkan santri.</p></td></tr>';
+        h += '<div class="toolbar"><div class="toolbar-cari"><span>⌕</span><input id="mq-cari" type="search" placeholder="Cari santri / NIS / unit / no. registrasi…" value="' + esc(st.q) + '"/></div>' +
+          '<select id="mq-kec" class="filter-pilih"' + (me.role === 'supervisi_kec' ? ' disabled title="Cakupan kecamatan Anda"' : '') + '>' + opsiKec() + '</select></div>';
+        h += '<div class="table-wrap"><table class="tabel"><thead><tr><th>No. Registrasi</th><th>Santri</th><th>Unit</th><th>Kecamatan</th><th>Level</th><th>Tingkat</th><th>Status</th><th class="kolom-aksi">AKSI</th></tr></thead><tbody>';
+        if (!rows.length) h += '<tr><td colspan="8" class="kosong"><div class="kosong-ikon">⌕</div><strong>Belum ada pengajuan</strong><p>Klik «Ajukan Munaqosah» untuk mendaftarkan santri, atau ubah pencarian/filter kecamatan.</p></td></tr>';
         rows.forEach(function (r, i) {
           h += '<tr><td><strong>' + esc(r.no_registrasi || '-') + '</strong></td>' +
             '<td><strong>' + esc(r.nama_santri || '-') + '</strong><br><small>NIS. ' + esc(r.nis || '-') + '</small></td>' +
-            '<td>' + esc(r.nama_unit || '-') + '</td><td>' + esc(r.level_diujikan || '-') + '</td>' +
+            '<td>' + esc(r.nama_unit || '-') + '</td><td>' + esc(r.nama_kecamatan || '—') + '</td><td>' + esc(r.level_diujikan || '-') + '</td>' +
             '<td>' + Kom.badge(r.tingkat || 'Unit', r.tingkat === 'Kota' ? 'biru' : 'amber') + '</td>' +
             '<td>' + Kom.status(r.status || 'Diajukan') + '</td>' +
             '<td class="kolom-aksi">' +
@@ -121,6 +129,8 @@
           }).catch(function (er) { mk.galat(Kom.errMsg(er)); });
         } });
       }
+      ctx.on('#mq-cari', 'input', debounce(function (e, t) { st.q = t.value; st.hal = 1; muat(true); }, 320));
+      ctx.on('#mq-kec', 'change', function (e, t) { st.kec = t.value; st.hal = 1; muat(true); });
       return muat(false);
     }
   };
@@ -129,11 +139,13 @@
   Kom.crud({
     id: 'mq-jadwal', judul: 'Munaqosah Santri', namaItem: 'Jadwal Penguji', cari: 'Cari lokasi / penguji…', tambah: 'Tambah Jadwal',
     sub: 'Penjadwalan tim munaqish kota dan lokasi ujian.', aksi: 'mq.jadwal', simpan: 'mq.jadwal.simpan',
+    filter: Kom.filterKecCrud,
     bolehTambah: function (me) { return ['super_admin', 'pengurus_kota', 'supervisi_kec'].indexOf(me.role) >= 0; },
     kolom: [
       { key: 'tanggal', label: 'Tanggal', render: function (r) { return Kom.tgl(r.tanggal); } },
       { key: 'jam', label: 'Jam' },
       { key: 'lokasi', label: 'Lokasi' },
+      { key: 'nama_kecamatan', label: 'Kecamatan', render: function (r) { return esc(r.nama_kecamatan || '—'); } },
       { key: 'tingkat', label: 'Tingkat', render: function (r) { return Kom.badge(r.tingkat || 'Unit', 'biru'); } },
       { key: 'nama_munaqish', label: 'Penguji', render: function (r) { return esc(r.nama_munaqish || '-'); } },
       { key: 'status', label: 'Status', render: function (r) { return Kom.status(r.status || 'Aktif'); } }
@@ -152,10 +164,12 @@
 
   /* ============== INPUT NILAI (DAFTAR NILAI) ============== */
   Kom.crud({
-    id: 'mq-nilai', judul: 'Munaqosah Santri', namaItem: 'Nilai Munaqosah', cari: 'Cari santri / unit…', tambah: false,
+    id: 'mq-nilai', judul: 'Munaqosah Santri', namaItem: 'Nilai Munaqosah', cari: 'Cari santri / unit / kecamatan…', tambah: false,
     sub: 'Rekap penilaian munaqosah tingkat kota.', aksi: 'mq.nilai', simpan: 'mq.nilai.simpan',
+    filter: Kom.filterKecCrud,
     kolom: [
       { key: 'nama_santri', label: 'Santri', render: function (r) { return '<strong>' + esc(r.nama_santri || '-') + '</strong><br><small>' + esc(r.nama_unit || '') + '</small>'; } },
+      { key: 'nama_kecamatan', label: 'Kecamatan', render: function (r) { return esc(r.nama_kecamatan || '—'); } },
       { key: 'level_diujikan', label: 'Level' },
       { key: 'fashohah', label: 'Fashohah' }, { key: 'tajwid', label: 'Tajwid' }, { key: 'hafalan', label: 'Hafalan' }, { key: 'adab', label: 'Adab' }, { key: 'kelancaran', label: 'Kelancaran' },
       { key: 'nilai_akhir', label: 'Nilai Akhir', render: function (r) { return '<strong>' + (r.nilai_akhir || '-') + '</strong>'; } },
