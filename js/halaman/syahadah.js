@@ -1425,7 +1425,7 @@
     render: function (ctx) {
       siapkan(ctx);
       var st = { q: '', ag: (ctx.q && ctx.q.ag) || '', kec: '', kelulusan: '' };
-      var rows = [], perKec = [], kolom = [];
+      var rows = [], perKec = [], kolom = [], ringkasan = null;
 
       function muat(refresh) {
         var opt = refresh ? { paksa: true } : undefined;
@@ -1440,6 +1440,7 @@
             rows = (r && r.baris) || [];
             perKec = (r && r.per_kecamatan) || [];
             kolom = (r && r.kolom_kategori) || [];
+            ringkasan = (r && r.ringkasan) || null;
             if (st.kec) rows = rows.filter(function (x) { return String(x.nama_kecamatan || '') === st.kec; });
             if (st.kelulusan) rows = rows.filter(function (x) { return String(x.status_kelulusan || '') === st.kelulusan; });
             gambar(agendas);
@@ -1461,9 +1462,53 @@
           '<option value="Lulus"' + (st.kelulusan === 'Lulus' ? ' selected' : '') + '>Lulus</option>' +
           '<option value="Remedial"' + (st.kelulusan === 'Remedial' ? ' selected' : '') + '>Remedial</option>' +
           '<option value="Belum lengkap"' + (st.kelulusan === 'Belum lengkap' ? ' selected' : '') + '>Belum lengkap</option></select></div>';
-        var chartData = perKec.filter(function (k) { return k.rata_rata > 0; }).map(function (k) { return { label: k.kecamatan, val: k.rata_rata }; });
+        if (ringkasan && ringkasan.total_pendaftar) {
+          var rg = ringkasan;
+          var pctRekap = rg.total_pendaftar ? Math.round((rg.nilai_lengkap || 0) / rg.total_pendaftar * 100) : 0;
+          h += '<div class="kpi-grid sh-rekap-kpi">';
+          h += '<article class="kpi k1"><small>Terdaftar</small><h3>' + Grafik.fmtAngka(rg.total_pendaftar) + '</h3><span class="meta">Peserta pada kegiatan ini</span></article>';
+          h += '<article class="kpi k2"><small>Direkap (lengkap)</small><h3>' + Grafik.fmtAngka(rg.nilai_lengkap || 0) + '</h3><span class="meta">' + pctRekap + '% dari terdaftar · nilai semua kategori</span></article>';
+          h += '<article class="kpi k3"><small>Rata-rata kota</small><h3>' + (rg.rata_rata ? String(rg.rata_rata) : '—') + '</h3><span class="meta">Hanya peserta nilai lengkap</span></article>';
+          h += '<article class="kpi k5"><small>Lulus / Remedial</small><h3>' + Grafik.fmtAngka(rg.lulus || 0) + ' / ' + Grafik.fmtAngka(rg.remedial || 0) + '</h3><span class="meta">Belum lengkap: ' + Grafik.fmtAngka(rg.belum_lengkap || 0) + '</span></article>';
+          h += '</div>';
+          h += '<p class="meta sh-rekap-naratif"><strong>Pelaksanaan:</strong> ' + Grafik.fmtAngka(rg.nilai_lengkap || 0) + ' peserta telah direkap dari ' +
+            Grafik.fmtAngka(rg.total_pendaftar) + ' yang terdaftar' +
+            (rg.nilai_sebagian ? ' · ' + Grafik.fmtAngka(rg.nilai_sebagian) + ' masih sebagian' : '') + '.</p>';
+        }
+        var chartData = [];
+        if (ringkasan && Number(ringkasan.rata_rata) > 0 && (ringkasan.nilai_lengkap || 0) > 0) {
+          chartData.push({
+            label: 'Keseluruhan',
+            val: ringkasan.rata_rata,
+            sub: (ringkasan.nilai_lengkap || 0) + ' direkap / ' + (ringkasan.total_pendaftar || 0) + ' daftar'
+          });
+        }
+        perKec.filter(function (k) { return k.rata_rata > 0 || k.jumlah > 0; }).forEach(function (k) {
+          chartData.push({
+            label: k.kecamatan,
+            val: k.rata_rata || 0,
+            sub: (k.jumlah_lengkap != null ? k.jumlah_lengkap : 0) + ' direkap / ' + k.jumlah + ' daftar'
+          });
+        });
         if (chartData.length) {
-          h += '<div class="kartu"><h3>Rata-rata per Kecamatan</h3><p class="meta">Peserta dengan nilai lengkap.</p>' + Grafik.barVert(chartData, { suffix: '', height: 200 }) + '</div>';
+          h += '<div class="kartu"><h3>Rata-rata &amp; jumlah per wilayah</h3>' +
+            '<p class="meta">Angka pada batang = rata-rata (nilai lengkap). Baris bawah = jumlah direkap / terdaftar per kecamatan.</p>' +
+            Grafik.barVert(chartData, { suffix: '', height: 220 }) + '</div>';
+        }
+        if (perKec.length) {
+          h += '<div class="kartu"><h3>Tabel ringkas per kecamatan</h3><div class="table-wrap"><table class="tabel tabel-padat"><thead><tr>' +
+            '<th>Kecamatan</th><th>Terdaftar</th><th>Direkap</th><th>Lulus</th><th>Remedial</th><th>Rata-rata</th></tr></thead><tbody>';
+          perKec.forEach(function (k) {
+            h += '<tr><td><strong>' + esc(k.kecamatan) + '</strong></td><td>' + esc(k.jumlah) + '</td><td>' + esc(k.jumlah_lengkap != null ? k.jumlah_lengkap : '—') + '</td>' +
+              '<td>' + esc(k.jumlah_lulus != null ? k.jumlah_lulus : '—') + '</td><td>' + esc(k.jumlah_remedial != null ? k.jumlah_remedial : '—') + '</td>' +
+              '<td><b>' + esc(k.rata_rata ? String(k.rata_rata) : '—') + '</b></td></tr>';
+          });
+          if (ringkasan) {
+            h += '<tr class="sh-rekap-total"><td><strong>Keseluruhan kota</strong></td><td><strong>' + esc(ringkasan.total_pendaftar) + '</strong></td>' +
+              '<td><strong>' + esc(ringkasan.nilai_lengkap || 0) + '</strong></td><td><strong>' + esc(ringkasan.lulus || 0) + '</strong></td>' +
+              '<td><strong>' + esc(ringkasan.remedial || 0) + '</strong></td><td><strong>' + esc(ringkasan.rata_rata ? String(ringkasan.rata_rata) : '—') + '</strong></td></tr>';
+          }
+          h += '</tbody></table></div></div>';
         }
         h += '<div class="kartu"><div class="table-wrap"><table class="tabel tabel-padat"><thead><tr><th>No</th><th>Nama</th><th>Kecamatan</th>';
         kolom.forEach(function (c) { h += '<th>' + esc(c.label) + '</th>'; });

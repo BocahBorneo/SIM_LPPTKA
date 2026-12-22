@@ -116,9 +116,11 @@ var Grafik = {
       var v = Number(d.val) || 0;
       var pct = Math.round(v / max * 100);
       var lbl = (d.label || '').replace(/</g, '');
+      var sub = (d.sub != null ? String(d.sub) : '').replace(/</g, '');
       out += '<div class="sh-bar-vert-kol"><div class="sh-bar-vert-isi" style="height:' + Math.max(6, pct) + '%;background:' + greens[i % greens.length] + '"></div>' +
-        '<span class="sh-bar-vert-angka">' + v.toFixed(1) + (suffix ? suffix : '') + '</span>' +
-        '<span class="sh-bar-vert-lbl">' + lbl + '</span></div>';
+        '<span class="sh-bar-vert-angka">' + (v ? v.toFixed(1) : '—') + (suffix ? suffix : '') + '</span>' +
+        '<span class="sh-bar-vert-lbl">' + lbl + '</span>' +
+        (sub ? '<span class="sh-bar-vert-sub">' + sub + '</span>' : '') + '</div>';
     });
     out += '</div>';
     return out;

@@ -512,6 +512,12 @@ button.kartu-kec.aktif{border-color:var(--emerald);box-shadow:0 0 0 2px rgba(22,
 .sh-bar-vert-isi{width:100%;max-width:56px;border-radius:8px 8px 0 0;min-height:4px;transition:height .2s}
 .sh-bar-vert-angka{font-size:.72rem;font-weight:600;margin-top:6px}
 .sh-bar-vert-lbl{font-size:.68rem;color:var(--muted);text-align:center;line-height:1.2;margin-top:2px;word-break:break-word}
+.sh-bar-vert-sub{font-size:.62rem;color:var(--muted);text-align:center;line-height:1.15;margin-top:4px;max-width:88px}
+.sh-rekap-kpi{grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:12px}
+.sh-rekap-kpi .kpi h3{font-size:1.35rem}
+.sh-rekap-kpi .meta{display:block;margin-top:4px;font-size:.72rem;opacity:.9}
+.sh-rekap-naratif{margin:-4px 0 14px 2px}
+tr.sh-rekap-total td{background:#F0FDF4;border-top:2px solid var(--emerald)}
 /* Syahadah — Soal & Pedoman / Input Nilai */
 .sh-bank-toolbar{margin-bottom:14px}
 .sh-field{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}

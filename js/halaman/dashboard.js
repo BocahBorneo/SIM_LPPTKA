@@ -69,6 +69,29 @@ Halaman.dashboard = {
       });
       html += '</tbody></table></section></div>';
 
+      var pel = d.pelaksanaan_syahadah || [];
+      if (pel.length) {
+        html += '<section class="kartu dash-pelaksanaan" style="margin-bottom:18px"><h3>Ringkasan Pelaksanaan Kegiatan (Syahadah Guru)</h3>' +
+          '<p class="meta">Per agenda aktif / tahun berjalan — jumlah direkap dari total pendaftar.</p>' +
+          '<div class="table-wrap"><table class="tabel tabel-padat"><thead><tr>' +
+          '<th>Kegiatan</th><th>Level</th><th>Terdaftar</th><th>Direkap</th><th>Lulus</th><th>Remedial</th><th>Rata-rata</th><th></th>' +
+          '</tr></thead><tbody>';
+        pel.forEach(function (x) {
+          var rk = x.ringkasan || {};
+          var pct = rk.total_pendaftar ? Math.round((rk.nilai_lengkap || 0) / rk.total_pendaftar * 100) : 0;
+          var link = '#/sh-rekap?ag=' + encodeURIComponent(x.id_agenda_sh || '');
+          html += '<tr><td><strong>' + esc(x.judul || '—') + '</strong><br><span class="meta">' + esc(x.periode || '') + ' · ' + esc(x.status || '') + '</span></td>' +
+            '<td>Syahadah ' + esc(String(x.level_syahadah || '—')) + '</td>' +
+            '<td>' + Grafik.fmtAngka(rk.total_pendaftar || 0) + '</td>' +
+            '<td>' + Grafik.fmtAngka(rk.nilai_lengkap || 0) + ' <small class="meta">(' + pct + '%)</small></td>' +
+            '<td>' + Grafik.fmtAngka(rk.lulus || 0) + '</td>' +
+            '<td>' + Grafik.fmtAngka(rk.remedial || 0) + '</td>' +
+            '<td><b>' + esc(rk.rata_rata ? String(rk.rata_rata) : '—') + '</b></td>' +
+            '<td class="kolom-aksi"><a class="btn btn-kecil btn-ghost" href="' + esc(link) + '">Detail</a></td></tr>';
+        });
+        html += '</tbody></table></div></section>';
+      }
+
       html += '<div class="grid-3"><section class="kartu"><h3>Tren Setoran</h3><div id="g-barv" class="bar-v-wrap"></div></section>';
       html += '<section class="kartu"><h3>Transaksi Terbaru</h3><ul class="trx-list">';
       (d.transaksi_terbaru || []).forEach(function (t) {
