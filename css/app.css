@@ -761,7 +761,14 @@ tr.sh-rekap-total td{background:#F0FDF4;border-top:2px solid var(--emerald)}
 /* Motif latar bawaan: geometri bintang/orabesque keemasan + gradasi zamrud halus */
 .sert-halaman-depan{background-image:radial-gradient(circle at 12% 10%,rgba(212,160,23,.16) 0,transparent 32%),radial-gradient(circle at 88% 92%,rgba(15,107,79,.14) 0,transparent 34%),repeating-linear-gradient(45deg,rgba(15,107,79,.045) 0 calc(var(--mm)*1),transparent calc(var(--mm)*1) calc(var(--mm)*4)),repeating-linear-gradient(-45deg,rgba(212,160,23,.06) 0 calc(var(--mm)*1),transparent calc(var(--mm)*1) calc(var(--mm)*4)),linear-gradient(160deg,#FFFDF4,#F6EFDB)}
 .sert-halaman-belakang{background-image:repeating-linear-gradient(45deg,rgba(15,107,79,.035) 0 calc(var(--mm)*1),transparent calc(var(--mm)*1) calc(var(--mm)*4.5)),radial-gradient(circle at 50% 0,rgba(212,160,23,.12) 0,transparent 38%),linear-gradient(180deg,#FFFDF5,#FAF3E3)}
-.sert-halaman-url{background-size:cover;background-position:center;background-repeat:no-repeat}
+.sert-halaman-url{background-image:none !important;background-color:#FFFBF0}
+.sert-halaman-url .sert-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0;pointer-events:none;-webkit-user-select:none;user-select:none}
+.sert-isi-bebas{position:relative;display:block !important;height:100% !important;align-items:stretch !important;justify-content:flex-start !important;padding:0 !important;text-align:center}
+.sert-halaman-url.sert-tanpa-panel .sert-isi-bebas{background:transparent;margin:0;max-height:none;padding:0 !important}
+.sh-sert-studio-pratinjau .sh-sert-blok{cursor:grab;touch-action:none}
+.sh-sert-studio-pratinjau .sh-sert-blok-pilih{outline:calc(var(--mm)*0.8) dashed #C79A2A;outline-offset:calc(var(--mm)*0.6);cursor:grabbing}
+.sh-sert-studio-baris{padding:8px 12px;margin:-4px 0 10px;border-radius:10px;background:var(--surface-2);font-size:.85rem}
+.sert-zona-wrap .sert-zona{max-width:100%}
 .sert-ornamen{position:absolute;inset:calc(var(--mm)*5);pointer-events:none;border:calc(var(--mm)*0.9) double #C79A2A;border-radius:calc(var(--mm)*2);box-shadow:inset 0 0 0 calc(var(--mm)*0.35) #FFFBF0,inset 0 0 0 calc(var(--mm)*1.25) #0F6B4F}
 .sert-ornamen::before,.sert-ornamen::after{content:"۞";position:absolute;font-family:Amiri,"Times New Roman",serif;font-size:calc(var(--mm)*5.4);line-height:1;color:#C79A2A;background:#FFFBF0;padding:0 calc(var(--mm)*1.5)}
 .sert-ornamen::before{top:calc(var(--mm)*-3.3);left:50%;transform:translateX(-50%)}

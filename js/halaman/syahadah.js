@@ -1561,11 +1561,45 @@
     return url;
   }
 
-  function shStyleBgUrlSertifikat_(url) {
+  function shIdDriveDariUrl_(url) {
+    url = String(url || '');
+    var m = url.match(/[?&]id=([^&]+)/i) || url.match(/\/file\/d\/([^/?#]+)/i);
+    return m && m[1] ? m[1] : '';
+  }
+
+  function shHtmlLatarSertifikat_(url) {
     url = shNormalisasiUrlMediaSertifikat_(url);
     if (!url) return '';
-    var safe = String(url).replace(/\\/g, '\\\\').replace(/"/g, '\\"');
-    return 'background-image:url("' + safe + '")';
+    var fid = shIdDriveDariUrl_(url);
+    var onerr = fid
+      ? ' onerror="if(!this.dataset.fbk){this.dataset.fbk=1;this.src=\'https://drive.google.com/thumbnail?id=' + fid + '&amp;sz=w2000\';}else if(!this.dataset.fbk2){this.dataset.fbk2=1;this.src=\'https://lh3.googleusercontent.com/d/' + fid + '\';}"'
+      : '';
+    return '<img class="sert-bg" src="' + esc(url) + '" alt="" decoding="async" referrerpolicy="no-referrer"' + onerr + '/>';
+  }
+
+  function shBacaPosBlokSertifikat_(gaya) {
+    gaya = gaya || {};
+    var pos = gaya.pos;
+    return pos && typeof pos === 'object' ? pos : {};
+  }
+
+  function shStylePosBlokSertifikat_(blokId, gaya) {
+    var pos = shBacaPosBlokSertifikat_(gaya);
+    var p = pos[blokId];
+    if (!p) return '';
+    var x = Number(p.x), y = Number(p.y);
+    if (isNaN(x) || isNaN(y)) return '';
+    return 'position:absolute;left:' + x + '%;top:' + y + '%;transform:translate(-50%,-50%);margin:0 !important;z-index:2;';
+  }
+
+  function shGabungStyleSertifikat_() {
+    var a = arguments, p = [];
+    for (var i = 0; i < a.length; i++) { if (a[i]) p.push(String(a[i]).replace(/;+$/g, '')); }
+    return p.length ? p.join(';') + ';' : '';
+  }
+
+  function shKelasIsiSertifikat_(gaya) {
+    return Object.keys(shBacaPosBlokSertifikat_(gaya)).length ? ' sert-isi-bebas' : '';
   }
 
   function shTanggalContohSertifikat_(cfg) {
@@ -1693,10 +1727,108 @@
       lembaga_warna: String(fd.get('gaya_lembaga_warna') || '').trim(),
       tanpa_basmalah: fd.get('gaya_tanpa_basmalah') === '1'
     };
+    var posRaw = String(fd.get('gaya_pos_json') || '').trim();
+    if (posRaw) {
+      try {
+        var pos = JSON.parse(posRaw);
+        if (pos && typeof pos === 'object' && Object.keys(pos).length) gaya.pos = pos;
+      } catch (ePos) {}
+    }
     Object.keys(gaya).forEach(function (k) {
       if (gaya[k] === '' || gaya[k] === false) delete gaya[k];
     });
     return gaya;
+  }
+
+  function shBacaPosDariForm_(form) {
+    if (!form) return {};
+    var h = form.querySelector('input[name="gaya_pos_json"]');
+    if (!h || !h.value) return {};
+    try { return JSON.parse(h.value) || {}; } catch (e) { return {}; }
+  }
+
+  function shTulisPosKeForm_(form, pos) {
+    if (!form) return;
+    var h = form.querySelector('input[name="gaya_pos_json"]');
+    if (h) h.value = JSON.stringify(pos || {});
+  }
+
+  function shDefaultPosBlokSertifikat_(el, hal) {
+    if (!el || !hal) return { x: 50, y: 50 };
+    var er = el.getBoundingClientRect(), hr = hal.getBoundingClientRect();
+    if (!hr.width || !hr.height) return { x: 50, y: 50 };
+    return {
+      x: Math.round(((er.left + er.width / 2 - hr.left) / hr.width) * 1000) / 10,
+      y: Math.round(((er.top + er.height / 2 - hr.top) / hr.height) * 1000) / 10
+    };
+  }
+
+  function shPasangEditorPratinjauSertifikat_(wrap, form) {
+    if (!wrap || !form) return;
+    if (wrap._shEditorSertifikatOff) { wrap._shEditorSertifikatOff(); wrap._shEditorSertifikatOff = null; }
+    wrap.classList.add('sh-sert-studio-pratinjau');
+    var hal = wrap.querySelector('.sert-halaman-depan');
+    if (!hal) return;
+    var pos = shBacaPosDariForm_(form);
+    var drag = null;
+    var mapTeks = { judul: 'judul', sub: 'subjudul', kalimat: 'kalimat' };
+    function terapkanGayaDrag(el, p) {
+      el.style.position = 'absolute';
+      el.style.left = p.x + '%';
+      el.style.top = p.y + '%';
+      el.style.transform = 'translate(-50%,-50%)';
+      el.style.margin = '0';
+      el.style.zIndex = '2';
+    }
+    function mulaiBebas() {
+      var isi = hal.querySelector('.sert-isi');
+      if (isi) isi.classList.add('sert-isi-bebas');
+    }
+    function onMove(ev) {
+      if (!drag) return;
+      ev.preventDefault();
+      var dx = (ev.clientX - drag.x0) / drag.rect.width * 100;
+      var dy = (ev.clientY - drag.y0) / drag.rect.height * 100;
+      var nx = Math.max(4, Math.min(96, drag.p0.x + dx));
+      var ny = Math.max(4, Math.min(96, drag.p0.y + dy));
+      pos[drag.id] = { x: Math.round(nx * 10) / 10, y: Math.round(ny * 10) / 10 };
+      terapkanGayaDrag(drag.el, pos[drag.id]);
+    }
+    function onUp() {
+      if (!drag) return;
+      mulaiBebas();
+      shTulisPosKeForm_(form, pos);
+      drag = null;
+    }
+    hal.querySelectorAll('[data-sh-blok]').forEach(function (el) {
+      el.classList.add('sh-sert-blok');
+      el.addEventListener('mousedown', function (ev) {
+        if (ev.button !== 0) return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        var id = el.getAttribute('data-sh-blok');
+        hal.querySelectorAll('.sh-sert-blok').forEach(function (x) { x.classList.remove('sh-sert-blok-pilih'); });
+        el.classList.add('sh-sert-blok-pilih');
+        mulaiBebas();
+        var p0 = pos[id] || shDefaultPosBlokSertifikat_(el, hal);
+        if (!pos[id]) { pos[id] = p0; terapkanGayaDrag(el, p0); }
+        drag = { el: el, id: id, rect: hal.getBoundingClientRect(), x0: ev.clientX, y0: ev.clientY, p0: { x: p0.x, y: p0.y } };
+      });
+      el.addEventListener('dblclick', function (ev) {
+        ev.preventDefault();
+        var id = el.getAttribute('data-sh-blok');
+        var nm = mapTeks[id];
+        if (!nm) return;
+        var inp = form.querySelector('[name="' + nm + '"]');
+        if (inp) { inp.focus(); inp.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+      });
+    });
+    document.addEventListener('mousemove', onMove);
+    document.addEventListener('mouseup', onUp);
+    wrap._shEditorSertifikatOff = function () {
+      document.removeEventListener('mousemove', onMove);
+      document.removeEventListener('mouseup', onUp);
+    };
   }
 
   function shDataPengaturanFromForm(form) {
@@ -1813,6 +1945,13 @@
         var wrap = inp.closest('.sh-latar-unggah');
         Kom.toast('Mengompres & mengunggah latar…', 'info');
         shKompresGambarLatar_(f, function (dataUrl) {
+          if (urlInp) {
+            urlInp.value = dataUrl;
+            var mode0 = root.querySelector('select[name="mode_latar"]');
+            if (mode0) mode0.value = 'url';
+            var formEl0 = root.id === 'sh-studio-form' ? root : root.querySelector('#sh-studio-form');
+            if (formEl0) formEl0.dispatchEvent(new Event('input', { bubbles: true }));
+          }
           T('sh.sertifikat.latar.unggah', { sisi: target === 'url_belakang' ? 'belakang' : 'depan', data_url: dataUrl }, { lengkap: true }).then(function (r) {
             var url = (r && r.data && r.data.url) || (r && r.url) || '';
             if (!url) throw new Error('URL latar tidak diterima dari server.');
@@ -1833,7 +1972,10 @@
             Kom.toast('Latar diunggah — cek pratinjau, lalu klik Simpan.', 'sukses');
             inp.value = '';
             var formEl = root.id === 'sh-studio-form' ? root : root.querySelector('#sh-studio-form');
-            if (formEl) formEl.dispatchEvent(new Event('change', { bubbles: true }));
+            if (formEl) {
+              formEl.dispatchEvent(new Event('input', { bubbles: true }));
+              formEl.dispatchEvent(new Event('change', { bubbles: true }));
+            }
           }).catch(function (er) { Kom.toast(Kom.errMsg(er), 'galat'); });
         }, function (er) { Kom.toast(Kom.errMsg(er), 'galat'); });
       });
@@ -1922,12 +2064,13 @@
     var logo = shLogoUrlSertifikat(cfg);
     var verif = (p.nomor_sertifikat || '') + '.' + (p.token_qr || '');
     var linkVerif = (location.origin + location.pathname) + '#/verifikasi?token=' + encodeURIComponent(verif);
-    var modeUrl = cfg.mode_latar === 'url';
     var urlDepan = shNormalisasiUrlMediaSertifikat_(cfg.url_depan);
     var urlBlk = shNormalisasiUrlMediaSertifikat_(cfg.url_belakang);
-    var bgDepan = modeUrl && urlDepan ? shStyleBgUrlSertifikat_(urlDepan) : '';
-    var bgBlk = modeUrl && urlBlk ? shStyleBgUrlSertifikat_(urlBlk) : '';
+    var modeUrl = cfg.mode_latar === 'url' || !!urlDepan || !!urlBlk;
+    var latarDepan = modeUrl && urlDepan ? shHtmlLatarSertifikat_(urlDepan) : '';
+    var latarBlk = modeUrl && urlBlk ? shHtmlLatarSertifikat_(urlBlk) : '';
     var clsTanpaPanel = modeUrl && (urlDepan || urlBlk) ? ' sert-tanpa-panel' : '';
+    var clsIsiDepan = 'sert-isi' + shKelasIsiSertifikat_(gaya);
     var ttdHal = cfg.ttd_halaman || 'belakang';
     if (['depan', 'belakang', 'keduanya'].indexOf(ttdHal) < 0) ttdHal = 'belakang';
     var ttdDepan = shFilterTtd_(cfg.penandatangan_depan);
@@ -1942,31 +2085,40 @@
         '<td class="tengah">' + esc(it.min_lulus != null ? String(it.min_lulus) : '—') + '</td><td class="tengah">' + esc(it.lolos ? 'Lulus' : 'Belum') + '</td></tr>';
     });
     if (!barisNilai) barisNilai = '<tr><td colspan="5" class="tengah meta">Belum ada rincian nilai per kategori.</td></tr>';
-    var stJudul = shGayaInline_(gaya, 'judul');
-    var stSub = shGayaInline_(gaya, 'sub');
-    var stNama = shGayaInline_(gaya, 'nama');
-    var stLem = gaya.lembaga_warna ? 'color:' + gaya.lembaga_warna : '';
-    var clsDepan = 'sert-halaman sert-halaman-depan' + (modeUrl && urlDepan ? ' sert-halaman-url' : '') + clsTanpaPanel + (gaya.tanpa_basmalah ? ' sert-tanpa-basmalah' : '') + (showDepan ? ' sert-ada-ttd-depan' : '');
-    var gridDepan = showDepan ? '<div class="sert-ttd-grid sert-ttd-depan-wrap sert-ttd-' + Math.min(4, ttdDepan.length) + '">' + shHtmlTtdGrid_(ttdDepan) + '</div>' : '';
+    var stJudul = shGabungStyleSertifikat_(shGayaInline_(gaya, 'judul'), shStylePosBlokSertifikat_('judul', gaya));
+    var stSub = shGabungStyleSertifikat_(shGayaInline_(gaya, 'sub'), shStylePosBlokSertifikat_('sub', gaya));
+    var stNama = shGabungStyleSertifikat_(shGayaInline_(gaya, 'nama'), shStylePosBlokSertifikat_('nama', gaya));
+    var stLem = shGabungStyleSertifikat_(gaya.lembaga_warna ? 'color:' + gaya.lembaga_warna : '', shStylePosBlokSertifikat_('lembaga', gaya));
+    var stLogo = shStylePosBlokSertifikat_('logo', gaya);
+    var stTag = shStylePosBlokSertifikat_('tagline', gaya);
+    var stKal = shStylePosBlokSertifikat_('kalimat', gaya);
+    var stMeta = shStylePosBlokSertifikat_('meta', gaya);
+    var stLvl = shStylePosBlokSertifikat_('level', gaya);
+    var stNom = shStylePosBlokSertifikat_('nomor', gaya);
+    var stTgl = shStylePosBlokSertifikat_('tgl', gaya);
+    var stQr = shStylePosBlokSertifikat_('qr', gaya);
+    var clsDepan = 'sert-halaman sert-halaman-depan' + (latarDepan ? ' sert-halaman-url' : '') + clsTanpaPanel + (gaya.tanpa_basmalah ? ' sert-tanpa-basmalah' : '') + (showDepan ? ' sert-ada-ttd-depan' : '');
+    var gridDepan = showDepan ? '<div class="sert-ttd-grid sert-ttd-depan-wrap sert-ttd-' + Math.min(4, ttdDepan.length) + '" data-sh-blok="ttd_depan"' + (shStylePosBlokSertifikat_('ttd_depan', gaya) ? ' style="' + shStylePosBlokSertifikat_('ttd_depan', gaya) + '"' : '') + '>' + shHtmlTtdGrid_(ttdDepan) + '</div>' : '';
     var gridBlk = showBlk ? '<div class="sert-ttd-grid sert-ttd-' + Math.min(4, ttdBlk.length) + '">' + shHtmlTtdGrid_(ttdBlk) + '</div>' : '';
+    function stAt(st) { return st ? ' style="' + st + '"' : ''; }
     return '<div id="sert-cetak-zona" class="sert-zona">' +
-      '<section class="' + clsDepan + '" style="' + bgDepan + '">' +
-      '<div class="sert-ornamen"></div><div class="sert-isi">' +
-      (logo ? '<img class="sert-logo" src="' + esc(shNormalisasiUrlMediaSertifikat_(logo)) + '" alt=""/>' : '') +
-      '<p class="sert-lembaga"' + (stLem ? ' style="' + stLem + '"' : '') + '>' + esc(lem.nama || 'LPPTKA-BKPRMI Kota Tarakan') + '</p>' +
-      '<p class="sert-tagline">' + esc(lem.tagline || 'Bumi Paguntaka') + '</p>' +
-      '<h1 class="sert-judul"' + (stJudul ? ' style="' + stJudul + '"' : '') + '>' + esc(cfg.judul || 'Sertifikat Kompetensi') + '</h1>' +
-      '<p class="sert-sub"' + (stSub ? ' style="' + stSub + '"' : '') + '>' + esc(cfg.subjudul || 'Syahadah Guru') + '</p>' +
-      '<p class="sert-kalimat">' + esc(cfg.kalimat || '') + '</p>' +
-      '<p class="sert-nama"' + (stNama ? ' style="' + stNama + '"' : '') + '>' + esc(p.nama_sdm || '-') + '</p>' +
-      '<p class="sert-meta">Nomor Induk: <strong>' + esc(p.nomor_induk || '—') + '</strong> • Unit ' + esc(p.nomor_unit ? '[' + p.nomor_unit + '] ' + (p.nama_unit || '') : (p.nama_unit || '—')) + '</p>' +
-      '<p class="sert-level">Lulus <strong>Syahadah ' + esc(romawi(p.level_syahadah)) + '</strong> — predikat <strong>' + esc(p.predikat || rekap.predikat || '—') + '</strong></p>' +
-      '<p class="sert-nomor">No. ' + esc(p.nomor_sertifikat || '') + '</p>' +
-      '<p class="sert-tgl">' + esc(shFormatTanggalSertifikat(p.tanggal_lulus, cfg)) + '</p>' +
+      '<section class="' + clsDepan + '">' + latarDepan +
+      '<div class="sert-ornamen"></div><div class="' + clsIsiDepan + '">' +
+      (logo ? '<img class="sert-logo" data-sh-blok="logo"' + stAt(stLogo) + ' src="' + esc(shNormalisasiUrlMediaSertifikat_(logo)) + '" alt=""/>' : '') +
+      '<p class="sert-lembaga" data-sh-blok="lembaga"' + stAt(stLem) + '>' + esc(lem.nama || 'LPPTKA-BKPRMI Kota Tarakan') + '</p>' +
+      '<p class="sert-tagline" data-sh-blok="tagline"' + stAt(stTag) + '>' + esc(lem.tagline || 'Bumi Paguntaka') + '</p>' +
+      '<h1 class="sert-judul" data-sh-blok="judul"' + stAt(stJudul) + '>' + esc(cfg.judul || 'Sertifikat Kompetensi') + '</h1>' +
+      '<p class="sert-sub" data-sh-blok="sub"' + stAt(stSub) + '>' + esc(cfg.subjudul || 'Syahadah Guru') + '</p>' +
+      '<p class="sert-kalimat" data-sh-blok="kalimat"' + stAt(stKal) + '>' + esc(cfg.kalimat || '') + '</p>' +
+      '<p class="sert-nama" data-sh-blok="nama"' + stAt(stNama) + '>' + esc(p.nama_sdm || '-') + '</p>' +
+      '<p class="sert-meta" data-sh-blok="meta"' + stAt(stMeta) + '>Nomor Induk: <strong>' + esc(p.nomor_induk || '—') + '</strong> • Unit ' + esc(p.nomor_unit ? '[' + p.nomor_unit + '] ' + (p.nama_unit || '') : (p.nama_unit || '—')) + '</p>' +
+      '<p class="sert-level" data-sh-blok="level"' + stAt(stLvl) + '>Lulus <strong>Syahadah ' + esc(romawi(p.level_syahadah)) + '</strong> — predikat <strong>' + esc(p.predikat || rekap.predikat || '—') + '</strong></p>' +
+      '<p class="sert-nomor" data-sh-blok="nomor"' + stAt(stNom) + '>No. ' + esc(p.nomor_sertifikat || '') + '</p>' +
+      '<p class="sert-tgl" data-sh-blok="tgl"' + stAt(stTgl) + '>' + esc(shFormatTanggalSertifikat(p.tanggal_lulus, cfg)) + '</p>' +
       gridDepan +
-      '<div class="sert-qr-wrap"><div class="sert-qr" data-sh-qr="' + esc(linkVerif) + '"></div><p class="sert-qr-cap">Scan untuk verifikasi</p></div>' +
+      '<div class="sert-qr-wrap" data-sh-blok="qr"' + stAt(stQr) + '><div class="sert-qr" data-sh-qr="' + esc(linkVerif) + '"></div><p class="sert-qr-cap">Scan untuk verifikasi</p></div>' +
       '</div></section>' +
-      '<section class="sert-halaman sert-halaman-belakang halaman-baru' + (modeUrl && urlBlk ? ' sert-halaman-url' : '') + clsTanpaPanel + '" style="' + bgBlk + '">' +
+      '<section class="sert-halaman sert-halaman-belakang halaman-baru' + (latarBlk ? ' sert-halaman-url' : '') + clsTanpaPanel + '">' + latarBlk +
       '<div class="sert-ornamen sert-ornamen-tipis"></div><div class="sert-isi">' +
       '<h2 class="sert-judul-belakang">Rincian Penilaian Syahadah ' + esc(romawi(p.level_syahadah)) + '</h2>' +
       '<p class="sert-meta-belakang">' + esc(p.nama_sdm || '') + ' • Kec. ' + esc(p.nama_kecamatan || '—') + '</p>' +
@@ -2062,7 +2214,9 @@
       '<div class="form-grid"><label class="bidang"><span>Warna subjudul</span><input name="gaya_sub_warna" value="' + esc(g.sub_warna || '') + '"/></label>' +
       '<label class="bidang"><span>Ukuran sub (×mm)</span><input name="gaya_sub_mm" type="number" step="0.1" value="' + esc(g.sub_mm || '') + '"/></label>' +
       '<label class="bidang"><span>Warna nama lembaga</span><input name="gaya_lembaga_warna" value="' + esc(g.lembaga_warna || '') + '"/></label></div>' +
-      '<label class="bidang"><span><input type="checkbox" name="gaya_tanpa_basmalah" value="1"' + (g.tanpa_basmalah ? ' checked' : '') + '/> Sembunyikan basmalah di halaman depan</span></label>';
+      '<label class="bidang"><span><input type="checkbox" name="gaya_tanpa_basmalah" value="1"' + (g.tanpa_basmalah ? ' checked' : '') + '/> Sembunyikan basmalah di halaman depan</span></label>' +
+      '<input type="hidden" name="gaya_pos_json" value="' + esc(JSON.stringify(g.pos || {})) + '"/>' +
+      '<p class="meta">Pratinjau cetak: <strong>klik</strong> blok teks lalu <strong>seret</strong> untuk mengatur posisi. <strong>Klik ganda</strong> pada judul/sub/kalimat membuka kolom teks di kiri. Jangan lupa <strong>Simpan</strong> setelah selesai.</p>';
   }
 
 
@@ -2227,10 +2381,12 @@
           if (!formEl || !zona) return;
           var cfgL = shCfgDariFormStudio(formEl);
           shPerbaruiPratinjauFormSertifikat_(formEl);
+          if (zona._shEditorSertifikatOff) { zona._shEditorSertifikatOff(); zona._shEditorSertifikatOff = null; }
           zona.innerHTML = shHtmlSertifikat(shContohDataSertifikat(cfgL));
           zona.querySelectorAll('[data-sh-qr]').forEach(function (el) {
             shMuatQr(el, el.getAttribute("data-sh-qr"), 110);
           });
+          shPasangEditorPratinjauSertifikat_(zona, formEl);
         }
         var html = kepala('Studio Template Sertifikat', 'Atur teks, latar Canva, logo lembaga, nomor, tanggal, TTD per halaman, dan tipografi — pratinjau langsung.', 'sh-sertifikat',
           '<button type="button" class="btn btn-ghost" id="sh-studio-kembali">← Daftar sertifikat</button>') +
@@ -2238,7 +2394,7 @@
           '<div class="grid-dua" style="gap:16px;align-items:start">' +
           '<div class="kartu"><h3>Properti template</h3><form id="sh-studio-form" class="form-vertical">' + shIsiFormPengaturanSertifikat(cfg) +
           '<div class="toolbar" style="margin-top:12px"><button type="button" class="btn btn-hijau" id="sh-studio-simpan">Simpan</button></div></form></div>' +
-          '<div class="kartu"><h3>Pratinjau cetak</h3><div id="sh-studio-preview" class="sert-zona-wrap"></div></div></div>';
+          '<div class="kartu"><h3>Pratinjau cetak</h3><p class="sh-sert-studio-baris">Mode latar <strong>Gambar eksternal</strong> + unggah/URL agar latar tampil. Klik dan seret teks di bawah untuk menggeser posisi.</p><div id="sh-studio-preview" class="sert-zona-wrap"></div></div></div>';
         ctx.el.innerHTML = html;
         shPasangUnggahSpesimenTtd_(ctx.el);
         shPasangUnggahLatar_(ctx.el);
