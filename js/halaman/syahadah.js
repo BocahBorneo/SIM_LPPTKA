@@ -1545,6 +1545,156 @@
   };
 
     /* ============== SERTIFIKAT ============== */
+
+  function shFilterTtd_(arr) {
+    return (arr || []).filter(function (t) { return t && (t.nama || t.jabatan); });
+  }
+
+  function shLogoUrlSertifikat(cfg) {
+    cfg = cfg || {};
+    var mode = String(cfg.logo_mode || 'app').toLowerCase();
+    if (mode === 'sembunyikan' || mode === 'tanpa' || mode === 'none') return '';
+    if (mode === 'url' || mode === 'kustom' || mode === 'custom' || mode === 'lembaga') {
+      return String(cfg.logo_url || '').trim();
+    }
+    return (window.CONFIG && CONFIG.APP_LOGO_URL) || '';
+  }
+
+  function shGayaInline_(g, bagian) {
+    g = g || {};
+    var st = [];
+    var f = g[bagian + '_font'];
+    var w = g[bagian + '_warna'];
+    var mm = g[bagian + '_mm'];
+    if (f) st.push('font-family:' + f + ',Georgia,serif');
+    if (w) st.push('color:' + w);
+    if (mm && !isNaN(Number(mm))) st.push('font-size:calc(var(--mm)*' + Number(mm) + ')');
+    return st.join(';');
+  }
+
+  function shFormatTanggalSertifikat(iso, cfg) {
+    cfg = cfg || {};
+    iso = String(iso || tanggalHariIni()).slice(0, 10);
+    if (typeof Kom.tgl === 'function' && (!cfg.format_tanggal || cfg.format_tanggal === 'id_panjang')) {
+      var label = String(cfg.label_tanggal || 'Tarakan,').trim();
+      return (label ? label + ' ' : '') + Kom.tgl(iso);
+    }
+    var d = new Date(iso + 'T12:00:00');
+    if (isNaN(d.getTime())) return Kom.tgl(iso);
+    var txt = iso;
+    var fmt = cfg.format_tanggal || 'id_panjang';
+    if (fmt === 'iso') txt = iso;
+    else if (fmt === 'id_pendek') txt = d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+    else txt = d.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+    var lbl = String(cfg.label_tanggal || 'Tarakan,').trim();
+    return lbl ? (lbl + ' ' + txt) : txt;
+  }
+
+  function shPreviewFormatNomor(cfg) {
+    cfg = cfg || {};
+    var tpl = String(cfg.format_nomor || '').trim() || '{{prefix}}/GURU-TRK/{{tahun}}/SH{{level}}/{{urut4}}';
+    var urut = (Number(cfg.urut_nomor) || 0) + 1;
+    var ctx = {
+      prefix: cfg.prefix_nomor || 'SHD',
+      tahun: new Date().getFullYear(),
+      level: '1',
+      level_romawi: 'I',
+      urut: urut,
+      urut3: ('000' + urut).slice(-3),
+      urut4: ('0000' + urut).slice(-4),
+      kode_kec: 'TMR',
+      nomor_induk: 'UST-DEMO',
+      acak4: 'DEMO',
+      token: '····'
+    };
+    return tpl.replace(/\{\{(\w+)\}\}/g, function (_, k) {
+      return ctx[k] === undefined || ctx[k] === null ? '' : String(ctx[k]);
+    });
+  }
+
+  function shHtmlTtdGrid_(ttd) {
+    ttd = shFilterTtd_(ttd);
+    if (!ttd.length) return '';
+    return ttd.map(function (t) {
+      return '<div class="sert-ttd-slot"><div class="sert-ttd-garis"></div><p class="sert-ttd-nama">' + esc(t.nama || '') + '</p><p class="sert-ttd-jab">' + esc(t.jabatan || '') + '</p>' +
+        (t.nip ? '<p class="sert-ttd-nip">NIP. ' + esc(t.nip) + '</p>' : '') + '</div>';
+    }).join('');
+  }
+
+  function shKumpulTtdInput_(fd, pref) {
+    var pen = [];
+    for (var i = 0; i < 4; i++) {
+      var nm = String(fd.get(pref + '_nama_' + i) || '').trim();
+      var jb = String(fd.get(pref + '_jab_' + i) || '').trim();
+      var nip = String(fd.get(pref + '_nip_' + i) || '').trim();
+      if (nm || jb) pen.push({ nama: nm, jabatan: jb, nip: nip });
+    }
+    return pen;
+  }
+
+  function shGayaDariForm_(fd) {
+    var gaya = {
+      judul_font: String(fd.get('gaya_judul_font') || '').trim(),
+      judul_warna: String(fd.get('gaya_judul_warna') || '').trim(),
+      judul_mm: String(fd.get('gaya_judul_mm') || '').trim(),
+      nama_font: String(fd.get('gaya_nama_font') || '').trim(),
+      nama_warna: String(fd.get('gaya_nama_warna') || '').trim(),
+      nama_mm: String(fd.get('gaya_nama_mm') || '').trim(),
+      sub_warna: String(fd.get('gaya_sub_warna') || '').trim(),
+      sub_mm: String(fd.get('gaya_sub_mm') || '').trim(),
+      lembaga_warna: String(fd.get('gaya_lembaga_warna') || '').trim(),
+      tanpa_basmalah: fd.get('gaya_tanpa_basmalah') === '1'
+    };
+    Object.keys(gaya).forEach(function (k) {
+      if (gaya[k] === '' || gaya[k] === false) delete gaya[k];
+    });
+    return gaya;
+  }
+
+  function shDataPengaturanFromForm(form) {
+    var fd = new FormData(form);
+    var ttdBlk = shKumpulTtdInput_(fd, 'ttd_b');
+    return {
+      judul: fd.get('judul'), subjudul: fd.get('subjudul'), kalimat: fd.get('kalimat'),
+      mode_latar: fd.get('mode_latar'), url_depan: fd.get('url_depan'), url_belakang: fd.get('url_belakang'),
+      penandatangan_depan: shKumpulTtdInput_(fd, 'ttd_d'),
+      penandatangan_belakang: ttdBlk,
+      penandatangan: ttdBlk,
+      ttd_halaman: fd.get('ttd_halaman') || 'belakang',
+      format_nomor: fd.get('format_nomor'), prefix_nomor: fd.get('prefix_nomor'), urut_nomor: fd.get('urut_nomor'),
+      mode_tanggal: fd.get('mode_tanggal') || 'lulus',
+      tanggal_tetap: fd.get('tanggal_tetap'), label_tanggal: fd.get('label_tanggal'),
+      format_tanggal: fd.get('format_tanggal') || 'id_panjang',
+      logo_mode: fd.get('logo_mode') || 'app', logo_url: fd.get('logo_url'),
+      gaya: shGayaDariForm_(fd)
+    };
+  }
+
+  function shPanduanCanvaHtml_() {
+    return '<details class="sh-studio-panduan" open><summary><strong>Panduan template dari Canva</strong></summary><ol>' +
+      '<li>Buka Canva → buat desain <strong>ukuran khusus</strong>: lebar <strong>29,7 cm</strong> × tinggi <strong>21 cm</strong> (landscape A4). Satu file untuk depan, satu untuk belakang bila berbeda.</li>' +
+      '<li>Biarkan area kosong untuk teks otomatis (nama, judul, nomor).</li>' +
+      '<li><strong>Unduh</strong> PNG atau JPG berkualitas tinggi.</li>' +
+      '<li>Host gambar di URL publik (Imgur, tautan langsung Drive/GitHub, CDN lembaga).</li>' +
+      '<li><strong>Mode latar → Gambar eksternal (URL)</strong>, tempel URL, cek pratinjau.</li>' +
+      '<li>Sesuaikan <strong>Tipografi</strong> dengan desain Canva.</li>' +
+      '</ol><p class="meta">Cetak PDF: aktifkan <em>Background graphics</em> di dialog browser.</p></details>';
+  }
+
+  function shBarisTtdForm_(pref, ttd) {
+    ttd = ttd || [];
+    while (ttd.length < 4) ttd.push({ nama: '', jabatan: '', nip: '' });
+    var judul = pref === 'ttd_d' ? 'Penandatangan halaman depan' : 'Penandatangan halaman belakang';
+    var h = '<h4 class="sh-form-sub">' + esc(judul) + '</h4><p class="meta">Maks. 4 orang. Kosongkan nama untuk menyembunyikan slot.</p>';
+    for (var i = 0; i < 4; i++) {
+      var t = ttd[i] || {};
+      h += '<div class="form-grid" style="margin-bottom:8px"><label class="bidang"><span>Nama</span><input name="' + pref + '_nama_' + i + '" value="' + esc(t.nama || '') + '"/></label>' +
+        '<label class="bidang"><span>Jabatan</span><input name="' + pref + '_jab_' + i + '" value="' + esc(t.jabatan || '') + '"/></label>' +
+        '<label class="bidang"><span>NIP (opsional)</span><input name="' + pref + '_nip_' + i + '" value="' + esc(t.nip || '') + '"/></label></div>';
+    }
+    return h;
+  }
+
   function shMuatQr(el, teks, px) {
     if (!el || !teks) return;
     px = px || 120;
@@ -1567,14 +1717,20 @@
     var cfg = d.pengaturan || {};
     var lem = d.lembaga || {};
     var rekap = d.rekap || {};
-    var logo = (window.CONFIG && CONFIG.APP_LOGO_URL) || '';
+    var gaya = cfg.gaya || {};
+    var logo = shLogoUrlSertifikat(cfg);
     var verif = (p.nomor_sertifikat || '') + '.' + (p.token_qr || '');
     var linkVerif = (location.origin + location.pathname) + '#/verifikasi?token=' + encodeURIComponent(verif);
     var modeUrl = cfg.mode_latar === 'url';
     var bgDepan = modeUrl && cfg.url_depan ? 'background-image:url(' + esc(cfg.url_depan) + ')' : '';
     var bgBlk = modeUrl && cfg.url_belakang ? 'background-image:url(' + esc(cfg.url_belakang) + ')' : '';
-    var ttd = (cfg.penandatangan || []).filter(function (t) { return t && (t.nama || t.jabatan); });
-    if (!ttd.length) ttd = [{ nama: '', jabatan: 'Ketua LPPTKA Kota Tarakan', nip: '' }];
+    var ttdHal = cfg.ttd_halaman || 'belakang';
+    if (['depan', 'belakang', 'keduanya'].indexOf(ttdHal) < 0) ttdHal = 'belakang';
+    var ttdDepan = shFilterTtd_(cfg.penandatangan_depan);
+    var ttdBlk = shFilterTtd_(cfg.penandatangan_belakang || cfg.penandatangan);
+    if (!ttdBlk.length) ttdBlk = [{ nama: '', jabatan: 'Ketua LPPTKA Kota Tarakan', nip: '' }];
+    var showDepan = (ttdHal === 'depan' || ttdHal === 'keduanya') && ttdDepan.length;
+    var showBlk = (ttdHal === 'belakang' || ttdHal === 'keduanya');
     var detail = rekap.detail || [];
     var barisNilai = '';
     detail.forEach(function (it, i) {
@@ -1582,24 +1738,28 @@
         '<td class="tengah">' + esc(it.min_lulus != null ? String(it.min_lulus) : '—') + '</td><td class="tengah">' + esc(it.lolos ? 'Lulus' : 'Belum') + '</td></tr>';
     });
     if (!barisNilai) barisNilai = '<tr><td colspan="5" class="tengah meta">Belum ada rincian nilai per kategori.</td></tr>';
-    var gridTtd = ttd.map(function (t) {
-      return '<div class="sert-ttd-slot"><div class="sert-ttd-garis"></div><p class="sert-ttd-nama">' + esc(t.nama || '') + '</p><p class="sert-ttd-jab">' + esc(t.jabatan || '') + '</p>' +
-        (t.nip ? '<p class="sert-ttd-nip">NIP. ' + esc(t.nip) + '</p>' : '') + '</div>';
-    }).join('');
+    var stJudul = shGayaInline_(gaya, 'judul');
+    var stSub = shGayaInline_(gaya, 'sub');
+    var stNama = shGayaInline_(gaya, 'nama');
+    var stLem = gaya.lembaga_warna ? 'color:' + gaya.lembaga_warna : '';
+    var clsDepan = 'sert-halaman sert-halaman-depan' + (modeUrl && cfg.url_depan ? ' sert-halaman-url' : '') + (gaya.tanpa_basmalah ? ' sert-tanpa-basmalah' : '') + (showDepan ? ' sert-ada-ttd-depan' : '');
+    var gridDepan = showDepan ? '<div class="sert-ttd-grid sert-ttd-depan-wrap sert-ttd-' + Math.min(4, ttdDepan.length) + '">' + shHtmlTtdGrid_(ttdDepan) + '</div>' : '';
+    var gridBlk = showBlk ? '<div class="sert-ttd-grid sert-ttd-' + Math.min(4, ttdBlk.length) + '">' + shHtmlTtdGrid_(ttdBlk) + '</div>' : '';
     return '<div id="sert-cetak-zona" class="sert-zona">' +
-      '<section class="sert-halaman sert-halaman-depan' + (modeUrl && cfg.url_depan ? ' sert-halaman-url' : '') + '" style="' + bgDepan + '">' +
+      '<section class="' + clsDepan + '" style="' + bgDepan + '">' +
       '<div class="sert-ornamen"></div><div class="sert-isi">' +
       (logo ? '<img class="sert-logo" src="' + esc(logo) + '" alt=""/>' : '') +
-      '<p class="sert-lembaga">' + esc(lem.nama || 'LPPTKA-BKPRMI Kota Tarakan') + '</p>' +
+      '<p class="sert-lembaga"' + (stLem ? ' style="' + stLem + '"' : '') + '>' + esc(lem.nama || 'LPPTKA-BKPRMI Kota Tarakan') + '</p>' +
       '<p class="sert-tagline">' + esc(lem.tagline || 'Bumi Paguntaka') + '</p>' +
-      '<h1 class="sert-judul">' + esc(cfg.judul || 'Sertifikat Kompetensi') + '</h1>' +
-      '<p class="sert-sub">' + esc(cfg.subjudul || 'Syahadah Guru') + '</p>' +
+      '<h1 class="sert-judul"' + (stJudul ? ' style="' + stJudul + '"' : '') + '>' + esc(cfg.judul || 'Sertifikat Kompetensi') + '</h1>' +
+      '<p class="sert-sub"' + (stSub ? ' style="' + stSub + '"' : '') + '>' + esc(cfg.subjudul || 'Syahadah Guru') + '</p>' +
       '<p class="sert-kalimat">' + esc(cfg.kalimat || '') + '</p>' +
-      '<p class="sert-nama">' + esc(p.nama_sdm || '-') + '</p>' +
+      '<p class="sert-nama"' + (stNama ? ' style="' + stNama + '"' : '') + '>' + esc(p.nama_sdm || '-') + '</p>' +
       '<p class="sert-meta">Nomor Induk: <strong>' + esc(p.nomor_induk || '—') + '</strong> • Unit ' + esc(p.nomor_unit ? '[' + p.nomor_unit + '] ' + (p.nama_unit || '') : (p.nama_unit || '—')) + '</p>' +
       '<p class="sert-level">Lulus <strong>Syahadah ' + esc(romawi(p.level_syahadah)) + '</strong> — predikat <strong>' + esc(p.predikat || rekap.predikat || '—') + '</strong></p>' +
       '<p class="sert-nomor">No. ' + esc(p.nomor_sertifikat || '') + '</p>' +
-      '<p class="sert-tgl">Tarakan, ' + esc(Kom.tgl(p.tanggal_lulus)) + '</p>' +
+      '<p class="sert-tgl">' + esc(shFormatTanggalSertifikat(p.tanggal_lulus, cfg)) + '</p>' +
+      gridDepan +
       '<div class="sert-qr-wrap"><div class="sert-qr" data-sh-qr="' + esc(linkVerif) + '"></div><p class="sert-qr-cap">Scan untuk verifikasi</p></div>' +
       '</div></section>' +
       '<section class="sert-halaman sert-halaman-belakang halaman-baru' + (modeUrl && cfg.url_belakang ? ' sert-halaman-url' : '') + '" style="' + bgBlk + '">' +
@@ -1609,8 +1769,9 @@
       '<table class="sert-tabel-nilai"><thead><tr><th>No</th><th>Kategori Materi</th><th>Nilai</th><th>Min</th><th>Status</th></tr></thead><tbody>' + barisNilai + '</tbody></table>' +
       '<div class="sert-ringkas-akhir"><span>Nilai akhir: <strong>' + esc(String(rekap.nilai_akhir != null ? rekap.nilai_akhir : (p.nilai_akhir || '—'))) + '</strong></span>' +
       '<span>Predikat: <strong>' + esc(rekap.predikat || p.predikat || '—') + '</strong></span></div>' +
-      '<div class="sert-ttd-grid sert-ttd-' + Math.min(4, ttd.length) + '">' + gridTtd + '</div></div></section></div>';
+      gridBlk + '</div></section></div>';
   }
+
 
   function shBukaCetakSertifikat(idReg) {
     return Q('sh.sertifikat.detail', { id_registrasi: idReg }, { paksa: true }).then(function (d) {
@@ -1637,42 +1798,66 @@
   }
 
   function shSimpanPengaturanSertifikatDariForm(form) {
-    var fd = new FormData(form);
-    var pen = [];
-    for (var i = 0; i < 4; i++) {
-      var nm = String(fd.get('ttd_nama_' + i) || '').trim();
-      var jb = String(fd.get('ttd_jab_' + i) || '').trim();
-      var nip = String(fd.get('ttd_nip_' + i) || '').trim();
-      if (nm || jb) pen.push({ nama: nm, jabatan: jb, nip: nip });
-    }
-    return T('sh.sertifikat.pengaturan.simpan', {
-      data: {
-        judul: fd.get('judul'), subjudul: fd.get('subjudul'), kalimat: fd.get('kalimat'),
-        mode_latar: fd.get('mode_latar'), url_depan: fd.get('url_depan'), url_belakang: fd.get('url_belakang'),
-        penandatangan: pen
-      }
-    }, { lengkap: true });
+    return T('sh.sertifikat.pengaturan.simpan', { data: shDataPengaturanFromForm(form) }, { lengkap: true });
   }
 
   function shIsiFormPengaturanSertifikat(cfg) {
     cfg = cfg || {};
-    var ttd = cfg.penandatangan || [{ nama: '', jabatan: '', nip: '' }];
-    while (ttd.length < 4) ttd.push({ nama: '', jabatan: '', nip: '' });
-    function barisTtd(i) {
-      var t = ttd[i] || {};
-      return '<div class="form-grid" style="margin-bottom:10px"><label class="bidang"><span>Nama</span><input name="ttd_nama_' + i + '" value="' + esc(t.nama || '') + '"/></label>' +
-        '<label class="bidang"><span>Jabatan</span><input name="ttd_jab_' + i + '" value="' + esc(t.jabatan || '') + '"/></label>' +
-        '<label class="bidang"><span>NIP (opsional)</span><input name="ttd_nip_' + i + '" value="' + esc(t.nip || '') + '"/></label></div>';
-    }
-    return '<label class="bidang lebar"><span>Judul sertifikat (halaman depan)</span><input name="judul" value="' + esc(cfg.judul || '') + '"/></label>' +
+    var g = cfg.gaya || {};
+    var ttdD = cfg.penandatangan_depan || [];
+    var ttdB = cfg.penandatangan_belakang || cfg.penandatangan || [];
+    var th = cfg.ttd_halaman || 'belakang';
+    var prevNomor = shPreviewFormatNomor(cfg);
+    var placeholders = '{{prefix}}, {{tahun}}, {{level}}, {{level_romawi}}, {{urut3}}, {{urut4}}, {{kode_kec}}, {{nomor_induk}}, {{acak4}}, {{token}}';
+    return shPanduanCanvaHtml_() +
+      '<label class="bidang lebar"><span>Judul sertifikat (halaman depan)</span><input name="judul" value="' + esc(cfg.judul || '') + '"/></label>' +
       '<label class="bidang lebar"><span>Subjudul</span><input name="subjudul" value="' + esc(cfg.subjudul || '') + '"/></label>' +
       '<label class="bidang lebar"><span>Kalimat pembuka</span><textarea name="kalimat" rows="2">' + esc(cfg.kalimat || '') + '</textarea></label>' +
-      '<label class="bidang"><span>Mode latar</span><select name="mode_latar"><option value="bawaan"' + (cfg.mode_latar !== 'url' ? ' selected' : '') + '>Bawaan (motif islami)</option><option value="url"' + (cfg.mode_latar === 'url' ? ' selected' : '') + '>Gambar eksternal (URL)</option></select></label>' +
-      '<label class="bidang lebar"><span>URL gambar latar halaman depan</span><input name="url_depan" placeholder="https://…" value="' + esc(cfg.url_depan || '') + '"/></label>' +
-      '<label class="bidang lebar"><span>URL gambar latar halaman belakang (opsional)</span><input name="url_belakang" placeholder="https://…" value="' + esc(cfg.url_belakang || '') + '"/></label>' +
-      '<p class="meta">Isi 1–4 penandatangan. Kosongkan nama untuk menyembunyikan slot.</p>' +
-      barisTtd(0) + barisTtd(1) + barisTtd(2) + barisTtd(3);
+      '<h4 class="sh-form-sub">Latar belakang</h4>' +
+      '<label class="bidang"><span>Mode latar</span><select name="mode_latar"><option value="bawaan"' + (cfg.mode_latar !== 'url' ? ' selected' : '') + '>Bawaan (motif islami)</option><option value="url"' + (cfg.mode_latar === 'url' ? ' selected' : '') + '>Gambar eksternal (URL / Canva)</option></select></label>' +
+      '<label class="bidang lebar"><span>URL latar halaman depan</span><input name="url_depan" placeholder="https://…" value="' + esc(cfg.url_depan || '') + '"/></label>' +
+      '<label class="bidang lebar"><span>URL latar halaman belakang</span><input name="url_belakang" placeholder="https://…" value="' + esc(cfg.url_belakang || '') + '"/></label>' +
+      '<h4 class="sh-form-sub">Logo</h4>' +
+      '<label class="bidang"><span>Tampilan logo</span><select name="logo_mode">' +
+      '<option value="app"' + (cfg.logo_mode === 'app' || !cfg.logo_mode ? ' selected' : '') + '>Logo aplikasi (bawaan)</option>' +
+      '<option value="lembaga"' + (cfg.logo_mode === 'lembaga' ? ' selected' : '') + '>Logo lembaga (URL di bawah)</option>' +
+      '<option value="url"' + (cfg.logo_mode === 'url' ? ' selected' : '') + '>URL logo kustom</option>' +
+      '<option value="sembunyikan"' + (cfg.logo_mode === 'sembunyikan' ? ' selected' : '') + '>Tanpa logo</option></select></label>' +
+      '<label class="bidang lebar"><span>URL logo lembaga / kustom</span><input name="logo_url" placeholder="https://…" value="' + esc(cfg.logo_url || '') + '"/></label>' +
+      '<h4 class="sh-form-sub">Nomor sertifikat</h4>' +
+      '<label class="bidang lebar"><span>Format nomor</span><input name="format_nomor" value="' + esc(cfg.format_nomor || '{{prefix}}/GURU-TRK/{{tahun}}/SH{{level}}/{{urut4}}') + '"/><span class="meta">Placeholder: ' + esc(placeholders) + '. Pratinjau: <strong data-sh-prev-nomor>' + esc(prevNomor) + '</strong></span></label>' +
+      '<label class="bidang"><span>Prefix</span><input name="prefix_nomor" value="' + esc(cfg.prefix_nomor || 'SHD') + '"/></label>' +
+      '<label class="bidang"><span>Urut terakhir (counter server)</span><input name="urut_nomor" type="number" min="0" step="1" value="' + esc(String(cfg.urut_nomor != null ? cfg.urut_nomor : 0)) + '"/></label>' +
+      '<h4 class="sh-form-sub">Tanggal pada sertifikat</h4>' +
+      '<label class="bidang"><span>Sumber tanggal</span><select name="mode_tanggal">' +
+      '<option value="lulus"' + ((cfg.mode_tanggal || 'lulus') === 'lulus' ? ' selected' : '') + '>Ikut tanggal lulus peserta</option>' +
+      '<option value="hari_ini"' + (cfg.mode_tanggal === 'hari_ini' ? ' selected' : '') + '>Tanggal hari sertifikat diterbitkan</option>' +
+      '<option value="tetap"' + (cfg.mode_tanggal === 'tetap' ? ' selected' : '') + '>Tanggal tetap (isi di bawah)</option></select></label>' +
+      '<label class="bidang"><span>Tanggal tetap</span><input name="tanggal_tetap" type="date" value="' + esc(String(cfg.tanggal_tetap || '').slice(0, 10)) + '"/></label>' +
+      '<label class="bidang"><span>Label lokasi</span><input name="label_tanggal" placeholder="Tarakan," value="' + esc(cfg.label_tanggal || 'Tarakan,') + '"/></label>' +
+      '<label class="bidang"><span>Format tampilan</span><select name="format_tanggal">' +
+      '<option value="id_panjang"' + ((cfg.format_tanggal || 'id_panjang') === 'id_panjang' ? ' selected' : '') + '>Indonesia panjang</option>' +
+      '<option value="id_pendek"' + (cfg.format_tanggal === 'id_pendek' ? ' selected' : '') + '>Indonesia pendek</option>' +
+      '<option value="iso"' + (cfg.format_tanggal === 'iso' ? ' selected' : '') + '>YYYY-MM-DD</option></select></label>' +
+      '<h4 class="sh-form-sub">Tanda tangan</h4>' +
+      '<label class="bidang lebar"><span>Tampilkan di halaman</span><select name="ttd_halaman">' +
+      '<option value="belakang"' + (th === 'belakang' ? ' selected' : '') + '>Halaman belakang saja</option>' +
+      '<option value="depan"' + (th === 'depan' ? ' selected' : '') + '>Halaman depan saja</option>' +
+      '<option value="keduanya"' + (th === 'keduanya' ? ' selected' : '') + '>Depan dan belakang (daftar berbeda)</option></select></label>' +
+      shBarisTtdForm_('ttd_d', ttdD) + shBarisTtdForm_('ttd_b', ttdB) +
+      '<h4 class="sh-form-sub">Tipografi (sesuaikan dengan template Canva)</h4>' +
+      '<div class="form-grid"><label class="bidang"><span>Font judul</span><input name="gaya_judul_font" placeholder="Playfair Display" value="' + esc(g.judul_font || '') + '"/></label>' +
+      '<label class="bidang"><span>Warna judul</span><input name="gaya_judul_warna" placeholder="#0F3D2E" value="' + esc(g.judul_warna || '') + '"/></label>' +
+      '<label class="bidang"><span>Ukuran judul (×mm)</span><input name="gaya_judul_mm" type="number" step="0.1" placeholder="11" value="' + esc(g.judul_mm || '') + '"/></label></div>' +
+      '<div class="form-grid"><label class="bidang"><span>Font nama</span><input name="gaya_nama_font" value="' + esc(g.nama_font || '') + '"/></label>' +
+      '<label class="bidang"><span>Warna nama</span><input name="gaya_nama_warna" value="' + esc(g.nama_warna || '') + '"/></label>' +
+      '<label class="bidang"><span>Ukuran nama (×mm)</span><input name="gaya_nama_mm" type="number" step="0.1" value="' + esc(g.nama_mm || '') + '"/></label></div>' +
+      '<div class="form-grid"><label class="bidang"><span>Warna subjudul</span><input name="gaya_sub_warna" value="' + esc(g.sub_warna || '') + '"/></label>' +
+      '<label class="bidang"><span>Ukuran sub (×mm)</span><input name="gaya_sub_mm" type="number" step="0.1" value="' + esc(g.sub_mm || '') + '"/></label>' +
+      '<label class="bidang"><span>Warna nama lembaga</span><input name="gaya_lembaga_warna" value="' + esc(g.lembaga_warna || '') + '"/></label></div>' +
+      '<label class="bidang"><span><input type="checkbox" name="gaya_tanpa_basmalah" value="1"' + (g.tanpa_basmalah ? ' checked' : '') + '/> Sembunyikan basmalah di halaman depan</span></label>';
   }
+
 
   function shContohDataSertifikat(cfg) {
     return {
@@ -1683,7 +1868,7 @@
         nama_unit: 'LPQ Al-Ikhlas',
         level_syahadah: 1,
         predikat: 'Sangat Baik',
-        nomor_sertifikat: 'SHD/GURU-TRK/2026/SH1/DEMO',
+        nomor_sertifikat: shPreviewFormatNomor(cfg),
         token_qr: 'DEMOQR',
         tanggal_lulus: tanggalHariIni()
       },
@@ -1700,22 +1885,7 @@
   }
 
   function shCfgDariFormStudio(root) {
-    var pen = [];
-    for (var i = 0; i < 4; i++) {
-      var nm = String((root.querySelector('[name="ttd_nama_' + i + '"]') || {}).value || '').trim();
-      var jb = String((root.querySelector('[name="ttd_jab_' + i + '"]') || {}).value || '').trim();
-      var nip = String((root.querySelector('[name="ttd_nip_' + i + '"]') || {}).value || '').trim();
-      if (nm || jb) pen.push({ nama: nm, jabatan: jb, nip: nip });
-    }
-    return {
-      judul: (root.querySelector('[name="judul"]') || {}).value,
-      subjudul: (root.querySelector('[name="subjudul"]') || {}).value,
-      kalimat: (root.querySelector('[name="kalimat"]') || {}).value,
-      mode_latar: (root.querySelector('[name="mode_latar"]') || {}).value,
-      url_depan: (root.querySelector('[name="url_depan"]') || {}).value,
-      url_belakang: (root.querySelector('[name="url_belakang"]') || {}).value,
-      penandatangan: pen
-    };
+    return shDataPengaturanFromForm(root);
   }
 
   function shModalPengaturanSertifikat() {
@@ -1823,7 +1993,7 @@
             shMuatQr(el, el.getAttribute("data-sh-qr"), 110);
           });
         }
-        var html = kepala('Studio Template Sertifikat', 'Ubah teks, latar, dan penandatangan — pratinjau 2 halaman (gas-studio-dokumen ringkas).', 'sh-sertifikat',
+        var html = kepala('Studio Template Sertifikat', 'Atur teks, latar Canva, logo lembaga, nomor, tanggal, TTD per halaman, dan tipografi — pratinjau langsung.', 'sh-sertifikat',
           '<button type="button" class="btn btn-ghost" id="sh-studio-kembali">← Daftar sertifikat</button>') +
           '<div class="grid-dua" style="gap:16px;align-items:start">' +
           '<div class="kartu"><h3>Properti template</h3><form id="sh-studio-form" class="form-vertical">' + shIsiFormPengaturanSertifikat(cfg) +

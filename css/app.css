@@ -868,3 +868,10 @@ tr.sh-rekap-total td{background:#F0FDF4;border-top:2px solid var(--emerald)}
   body.cetak-dokumen .doc-lembar{position:relative;max-width:none;width:auto;min-height:0;box-shadow:none;padding:0;border-top:0;page:doc-sheet;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   body.cetak-dokumen .doc-zona .doc-qr{position:absolute;right:0;bottom:0}
 }
+.sert-halaman-depan.sert-tanpa-basmalah .sert-isi::before{display:none}
+.sert-halaman-depan.sert-ada-ttd-depan .sert-isi{padding-bottom:calc(var(--mm)*48)}
+.sert-halaman-depan .sert-ttd-depan-wrap{margin:calc(var(--mm)*3) auto calc(var(--mm)*2);width:100%;max-width:calc(var(--mm)*200)}
+.sh-studio-panduan{margin:0 0 14px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2)}
+.sh-studio-panduan summary{cursor:pointer;font-weight:600;margin-bottom:6px}
+.sh-studio-panduan ol{margin:8px 0 0;padding-left:20px;display:grid;gap:6px}
+.sh-form-sub{margin:16px 0 8px;font-size:15px;font-weight:600;color:var(--ink)}
