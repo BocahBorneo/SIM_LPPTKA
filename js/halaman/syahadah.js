@@ -1553,6 +1553,7 @@
   function shNormalisasiUrlMediaSertifikat_(url) {
     url = String(url || '').trim();
     if (!url) return '';
+    if (/^data:image\//i.test(url)) return url;
     var m = url.match(/drive\.google\.com\/file\/d\/([^/?#]+)/i) ||
       url.match(/drive\.google\.com\/open\?id=([^&]+)/i) ||
       url.match(/drive\.google\.com\/uc\?[^#]*[?&]id=([^&]+)/i);
@@ -1723,9 +1724,9 @@
     return '<details class="sh-studio-panduan" open><summary><strong>Panduan template dari Canva</strong></summary><ol>' +
       '<li>Buka Canva → buat desain <strong>ukuran khusus</strong>: lebar <strong>29,7 cm</strong> × tinggi <strong>21 cm</strong> (landscape A4). Satu file untuk depan, satu untuk belakang bila berbeda.</li>' +
       '<li>Biarkan area kosong untuk teks otomatis (nama, judul, nomor).</li>' +
-      '<li><strong>Unduh</strong> PNG atau JPG berkualitas tinggi.</li>' +
-      '<li>Google Drive: bagikan <strong>Siapa saja dengan tautan</strong>, tempel tautan <code>/file/d/…/view</code> — diubah otomatis oleh aplikasi.</li>' +
-      '<li><strong>Mode latar → Gambar eksternal (URL)</strong>, tempel URL, cek pratinjau.</li>' +
+      '<li><strong>Unduh</strong> PNG atau JPG berkualitas tinggi, atau <strong>unggah file langsung</strong> di form (tanpa URL).</li>' +
+      '<li>Alternatif Drive: bagikan <strong>Siapa saja dengan tautan</strong>, tempel tautan <code>/file/d/…/view</code> — diubah otomatis.</li>' +
+      '<li>Set <strong>Mode latar → Gambar eksternal</strong>, lalu unggah atau tempel URL, cek pratinjau.</li>' +
       '<li>Sesuaikan <strong>Tipografi</strong> dengan desain Canva.</li>' +
       '</ol><p class="meta">Cetak PDF: aktifkan <em>Background graphics</em> di dialog browser.</p></details>';
   }
@@ -1765,6 +1766,78 @@
     };
     fr.onerror = function () { gagal(new Error('Gagal membaca berkas.')); };
     fr.readAsDataURL(file);
+  }
+
+  function shKompresGambarLatar_(file, ok, gagal) {
+    var fr = new FileReader();
+    fr.onload = function () {
+      var img = new Image();
+      img.onload = function () {
+        var w = img.width, h = img.height, max = 1680;
+        if (w > max) { h = Math.round(h * max / w); w = max; }
+        var cv = document.createElement('canvas');
+        cv.width = w; cv.height = h;
+        cv.getContext('2d').drawImage(img, 0, 0, w, h);
+        var mime = String(file.type || '').indexOf('png') >= 0 ? 'image/png' : 'image/jpeg';
+        var qual = mime === 'image/png' ? 0.92 : 0.85;
+        try { ok(cv.toDataURL(mime, qual)); } catch (e) { gagal(e); }
+      };
+      img.onerror = function () { gagal(new Error('Gambar tidak valid.')); };
+      img.src = fr.result;
+    };
+    fr.onerror = function () { gagal(new Error('Gagal membaca berkas.')); };
+    fr.readAsDataURL(file);
+  }
+
+  function shBarisUnggahLatar_(namaInput, url, judul) {
+    url = url || '';
+    var prev = '';
+    if (url && /^data:image\//i.test(url)) prev = '<img class="sh-latar-prev" src="' + esc(url) + '" alt="" style="max-width:100%;max-height:120px;margin-top:8px;border-radius:8px;border:1px solid var(--border)"/>';
+    else if (url) prev = '<img class="sh-latar-prev" src="' + esc(shNormalisasiUrlMediaSertifikat_(url)) + '" alt="" style="max-width:100%;max-height:120px;margin-top:8px;border-radius:8px;border:1px solid var(--border)" onerror="this.style.display=\'none\'"/>';
+    return '<label class="bidang lebar sh-latar-unggah" data-latar="' + esc(namaInput) + '"><span>' + esc(judul) + '</span>' +
+      '<input type="file" accept="image/png,image/jpeg,image/webp" class="sh-latar-file" data-target="' + esc(namaInput) + '"/>' +
+      '<span class="meta">Atau tempel URL di bawah. Unggah PNG/JPG A4 landscape; disimpan ke Drive lembaga.</span>' +
+      prev + '</label>';
+  }
+
+  function shPasangUnggahLatar_(root) {
+    if (!root) return;
+    root.querySelectorAll('.sh-latar-file').forEach(function (inp) {
+      if (inp._shLatar) return;
+      inp._shLatar = true;
+      inp.addEventListener('change', function () {
+        var f = inp.files && inp.files[0];
+        if (!f) return;
+        var target = inp.getAttribute('data-target');
+        var urlInp = root.querySelector('input[name="' + target + '"]');
+        var wrap = inp.closest('.sh-latar-unggah');
+        Kom.toast('Mengompres & mengunggah latar…', 'info');
+        shKompresGambarLatar_(f, function (dataUrl) {
+          T('sh.sertifikat.latar.unggah', { sisi: target === 'url_belakang' ? 'belakang' : 'depan', data_url: dataUrl }, { lengkap: true }).then(function (r) {
+            var url = (r && r.data && r.data.url) || (r && r.url) || '';
+            if (!url) throw new Error('URL latar tidak diterima dari server.');
+            if (urlInp) {
+              urlInp.value = url;
+              var mode = root.querySelector('select[name="mode_latar"]');
+              if (mode) mode.value = 'url';
+            }
+            var old = wrap && wrap.querySelector('.sh-latar-prev');
+            if (old) old.parentNode.removeChild(old);
+            if (wrap) {
+              var im = document.createElement('img');
+              im.className = 'sh-latar-prev';
+              im.style.cssText = 'max-width:100%;max-height:120px;margin-top:8px;border-radius:8px;border:1px solid var(--border)';
+              im.src = shNormalisasiUrlMediaSertifikat_(url);
+              wrap.appendChild(im);
+            }
+            Kom.toast('Latar diunggah — cek pratinjau, lalu klik Simpan.', 'sukses');
+            inp.value = '';
+            var formEl = root.id === 'sh-studio-form' ? root : root.querySelector('#sh-studio-form');
+            if (formEl) formEl.dispatchEvent(new Event('change', { bubbles: true }));
+          }).catch(function (er) { Kom.toast(Kom.errMsg(er), 'galat'); });
+        }, function (er) { Kom.toast(Kom.errMsg(er), 'galat'); });
+      });
+    });
   }
 
   function shPasangUnggahSpesimenTtd_(root) {
@@ -1945,8 +2018,10 @@
       '<label class="bidang lebar"><span>Subjudul</span><input name="subjudul" value="' + esc(cfg.subjudul || '') + '"/></label>' +
       '<label class="bidang lebar"><span>Kalimat pembuka</span><textarea name="kalimat" rows="2">' + esc(cfg.kalimat || '') + '</textarea></label>' +
       '<h4 class="sh-form-sub">Latar belakang</h4>' +
-      '<label class="bidang"><span>Mode latar</span><select name="mode_latar"><option value="bawaan"' + (cfg.mode_latar !== 'url' ? ' selected' : '') + '>Bawaan (motif islami)</option><option value="url"' + (cfg.mode_latar === 'url' ? ' selected' : '') + '>Gambar eksternal (URL / Canva)</option></select></label>' +
-      '<label class="bidang lebar"><span>URL latar halaman depan</span><input name="url_depan" placeholder="https://…" value="' + esc(cfg.url_depan || '') + '"/><span class="meta">Tautan Drive <code>/file/d/ID/view</code> diubah otomatis. File: bagikan <em>Siapa saja dengan tautan</em>.</span></label>' +
+      '<label class="bidang"><span>Mode latar</span><select name="mode_latar"><option value="bawaan"' + (cfg.mode_latar !== 'url' ? ' selected' : '') + '>Bawaan (motif islami)</option><option value="url"' + (cfg.mode_latar === 'url' ? ' selected' : '') + '>Gambar eksternal (unggah / URL)</option></select></label>' +
+      shBarisUnggahLatar_('url_depan', cfg.url_depan, 'Unggah latar halaman depan') +
+      '<label class="bidang lebar"><span>URL latar halaman depan</span><input name="url_depan" placeholder="https://… atau kosongkan setelah unggah" value="' + esc(cfg.url_depan || '') + '"/><span class="meta">Tautan Drive <code>/file/d/ID/view</code> diubah otomatis.</span></label>' +
+      shBarisUnggahLatar_('url_belakang', cfg.url_belakang, 'Unggah latar halaman belakang (opsional)') +
       '<label class="bidang lebar"><span>URL latar halaman belakang</span><input name="url_belakang" placeholder="https://…" value="' + esc(cfg.url_belakang || '') + '"/><span class="meta">Opsional — kosongkan bila hanya satu desain.</span></label>' +
       '<h4 class="sh-form-sub">Logo</h4>' +
       '<label class="bidang"><span>Tampilan logo</span><select name="logo_mode">' +
@@ -1970,6 +2045,7 @@
       '<option value="id_panjang"' + ((cfg.format_tanggal || 'id_panjang') === 'id_panjang' ? ' selected' : '') + '>Indonesia panjang</option>' +
       '<option value="id_pendek"' + (cfg.format_tanggal === 'id_pendek' ? ' selected' : '') + '>Indonesia pendek</option>' +
       '<option value="iso"' + (cfg.format_tanggal === 'iso' ? ' selected' : '') + '>YYYY-MM-DD</option></select></label>' +
+      '<p class="meta">Pratinjau tanggal contoh: <strong data-sh-prev-tgl>' + esc(shFormatTanggalSertifikat(shTanggalContohSertifikat_(cfg), cfg)) + '</strong></p>' +
       '<h4 class="sh-form-sub">Tanda tangan</h4>' +
       '<label class="bidang lebar"><span>Tampilkan di halaman</span><select name="ttd_halaman">' +
       '<option value="belakang"' + (th === 'belakang' ? ' selected' : '') + '>Halaman belakang saja</option>' +
@@ -2118,8 +2194,8 @@
       }
       document.body.classList.add('halaman-app');
       return Promise.all([
-          Q('sh.sertifikat.pengaturan', {}, { paksa: true }),
-          Q('sh.agenda.opsi', {}, { paksa: true })
+          Q('sh.sertifikat.pengaturan', {}),
+          Q('sh.agenda.opsi', {})
         ]).then(function (arr) {
         if (ctx.basi()) return;
         var cfg = (arr && arr[0]) || {};
@@ -2165,6 +2241,7 @@
           '<div class="kartu"><h3>Pratinjau cetak</h3><div id="sh-studio-preview" class="sert-zona-wrap"></div></div></div>';
         ctx.el.innerHTML = html;
         shPasangUnggahSpesimenTtd_(ctx.el);
+        shPasangUnggahLatar_(ctx.el);
         muatPublikasi().then(function () { if (!ctx.basi()) gambarPanelPub(); });
         pratinjau();
         ctx.on('#sh-studio-form', 'input', debounce(pratinjau, 350));

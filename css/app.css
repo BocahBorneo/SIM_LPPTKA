@@ -88,9 +88,10 @@ html,body{margin:0;min-height:100%;font-family:Inter,system-ui,sans-serif;backgr
 .galat{color:#DC2626;font-size:.85rem}
 
 /* ——— App shell ——— */
-#app-shell{display:grid;grid-template-columns:250px 1fr;min-height:100vh}
+body.halaman-app{height:100vh;overflow:hidden}
+#app-shell{display:grid;grid-template-columns:250px 1fr;min-height:100vh;height:100vh;max-height:100vh;overflow:hidden}
 body.sidebar-tutup #app-shell{grid-template-columns:1fr}
-#sidebar{background:var(--navy);color:#CBD5E1;display:flex;flex-direction:column;min-height:100vh;position:relative;z-index:30}
+#sidebar{background:var(--navy);color:#CBD5E1;display:flex;flex-direction:column;min-height:100vh;height:100vh;max-height:100vh;position:sticky;top:0;align-self:start;z-index:30}
 #sidebar::before{content:"";position:absolute;inset:0;background-image:var(--star);background-size:56px 56px;opacity:.5;pointer-events:none}
 #sidebar>*{position:relative;z-index:1}
 .sb-brand{padding:20px 16px 16px;border-bottom:1px solid rgba(255,255,255,.08)}
@@ -120,7 +121,7 @@ body.sidebar-tutup #app-shell{grid-template-columns:1fr}
 body.sidebar-tutup #sidebar{position:fixed;left:0;top:0;bottom:0;transform:translateX(-100%);transition:transform .25s;width:250px}
 body:not(.sidebar-tutup) #sidebar{transform:translateX(0)}
 
-#main-wrap{display:flex;flex-direction:column;min-width:0;min-height:100vh}
+#main-wrap{display:flex;flex-direction:column;min-width:0;min-height:0;height:100vh;max-height:100vh;overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch}
 #header-app{display:flex;align-items:center;gap:12px;padding:12px 20px;background:var(--navy-top);color:#fff;border-bottom:1px solid rgba(255,255,255,.06);position:sticky;top:0;z-index:20}
 #btn-menu{display:none;border:0;background:rgba(255,255,255,.1);color:#fff;border-radius:8px;padding:8px 10px;cursor:pointer}
 .topbar-search{flex:1;max-width:420px;display:flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.1)}
@@ -228,7 +229,7 @@ button.kartu-kec.aktif{border-color:var(--emerald);box-shadow:0 0 0 2px rgba(22,
 .sb-logo .logo-img{border-radius:50%}
 
 @media(max-width:1200px){.kpi-grid{grid-template-columns:repeat(3,1fr)}.grid-3{grid-template-columns:1fr}.grid-kec{grid-template-columns:repeat(2,1fr)}}
-@media(max-width:900px){.login-split{grid-template-columns:1fr}.login-panel{display:none}#btn-menu{display:inline}.kpi-grid{grid-template-columns:1fr 1fr}.grid-2{grid-template-columns:1fr}body:not(.sidebar-tutup) #sidebar{transform:translateX(0);box-shadow:8px 0 24px #0005}}
+@media(max-width:900px){.login-split{grid-template-columns:1fr}.login-panel{display:none}#btn-menu{display:inline}.kpi-grid{grid-template-columns:1fr 1fr}.grid-2{grid-template-columns:1fr}body:not(.sidebar-tutup) #sidebar{position:fixed;left:0;top:0;bottom:0;height:100vh;transform:translateX(0);box-shadow:8px 0 24px #0005;z-index:55}}
 @media(max-width:560px){.kpi-grid{grid-template-columns:1fr}}
 
 /* ============ Komponen modul (v1.3) ============ */

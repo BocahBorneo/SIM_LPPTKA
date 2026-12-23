@@ -1,5 +1,5 @@
 function hashData(d){var s=JSON.stringify(d),h=5381;for(var i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))|0;return h;}
-var Data={c:{},inflight:{},epoch:0,dipakai:{},antre:null,SEGAR:30000,
+var Data={c:{},inflight:{},epoch:0,dipakai:{},antre:null,SEGAR:45000,
 kunci:function(a,p){return a+"|"+JSON.stringify(p||{});},
 ambil:function(a,p,o){o=o||{};var k=this.kunci(a,p),e=this.c[k],segar=o.ttl==null?this.SEGAR:o.ttl;this.dipakai[k]=1;
 if(e&&!o.paksa&&!e.tulis){if(e.basi||Date.now()-e.t>segar)this._jaringan(a,p,k,true);return Promise.resolve(e.d);}
