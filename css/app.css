@@ -772,7 +772,12 @@ tr.sh-rekap-total td{background:#F0FDF4;border-top:2px solid var(--emerald)}
 
 .sh-sert-studio-pratinjau.sh-sert-mode-pos .sh-sert-blok{box-sizing:border-box;padding:0 calc(var(--mm)*1)}
 .sh-sert-studio-pratinjau.sh-sert-mode-pos .sert-nama{display:block;border-bottom-width:calc(var(--mm)*0.4)}
-.sh-sert-studio-pratinjau.sh-sert-mode-pos .sert-qr-wrap{position:absolute}
+.sh-sert-studio-pratinjau.sh-sert-mode-pos .sert-qr-wrap{position:absolute;left:auto;top:auto}
+.sh-sert-studio-pratinjau:not(.sh-sert-mode-pos) .sert-qr-wrap.sh-sert-ukur-qr{position:static !important;left:auto !important;top:auto !important;margin:0 auto calc(var(--mm)*2)}
+
+.sh-sert-studio-pratinjau.sh-sert-mode-pos .sert-isi.sh-sert-isi-manual{display:block !important;height:100% !important;min-height:100%;position:relative}
+.sh-sert-studio-pratinjau.sh-sert-mode-pos .sert-halaman-depan .sert-isi.sh-sert-isi-manual::before{position:absolute;left:50%;transform:translateX(-50%);top:calc(var(--mm)*9);width:90%;margin:0;z-index:1;pointer-events:none}
+.sh-sert-studio-pratinjau.sh-sert-mode-pos .sert-isi.sh-sert-isi-manual [data-sh-blok]{z-index:2}
 .sh-sert-studio-baris{padding:8px 12px;margin:-4px 0 10px;border-radius:10px;background:var(--surface-2);font-size:.85rem}
 .sh-pos-panel{border:1.5px solid var(--border);border-radius:12px;padding:12px 14px;margin-bottom:12px;background:var(--card)}
 .sh-pos-panel .sh-pos-xy{gap:10px;margin-top:8px}

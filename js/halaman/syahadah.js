@@ -1782,19 +1782,48 @@
     };
   }
 
+  function shSetelahLayoutSertifikat_(hal, fn, coba) {
+    coba = coba || 0;
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () {
+        var kotak = shKontainerPosSertifikat_(hal);
+        var tinggi = kotak ? kotak.getBoundingClientRect().height : 0;
+        var fontOk = !document.fonts || document.fonts.status === 'loaded';
+        if (tinggi > 72 && fontOk) fn();
+        else if (coba < 10) setTimeout(function () { shSetelahLayoutSertifikat_(hal, fn, coba + 1); }, 48);
+        else fn();
+      });
+    });
+  }
+
+  function shPosUkuranValid_(pos) {
+    pos = pos || {};
+    if (shPosTerlihatRusak_(pos)) return false;
+    var ys = [];
+    Object.keys(pos).forEach(function (k) {
+      var p = pos[k];
+      if (p && !isNaN(Number(p.y))) ys.push(Number(p.y));
+    });
+    if (ys.length < 4) return false;
+    ys.sort(function (a, b) { return a - b; });
+    return (ys[ys.length - 1] - ys[0]) >= 14;
+  }
+
   function shSnapPosManualDariOtomatis_(hal) {
     var isi = hal && hal.querySelector('.sert-isi');
     if (!isi) return shPosBawaanStudioSertifikat_();
-    isi.classList.remove('sert-isi-bebas');
+    isi.classList.remove('sert-isi-bebas', 'sh-sert-isi-manual');
     hal.querySelectorAll('[data-sh-blok]').forEach(function (el) { el.style.cssText = ''; });
+    hal.querySelectorAll('[data-sh-blok="qr"]').forEach(function (el) { el.classList.add('sh-sert-ukur-qr'); });
     void isi.offsetHeight;
     var measured = shUkurSemuaBlokFlex_(hal);
+    hal.querySelectorAll('.sh-sert-ukur-qr').forEach(function (el) { el.classList.remove('sh-sert-ukur-qr'); });
     var bawaan = shPosBawaanStudioSertifikat_();
     Object.keys(bawaan).forEach(function (id) {
       if (!measured[id]) measured[id] = bawaan[id];
       else if (measured[id].w == null || isNaN(measured[id].w)) measured[id].w = bawaan[id].w;
     });
-    if (shPosTerlihatRusak_(measured)) return bawaan;
+    if (!shPosUkuranValid_(measured)) return bawaan;
     return measured;
   }
 
@@ -1863,7 +1892,7 @@
   function shPosTerlihatRusak_(pos) {
     pos = pos || {};
     var keys = Object.keys(pos);
-    if (keys.length < 4) return false;
+    if (keys.length < 4) return true;
     var titik = {};
     keys.forEach(function (k) {
       var p = pos[k];
@@ -1874,9 +1903,29 @@
     return Object.keys(titik).length <= 2;
   }
 
-  function shTerapkanPosKeHalaman_(hal, pos) {
+  function shLengkapiPosDariDom_(pos, hal) {
+    pos = shLengkapiPosBlok_(pos, hal, false);
+    var bawaan = shPosBawaanStudioSertifikat_();
+    hal.querySelectorAll('[data-sh-blok]').forEach(function (el) {
+      var id = el.getAttribute('data-sh-blok');
+      if (!id || pos[id]) return;
+      pos[id] = shNormPosBlok_(bawaan[id], id) || { x: 50, y: 50, w: 80 };
+    });
+    return pos;
+  }
+
+  function shTerapkanPosKeHalaman_(hal, pos, studio) {
+    pos = shLengkapiPosDariDom_(pos || {}, hal);
     var isi = hal.querySelector('.sert-isi');
-    if (isi) isi.classList.add('sert-isi-bebas');
+    if (isi) {
+      if (studio) {
+        isi.classList.remove('sert-isi-bebas');
+        isi.classList.add('sh-sert-isi-manual');
+      } else {
+        isi.classList.remove('sh-sert-isi-manual');
+        isi.classList.add('sert-isi-bebas');
+      }
+    }
     hal.querySelectorAll('[data-sh-blok]').forEach(function (el) {
       var id = el.getAttribute('data-sh-blok');
       var p = pos[id];
@@ -1884,6 +1933,8 @@
       el.style.position = 'absolute';
       el.style.left = p.x + '%';
       el.style.top = p.y + '%';
+      el.style.right = 'auto';
+      el.style.bottom = 'auto';
       el.style.transform = 'translate(-50%,-50%)';
       el.style.margin = '0';
       el.style.boxSizing = 'border-box';
@@ -1913,7 +1964,7 @@
       shTulisPosKeForm_(form, {});
       wrap._shModePosManual = false;
     }
-    var modeManual = wrap._shModePosManual === true || (Object.keys(posAwal).length > 0 && !shPosTerlihatRusak_(posAwal));
+    var modeManual = wrap._shModePosManual === true || (Object.keys(posAwal).length > 0 && shPosUkuranValid_(posAwal));
     wrap._shModePosManual = modeManual;
     var pos = modeManual ? shLengkapiPosBlok_(posAwal, hal, false) : {};
     var pilihId = wrap._shBlokPilih || 'judul';
@@ -1951,16 +2002,16 @@
           pos = shSnapPosManualDariOtomatis_(hal);
         } else {
           var dariForm = shBacaPosDariForm_(form);
-          if (shPosTerlihatRusak_(dariForm)) dariForm = {};
-          pos = shLengkapiPosBlok_(dariForm, hal, { ukur: !Object.keys(dariForm).length });
+          if (shPosUkuranValid_(dariForm)) pos = shLengkapiPosBlok_(dariForm, hal, false);
+          else pos = shSnapPosManualDariOtomatis_(hal);
         }
-        shTerapkanPosKeHalaman_(hal, pos);
+        shTerapkanPosKeHalaman_(hal, pos, true);
         shTulisPosKeForm_(form, pos);
       } else {
         pos = {};
         shTulisPosKeForm_(form, {});
         var isi = hal.querySelector('.sert-isi');
-        if (isi) isi.classList.remove('sert-isi-bebas');
+        if (isi) isi.classList.remove('sert-isi-bebas', 'sh-sert-isi-manual');
         hal.querySelectorAll('[data-sh-blok]').forEach(function (el) { el.style.cssText = ''; });
       }
       wrap.classList.toggle('sh-sert-mode-pos', modeManual);
@@ -1985,7 +2036,7 @@
       p.x = Math.max(4, Math.min(96, Math.round((p.x + dx) * 10) / 10));
       p.y = Math.max(4, Math.min(96, Math.round((p.y + dy) * 10) / 10));
       if (p.w == null) { var bw = shPosBawaanStudioSertifikat_()[pilihId]; if (bw && bw.w) p.w = bw.w; }
-      shTerapkanPosKeHalaman_(hal, pos);
+      shTerapkanPosKeHalaman_(hal, pos, true);
       shTulisPosKeForm_(form, pos);
       sinkronPanel();
     }
@@ -2002,7 +2053,7 @@
       var prev = pos[drag.id] || drag.p0 || {};
       pos[drag.id] = { x: Math.round(nx * 10) / 10, y: Math.round(ny * 10) / 10 };
       if (prev.w != null && !isNaN(prev.w)) pos[drag.id].w = prev.w;
-      shTerapkanPosKeHalaman_(hal, pos);
+      shTerapkanPosKeHalaman_(hal, pos, true);
     }
     function onUp() {
       if (!drag) return;
@@ -2014,13 +2065,23 @@
     }
 
     if (modeManual) {
-      if (shPosTerlihatRusak_(pos)) {
-        pos = shSnapPosManualDariOtomatis_(hal);
+      wrap.classList.add('sh-sert-mode-pos');
+      shSetelahLayoutSertifikat_(hal, function () {
+        var dariForm = shBacaPosDariForm_(form);
+        if (!shPosUkuranValid_(dariForm)) {
+          pos = shSnapPosManualDariOtomatis_(hal);
+          if (!shPosUkuranValid_(pos)) pos = shPosBawaanStudioSertifikat_();
+        } else {
+          pos = shLengkapiPosBlok_(dariForm, hal, false);
+        }
+        shTerapkanPosKeHalaman_(hal, pos, true);
         shTulisPosKeForm_(form, pos);
-      }
-      shTerapkanPosKeHalaman_(hal, pos);
+        sinkronPanel();
+        sorotBlok(pilihId);
+      });
+    } else {
+      wrap.classList.remove('sh-sert-mode-pos');
     }
-    wrap.classList.toggle('sh-sert-mode-pos', modeManual);
 
     hal.querySelectorAll('[data-sh-blok]').forEach(function (el) {
       el.classList.add('sh-sert-blok');
@@ -2031,7 +2092,7 @@
         if (!modeManual) return;
         ev.preventDefault();
         var p0 = pos[id] || shDefaultPosBlokSertifikat_(el, hal);
-        if (!pos[id]) { pos[id] = p0; shTerapkanPosKeHalaman_(hal, pos); }
+        if (!pos[id]) { pos[id] = p0; shTerapkanPosKeHalaman_(hal, pos, true); }
         var kotak = shKontainerPosSertifikat_(hal);
         drag = { el: el, id: id, gerak: false, rect: kotak.getBoundingClientRect(), x0: ev.clientX, y0: ev.clientY, p0: Object.assign({}, p0) };
       });
@@ -2048,10 +2109,14 @@
 
     wrap._shStudioPosApi = {
       aktifkan: function () {
-        requestAnimationFrame(function () {
-          wrap._shPosSnap = shSnapPosManualDariOtomatis_(hal);
+        if (modeManual) return;
+        shSetelahLayoutSertifikat_(hal, function () {
+          var snap = shSnapPosManualDariOtomatis_(hal);
+          if (!shPosUkuranValid_(snap)) snap = shSnapPosManualDariOtomatis_(hal);
+          if (!shPosUkuranValid_(snap)) snap = shPosBawaanStudioSertifikat_();
+          wrap._shPosSnap = snap;
           setModeManual(true, 'snap');
-          Kom.toast('Posisi disalin dari tata letak otomatis (seperti Studio Dokumen). Seret atau ubah X/Y.', 'sukses');
+          Kom.toast('Posisi disalin dari tata letak otomatis. Seret kotak teks atau ubah X/Y lalu Simpan.', 'sukses');
         });
       },
       otomatis: function () {
@@ -2063,7 +2128,7 @@
         if (!modeManual) setModeManual(true, 'bawaan');
         else {
           pos = shLengkapiPosBlok_({}, hal, { gantiSemua: true });
-          shTerapkanPosKeHalaman_(hal, pos);
+          shTerapkanPosKeHalaman_(hal, pos, true);
           shTulisPosKeForm_(form, pos);
           sinkronPanel();
         }
@@ -2077,7 +2142,7 @@
         var keep = pos[pilihId] || {};
         pos[pilihId] = { x: Math.max(4, Math.min(96, x)), y: Math.max(4, Math.min(96, y)) };
         if (keep.w != null && !isNaN(keep.w)) pos[pilihId].w = keep.w;
-        shTerapkanPosKeHalaman_(hal, pos);
+        shTerapkanPosKeHalaman_(hal, pos, true);
         shTulisPosKeForm_(form, pos);
         sinkronPanel();
       },
@@ -2645,10 +2710,10 @@
           var modeSimpan = zona._shModePosManual;
           var blokSimpan = zona._shBlokPilih;
           var posForm = shBacaPosDariForm_(formEl);
-          if (shPosTerlihatRusak_(posForm)) {
+          if (Object.keys(posForm).length && !shPosUkuranValid_(posForm)) {
             shTulisPosKeForm_(formEl, {});
             modeSimpan = false;
-            Kom.toast('Posisi manual sebelumnya bertumpuk — dipulihkan ke tata letak otomatis.', 'info');
+            Kom.toast('Posisi manual tidak lengkap atau bertumpuk — dipulihkan ke tata letak otomatis.', 'info');
           }
           var cfgL = shCfgDariFormStudio(formEl);
           if (cfgL.gaya) delete cfgL.gaya.pos;
