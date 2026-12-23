@@ -1589,7 +1589,9 @@
     if (!p) return '';
     var x = Number(p.x), y = Number(p.y);
     if (isNaN(x) || isNaN(y)) return '';
-    return 'position:absolute;left:' + x + '%;top:' + y + '%;transform:translate(-50%,-50%);margin:0 !important;z-index:2;';
+    var st = 'position:absolute;left:' + x + '%;top:' + y + '%;transform:translate(-50%,-50%);margin:0 !important;z-index:2;box-sizing:border-box;';
+    if (p.w != null && !isNaN(Number(p.w))) st += 'width:' + Number(p.w) + '%;max-width:' + Number(p.w) + '%;';
+    return st;
   }
 
   function shGabungStyleSertifikat_() {
@@ -1753,23 +1755,47 @@
     if (h) h.value = JSON.stringify(pos || {});
   }
 
+  function shKontainerPosSertifikat_(hal) {
+    if (!hal) return null;
+    return hal.querySelector('.sert-isi') || hal;
+  }
+
   function shDefaultPosBlokSertifikat_(el, hal) {
-    if (!el || !hal) return { x: 50, y: 50 };
-    var er = el.getBoundingClientRect(), hr = hal.getBoundingClientRect();
-    if (!hr.width || !hr.height) return { x: 50, y: 50 };
+    if (!el || !hal) return { x: 50, y: 8 };
+    var kotak = shKontainerPosSertifikat_(hal);
+    var er = el.getBoundingClientRect(), hr = kotak.getBoundingClientRect();
+    if (!hr.width || !hr.height) return { x: 50, y: 8 };
     return {
       x: Math.round(((er.left + er.width / 2 - hr.left) / hr.width) * 1000) / 10,
-      y: Math.round(((er.top + er.height / 2 - hr.top) / hr.height) * 1000) / 10
+      y: Math.round(((er.top + er.height / 2 - hr.top) / hr.height) * 1000) / 10,
+      w: Math.round((er.width / hr.width) * 1000) / 10
     };
   }
 
   function shPosBawaanStudioSertifikat_() {
     return {
-      logo: { x: 50, y: 12 }, lembaga: { x: 50, y: 17 }, tagline: { x: 50, y: 20.5 },
-      judul: { x: 50, y: 30 }, sub: { x: 50, y: 38 }, kalimat: { x: 50, y: 46 },
-      nama: { x: 50, y: 54 }, meta: { x: 50, y: 61 }, level: { x: 50, y: 66 },
-      nomor: { x: 50, y: 71 }, tgl: { x: 50, y: 75 }, qr: { x: 11, y: 13 }, ttd_depan: { x: 50, y: 90 }
+      logo: { x: 50, y: 14, w: 12 }, lembaga: { x: 50, y: 20, w: 88 }, tagline: { x: 50, y: 24, w: 70 },
+      judul: { x: 50, y: 32, w: 92 }, sub: { x: 50, y: 40, w: 88 }, kalimat: { x: 50, y: 48, w: 78 },
+      nama: { x: 50, y: 56, w: 86 }, meta: { x: 50, y: 63, w: 88 }, level: { x: 50, y: 68, w: 80 },
+      nomor: { x: 50, y: 73, w: 70 }, tgl: { x: 50, y: 77, w: 60 }, qr: { x: 9, y: 10, w: 11 },
+      ttd_depan: { x: 50, y: 88, w: 85 }
     };
+  }
+
+  function shSnapPosManualDariOtomatis_(hal) {
+    var isi = hal && hal.querySelector('.sert-isi');
+    if (!isi) return shPosBawaanStudioSertifikat_();
+    isi.classList.remove('sert-isi-bebas');
+    hal.querySelectorAll('[data-sh-blok]').forEach(function (el) { el.style.cssText = ''; });
+    void isi.offsetHeight;
+    var measured = shUkurSemuaBlokFlex_(hal);
+    var bawaan = shPosBawaanStudioSertifikat_();
+    Object.keys(bawaan).forEach(function (id) {
+      if (!measured[id]) measured[id] = bawaan[id];
+      else if (measured[id].w == null || isNaN(measured[id].w)) measured[id].w = bawaan[id].w;
+    });
+    if (shPosTerlihatRusak_(measured)) return bawaan;
+    return measured;
   }
 
   function shLabelBlokSertifikat_(id) {
@@ -1791,24 +1817,45 @@
     return out;
   }
 
-  function shLengkapiPosBlok_(pos, hal, pakaiUkur) {
+  function shNormPosBlok_(p, bawaanId) {
+    var b = (bawaanId && shPosBawaanStudioSertifikat_()[bawaanId]) || {};
+    if (!p || isNaN(Number(p.x)) || isNaN(Number(p.y))) return null;
+    var o = {
+      x: Math.round(Number(p.x) * 10) / 10,
+      y: Math.round(Number(p.y) * 10) / 10
+    };
+    var w = p.w != null && !isNaN(Number(p.w)) ? Number(p.w) : b.w;
+    if (w && !isNaN(w)) o.w = Math.round(w * 10) / 10;
+    return o;
+  }
+
+  function shLengkapiPosBlok_(pos, hal, opsi) {
+    var pakaiUkur = false;
+    var gantiSemua = false;
+    if (typeof opsi === 'boolean') pakaiUkur = opsi;
+    else if (opsi && typeof opsi === 'object') {
+      pakaiUkur = !!opsi.ukur;
+      gantiSemua = !!opsi.gantiSemua;
+    }
     var bawaan = shPosBawaanStudioSertifikat_();
     var ids = [];
     hal.querySelectorAll('[data-sh-blok]').forEach(function (el) {
       var id = el.getAttribute('data-sh-blok');
       if (id) ids.push(id);
     });
+    pos = pos || {};
     var out = {};
-    ids.forEach(function (id) {
-      if (pos[id] && !isNaN(Number(pos[id].x)) && !isNaN(Number(pos[id].y))) {
-        out[id] = { x: Math.round(Number(pos[id].x) * 10) / 10, y: Math.round(Number(pos[id].y) * 10) / 10 };
-      }
-    });
-    if (Object.keys(out).length >= ids.length) return out;
+    if (!gantiSemua) {
+      ids.forEach(function (id) {
+        var n = shNormPosBlok_(pos[id], id);
+        if (n) out[id] = n;
+      });
+      if (Object.keys(out).length >= ids.length && !shPosTerlihatRusak_(out)) return out;
+    }
     var measured = pakaiUkur ? shUkurSemuaBlokFlex_(hal) : {};
     ids.forEach(function (id) {
-      if (out[id]) return;
-      out[id] = measured[id] || bawaan[id] || { x: 50, y: 50 };
+      if (!gantiSemua && out[id]) return;
+      out[id] = shNormPosBlok_(measured[id], id) || shNormPosBlok_(pos[id], id) || shNormPosBlok_(bawaan[id], id) || { x: 50, y: 50, w: 80 };
     });
     return out;
   }
@@ -1839,6 +1886,14 @@
       el.style.top = p.y + '%';
       el.style.transform = 'translate(-50%,-50%)';
       el.style.margin = '0';
+      el.style.boxSizing = 'border-box';
+      if (p.w && !isNaN(Number(p.w))) {
+        el.style.width = Number(p.w) + '%';
+        el.style.maxWidth = Number(p.w) + '%';
+      } else {
+        el.style.width = '';
+        el.style.maxWidth = '';
+      }
       el.style.zIndex = '2';
     });
   }
@@ -1858,9 +1913,9 @@
       shTulisPosKeForm_(form, {});
       wrap._shModePosManual = false;
     }
-    var modeManual = wrap._shModePosManual === true || Object.keys(posAwal).length > 0;
+    var modeManual = wrap._shModePosManual === true || (Object.keys(posAwal).length > 0 && !shPosTerlihatRusak_(posAwal));
     wrap._shModePosManual = modeManual;
-    var pos = modeManual ? shLengkapiPosBlok_(posAwal, hal, !Object.keys(posAwal).length) : {};
+    var pos = modeManual ? shLengkapiPosBlok_(posAwal, hal, false) : {};
     var pilihId = wrap._shBlokPilih || 'judul';
     var drag = null;
     var mapTeks = { judul: 'judul', sub: 'subjudul', kalimat: 'kalimat' };
@@ -1887,10 +1942,17 @@
       modeManual = !!on;
       wrap._shModePosManual = modeManual;
       if (modeManual) {
-        if (sumber === 'bawaan') {
-          pos = shLengkapiPosBlok_({}, hal, false);
+        if (sumber === 'snap' && wrap._shPosSnap) {
+          pos = wrap._shPosSnap;
+          wrap._shPosSnap = null;
+        } else if (sumber === 'bawaan') {
+          pos = shLengkapiPosBlok_({}, hal, { gantiSemua: true });
+        } else if (sumber === 'ukur') {
+          pos = shSnapPosManualDariOtomatis_(hal);
         } else {
-          pos = shLengkapiPosBlok_(shBacaPosDariForm_(form), hal, sumber === 'ukur' || !Object.keys(shBacaPosDariForm_(form)).length);
+          var dariForm = shBacaPosDariForm_(form);
+          if (shPosTerlihatRusak_(dariForm)) dariForm = {};
+          pos = shLengkapiPosBlok_(dariForm, hal, { ukur: !Object.keys(dariForm).length });
         }
         shTerapkanPosKeHalaman_(hal, pos);
         shTulisPosKeForm_(form, pos);
@@ -1922,6 +1984,7 @@
       var p = pos[pilihId];
       p.x = Math.max(4, Math.min(96, Math.round((p.x + dx) * 10) / 10));
       p.y = Math.max(4, Math.min(96, Math.round((p.y + dy) * 10) / 10));
+      if (p.w == null) { var bw = shPosBawaanStudioSertifikat_()[pilihId]; if (bw && bw.w) p.w = bw.w; }
       shTerapkanPosKeHalaman_(hal, pos);
       shTulisPosKeForm_(form, pos);
       sinkronPanel();
@@ -1936,7 +1999,9 @@
       var dy = (ev.clientY - drag.y0) / drag.rect.height * 100;
       var nx = Math.max(4, Math.min(96, drag.p0.x + dx));
       var ny = Math.max(4, Math.min(96, drag.p0.y + dy));
+      var prev = pos[drag.id] || drag.p0 || {};
       pos[drag.id] = { x: Math.round(nx * 10) / 10, y: Math.round(ny * 10) / 10 };
+      if (prev.w != null && !isNaN(prev.w)) pos[drag.id].w = prev.w;
       shTerapkanPosKeHalaman_(hal, pos);
     }
     function onUp() {
@@ -1949,7 +2014,10 @@
     }
 
     if (modeManual) {
-      pos = shLengkapiPosBlok_(posAwal, hal, !Object.keys(posAwal).length);
+      if (shPosTerlihatRusak_(pos)) {
+        pos = shSnapPosManualDariOtomatis_(hal);
+        shTulisPosKeForm_(form, pos);
+      }
       shTerapkanPosKeHalaman_(hal, pos);
     }
     wrap.classList.toggle('sh-sert-mode-pos', modeManual);
@@ -1964,7 +2032,8 @@
         ev.preventDefault();
         var p0 = pos[id] || shDefaultPosBlokSertifikat_(el, hal);
         if (!pos[id]) { pos[id] = p0; shTerapkanPosKeHalaman_(hal, pos); }
-        drag = { el: el, id: id, gerak: false, rect: hal.getBoundingClientRect(), x0: ev.clientX, y0: ev.clientY, p0: { x: p0.x, y: p0.y } };
+        var kotak = shKontainerPosSertifikat_(hal);
+        drag = { el: el, id: id, gerak: false, rect: kotak.getBoundingClientRect(), x0: ev.clientX, y0: ev.clientY, p0: Object.assign({}, p0) };
       });
       el.addEventListener('dblclick', function (ev) {
         ev.preventDefault();
@@ -1978,7 +2047,13 @@
     sorotBlok(pilihId);
 
     wrap._shStudioPosApi = {
-      aktifkan: function () { setModeManual(true, 'ukur'); Kom.toast('Mode manual aktif — seret teks atau ubah X/Y.', 'sukses'); },
+      aktifkan: function () {
+        requestAnimationFrame(function () {
+          wrap._shPosSnap = shSnapPosManualDariOtomatis_(hal);
+          setModeManual(true, 'snap');
+          Kom.toast('Posisi disalin dari tata letak otomatis (seperti Studio Dokumen). Seret atau ubah X/Y.', 'sukses');
+        });
+      },
       otomatis: function () {
         if (!confirm('Kembali ke tata letak otomatis? Posisi manual akan dihapus.')) return;
         setModeManual(false);
@@ -1987,7 +2062,7 @@
       bawaan: function () {
         if (!modeManual) setModeManual(true, 'bawaan');
         else {
-          pos = shLengkapiPosBlok_({}, hal, false);
+          pos = shLengkapiPosBlok_({}, hal, { gantiSemua: true });
           shTerapkanPosKeHalaman_(hal, pos);
           shTulisPosKeForm_(form, pos);
           sinkronPanel();
@@ -1999,7 +2074,9 @@
         var x = parseFloat(panel.querySelector('#sh-pos-x').value);
         var y = parseFloat(panel.querySelector('#sh-pos-y').value);
         if (isNaN(x) || isNaN(y)) return;
+        var keep = pos[pilihId] || {};
         pos[pilihId] = { x: Math.max(4, Math.min(96, x)), y: Math.max(4, Math.min(96, y)) };
+        if (keep.w != null && !isNaN(keep.w)) pos[pilihId].w = keep.w;
         shTerapkanPosKeHalaman_(hal, pos);
         shTulisPosKeForm_(form, pos);
         sinkronPanel();
@@ -2574,9 +2651,7 @@
             Kom.toast('Posisi manual sebelumnya bertumpuk — dipulihkan ke tata letak otomatis.', 'info');
           }
           var cfgL = shCfgDariFormStudio(formEl);
-          if (!modeSimpan && !(cfgL.gaya && cfgL.gaya.pos && Object.keys(cfgL.gaya.pos).length)) {
-            if (cfgL.gaya) delete cfgL.gaya.pos;
-          }
+          if (cfgL.gaya) delete cfgL.gaya.pos;
           shPerbaruiPratinjauFormSertifikat_(formEl);
           if (zona._shEditorSertifikatOff) { zona._shEditorSertifikatOff(); zona._shEditorSertifikatOff = null; }
           zona.innerHTML = shHtmlSertifikat(shContohDataSertifikat(cfgL));
@@ -2594,7 +2669,7 @@
           '<div class="kartu"><h3>Properti template</h3><form id="sh-studio-form" class="form-vertical">' + shIsiFormPengaturanSertifikat(cfg) +
           '<div class="toolbar" style="margin-top:12px"><button type="button" class="btn btn-hijau" id="sh-studio-simpan">Simpan</button></div></form></div>' +
           '<div class="kartu"><h3>Pratinjau cetak</h3>' +
-          '<p class="sh-sert-studio-baris">Latar: mode <strong>Gambar eksternal</strong> + unggah/URL. Tata letak teks: aktifkan <strong>Atur posisi manual</strong> sebelum menyeret — hindari klik langsung tanpa mode (teks bisa bertumpuk).</p>' +
+          '<p class="sh-sert-studio-baris">Latar: <strong>Gambar eksternal</strong>. Tata letak teks: biarkan otomatis, atau klik <strong>Atur posisi manual</strong> — posisi disalin dulu dari pratinjau (seperti Studio Dokumen), lalu seret kotak teks.</p>' +
           '<div id="sh-pos-panel" class="sh-pos-panel" hidden>' +
           '<p class="meta" data-sh-pos-hint>Blok terpilih — geser di sertifikat atau isi X/Y (% dari kiri & atas halaman).</p>' +
           '<div class="sh-pos-form">' +

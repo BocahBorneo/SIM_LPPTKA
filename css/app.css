@@ -769,6 +769,10 @@ tr.sh-rekap-total td{background:#F0FDF4;border-top:2px solid var(--emerald)}
 .sh-sert-studio-pratinjau.sh-sert-mode-pos .sh-sert-blok{cursor:grab;touch-action:none}
 .sh-sert-studio-pratinjau .sh-sert-blok-pilih{outline:calc(var(--mm)*0.8) dashed #C79A2A;outline-offset:calc(var(--mm)*0.6)}
 .sh-sert-studio-pratinjau.sh-sert-mode-pos .sh-sert-blok-pilih{cursor:grabbing}
+
+.sh-sert-studio-pratinjau.sh-sert-mode-pos .sh-sert-blok{box-sizing:border-box;padding:0 calc(var(--mm)*1)}
+.sh-sert-studio-pratinjau.sh-sert-mode-pos .sert-nama{display:block;border-bottom-width:calc(var(--mm)*0.4)}
+.sh-sert-studio-pratinjau.sh-sert-mode-pos .sert-qr-wrap{position:absolute}
 .sh-sert-studio-baris{padding:8px 12px;margin:-4px 0 10px;border-radius:10px;background:var(--surface-2);font-size:.85rem}
 .sh-pos-panel{border:1.5px solid var(--border);border-radius:12px;padding:12px 14px;margin-bottom:12px;background:var(--card)}
 .sh-pos-panel .sh-pos-xy{gap:10px;margin-top:8px}
