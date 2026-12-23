@@ -4,6 +4,15 @@
   var WARNA = { Hadir: 'hijau', Izin: 'biru', Sakit: 'amber' };
   var JENIS_SHA = ['syahadah', 'pembinaan', 'pelatihan', 'event', 'munaqosah'];
 
+  /* Bunyi beep tiap QR terbaca (bisa dimatikan dari kotak centang di kartu pindai). */
+  var bunyiAktif = (function () { try { return localStorage.getItem('pk_bunyi') !== '0'; } catch (e) { return true; } })();
+  function simpanBunyi(v) { bunyiAktif = !!v; try { localStorage.setItem('pk_bunyi', v ? '1' : '0'); } catch (e) {} }
+  function acakId_() { return 'pk-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10); }
+  function waktuLokal_() {
+    var d = new Date(), p = function (n) { return ('0' + n).slice(-2); };
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+
   function namaJenis(j) {
     var m = { syahadah: 'Syahadah Guru', pembinaan: 'Pembinaan & Diklat', pelatihan: 'Pelatihan Paket A/B', event: 'Event', munaqosah: 'Munaqosah' };
     return m[j] || j || '-';
@@ -15,6 +24,42 @@
   function galatHalaman(c, er) {
     c.el.innerHTML = Kom.kepala('Presensi Kegiatan', 'Kehadiran peserta seluruh kegiatan LPPTKA Kota Tarakan.', '') +
       '<div class="kartu"><p class="galat">' + esc(Kom.errMsg(er)) + '</p></div>';
+  }
+
+  /* ====== Bunyi beep + getar setiap QR terbaca (sukses / sudah tercatat / gagal) ====== */
+  var _ac = null;
+  function audioScan_() {
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      if (!_ac) _ac = new AC();
+      if (_ac.state === 'suspended' && _ac.resume) _ac.resume();
+      return _ac;
+    } catch (e) { return null; }
+  }
+  function bunyiScan_(jenis) {
+    var ac = audioScan_();
+    if (ac) {
+      try {
+        var pola = jenis === 'galat' ? [[220, 0, .32]]
+          : jenis === 'ulang' ? [[660, 0, .1], [660, .17, .1]]
+          : jenis === 'info' ? [[660, 0, .12]]
+          : [[880, 0, .12]];
+        pola.forEach(function (p) {
+          var o = ac.createOscillator(), g = ac.createGain();
+          o.type = 'sine'; o.frequency.value = p[0];
+          var t0 = ac.currentTime + p[1];
+          g.gain.setValueAtTime(0.0001, t0);
+          g.gain.exponentialRampToValueAtTime(0.25, t0 + 0.01);
+          g.gain.exponentialRampToValueAtTime(0.0001, t0 + p[2]);
+          o.connect(g); g.connect(ac.destination);
+          o.start(t0); o.stop(t0 + p[2] + 0.03);
+        });
+      } catch (e) {}
+    }
+    try {
+      if (navigator.vibrate) navigator.vibrate(jenis === 'galat' ? [80, 60, 80] : ((jenis === 'ulang' || jenis === 'info') ? [40, 70, 40] : 60));
+    } catch (e) {}
   }
 
   /* ====== Notifikasi besar setelah pindai QR + suara AI (Web Speech API) ====== */
@@ -119,6 +164,60 @@
     };
   }
 
+  /* ====== Antrean offline scan (localStorage) — pola gas-scan-qr-petugas ====== */
+  var _sinkronJalan = false;
+  function kunciAntreAll_() {
+    var d = [];
+    try {
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (k && k.indexOf('pkq:') === 0) d.push(k);
+      }
+    } catch (e) {}
+    return d;
+  }
+  function bacaAntre_(kunci) { try { return JSON.parse(localStorage.getItem(kunci) || '[]'); } catch (e) { return []; } }
+  function simpanAntre_(kunci, q) {
+    try { if (q && q.length) localStorage.setItem(kunci, JSON.stringify(q)); else localStorage.removeItem(kunci); } catch (e) {}
+  }
+  function antreOffline_(item) {
+    var k = 'pkq:' + item.jenis_kegiatan + ':' + item.id_kegiatan;
+    var q = bacaAntre_(k);
+    if (!q.some(function (x) { return x.clientId === item.clientId; })) q.push(item);
+    simpanAntre_(k, q);
+    return q.length;
+  }
+  /** Kirim semua antrean offline ke server (idempoten via clientId); lalu beri tahu halaman lewat event. */
+  function sinkronAntre_() {
+    if (_sinkronJalan || !navigator.onLine) return Promise.resolve(null);
+    try { if (!window.Sesi || !Sesi.muatToken()) return Promise.resolve(null); } catch (e) { return Promise.resolve(null); }
+    var items = [], kunciAsal = [];
+    kunciAntreAll_().forEach(function (k) {
+      var q = bacaAntre_(k);
+      if (q.length) { kunciAsal.push(k); items = items.concat(q); }
+    });
+    if (!items.length) return Promise.resolve(null);
+    _sinkronJalan = true;
+    return T('presensi.sync', { items: items.slice(0, 200) }, { lengkap: true, diam: true })
+      .then(function (r) {
+        var d = (r && r.data) ? r.data : (r || {});
+        var selesai = {};
+        (d.hasil || []).forEach(function (h) { if (h && h.clientId) selesai[h.clientId] = 1; });
+        kunciAsal.forEach(function (k) {
+          var q = bacaAntre_(k).filter(function (x) { return !selesai[x.clientId]; });
+          simpanAntre_(k, q);
+        });
+        var sah = Number(d.sah) || 0;
+        if (sah) Kom.toast(sah + ' scan offline tersinkron.', 'sukses');
+        try { window.dispatchEvent(new CustomEvent('pk-sinkron', { detail: d })); } catch (e) {}
+        return d;
+      })
+      .catch(function () { return null; })
+      .then(function (d) { _sinkronJalan = false; return d; });
+  }
+  setInterval(function () { sinkronAntre_(); }, 20000);
+  window.addEventListener('online', function () { sinkronAntre_(); });
+
   Halaman['presensi-kegiatan'] = {
     muat: function (q) {
       q = q || {};
@@ -206,10 +305,13 @@
           '<div class="toolbar-kanan"><button type="button" class="btn btn-hijau" id="pk-scan-mulai">▣ Mulai Pindai</button>' +
           '<button type="button" class="btn btn-ghost" id="pk-scan-stop" hidden>■ Hentikan</button></div></div>' +
           '<div class="pk-kamera"><video id="pk-video" class="pk-video" muted playsinline></video><canvas id="pk-canvas" hidden></canvas>' +
-          '<div id="pk-scan-status" class="pk-scan-status meta">Kamera belum aktif.</div></div>' +
+          '<div class="pk-kamera-bawah"><div id="pk-scan-status" class="pk-scan-status meta">Kamera belum aktif.</div><span id="pk-net" class="pk-net">Memeriksa jaringan…</span>' +
+          '<label class="pk-bunyi" title="Bunyi beep tiap QR terbaca"><input type="checkbox" id="pk-bunyi-aktif"' + (bunyiAktif ? ' checked' : '') + '/> 🔔 Bunyi</label></div></div>' +
           '<div class="pk-manual"><label class="bidang" style="flex:1;min-width:0"><span>Atau tempel / ketik kode kartu (LPPTKA:…)</span>' +
           '<input id="pk-token" type="text" autocomplete="off" placeholder="LPPTKA:sdm:SDM-XXXXXX:…"/></label>' +
           '<button type="button" class="btn btn-hijau" id="pk-token-simpan">Catat Hadir</button></div>' +
+          '<div id="pk-antre-info" class="pk-antre" hidden></div>' +
+          '<div class="pk-log"><strong>Scan terakhir (termasuk offline)</strong><div id="pk-log-offline" class="pk-log-list"></div></div>' +
         '</div>' +
         '<div id="pk-daftar-slot"></div>';
 
@@ -219,7 +321,28 @@
         var el = ctx.el.querySelector('#pk-scan-status');
         if (el) { el.textContent = pesan; el.className = 'pk-scan-status ' + (galat ? 'galat' : 'pk-scan-aktif'); }
       });
-      if (window.Router && Router._pembersih) Router._pembersih.push(function () { if (pemindai) pemindai.hentikan(); tutupNotifQr(); try { if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch (e) {} });
+      if (window.Router && Router._pembersih) Router._pembersih.push(function () {
+        if (pemindai) pemindai.hentikan(); tutupNotifQr();
+        try { if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch (e) {}
+        window.removeEventListener('online', _saatOnline); window.removeEventListener('offline', _saatOffline);
+        window.removeEventListener('pk-sinkron', _saatSinkron);
+        if (_antreTimer) { clearInterval(_antreTimer); _antreTimer = null; }
+      });
+      window.addEventListener('online', _saatOnline);
+      window.addEventListener('offline', _saatOffline);
+      window.addEventListener('pk-sinkron', _saatSinkron);
+      perbaruiJaringan_();
+    }
+    var _antreTimer = null;
+    function _saatOnline() { perbaruiJaringan_(); sinkronAntre_(); }
+    function _saatOffline() { perbaruiJaringan_(); }
+    function _saatSinkron(e) {
+      if (ctx.basi()) return;
+      perbaruiJaringan_();
+      var d = (e && e.detail) || {};
+      if (d.hasil && d.hasil.length) {
+        if (d.hasil.some(function (h) { return h && h.ok && h.status; })) bacaUlang();
+      }
     }
 
     function muat(paksa) {
@@ -356,39 +479,144 @@
         });
     }
 
-    function scanTeks(teks) {
+    function tokenQr_(teks) {
+      teks = String(teks || '').trim();
+      var rows = (data && data.baris) || [];
+      var m = /LPPTKA:(sdm|santri):([^:\s]+):/i.exec(teks);
+      if (m) {
+        var jns = m[1].toLowerCase(), id = String(m[2]);
+        for (var i = 0; i < rows.length; i++) {
+          if (rows[i].jenis_orang === jns && String(rows[i].id_orang) === id) return rows[i];
+        }
+      }
+      for (var j = 0; j < rows.length; j++) if (rows[j].token && rows[j].token === teks) return rows[j];
+      return null;
+    }
+
+    /* Status inline (tidak menutupi kamera): nama tampil seketika dari daftar di HP. */
+    function kartuMenunggu(nama, ket) {
+      var el = ctx.el.querySelector('#pk-scan-status');
+      if (el) { el.textContent = (nama ? nama + ' — ' : '') + (ket || 'Mencatat kehadiran…'); el.className = 'pk-scan-status pk-scan-aktif'; }
+    }
+    function tampilkanHasil_(o) {
+      notifQr_({
+        jenis: o.ganda ? 'info' : 'sukses',
+        label: o.label || (o.ganda ? 'Sudah tercatat sebelumnya' : 'Alhamdulillah, kehadiran tercatat'),
+        nama: o.nama || 'Peserta', meta: o.meta || '',
+        status: o.status || 'Hadir',
+        waktu: o.waktu ? ('Waktu: ' + o.waktu) : ''
+      });
+      if (bunyiAktif) bunyiScan_(o.ganda ? 'info' : 'sukses');
+      suaraAi_(o.ganda ? ((o.nama || 'Peserta') + ' sudah tercatat hadir sebelumnya.')
+        : ('Alhamdulillah, ' + (o.nama || 'Peserta') + ' telah hadir. Terima kasih.'));
+    }
+    function tampilkanGalat_(pesan) {
+      notifQr_({ jenis: 'galat', label: 'QR tidak terbaca', nama: pesan, pesan: 'Coba arahkan kamera lagi atau gunakan kolom manual.', waktu: '' });
+      if (bunyiAktif) bunyiScan_('galat');
+      suaraAi_('Maaf, kartu tidak dikenali. Silakan coba lagi.');
+    }
+
+    /* Tandai baris di daftar HP (tampilan sementara; server tetap penentu). */
+    function tandaiLokal_(row, waktu) {
+      if (!row) return;
+      row.status = 'Hadir'; row.waktu = waktu; row.sumber = 'scan';
+      gambarAtas(); gambarDaftar();
+    }
+
+    function perbaruiJaringan_() {
+      var elNet = ctx.el.querySelector('#pk-net');
+      var elAntre = ctx.el.querySelector('#pk-antre-info');
+      var n = bacaAntre_('pkq:' + jk + ':' + idKeg).length;
+      if (elNet) {
+        if (navigator.onLine) {
+          elNet.innerHTML = n ? '<span class="pk-net-amber">☁ ' + n + ' scan menunggu sinkron</span>' : '<span class="pk-net-ok">✓ Tersambung</span>';
+        } else {
+          elNet.innerHTML = '<span class="pk-net-red">✕ Offline · ' + n + ' antrean</span>';
+        }
+      }
+      if (elAntre) {
+        elAntre.hidden = !n;
+        elAntre.textContent = n ? (n + ' scan offline tersimpan di perangkat ini. Akan terkirim otomatis saat jaringan kembali.') : '';
+      }
+    }
+
+    function scanTeks(teks, dariKamera) {
       teks = String(teks || '').trim();
       if (!teks) return;
       var now = Date.now();
       if (teks === kunciScan.teks && (now - kunciScan.t < 3500 || _okLatar)) return;   // QR sama belum lewat 3,5 dtk (atau notifikasi masih tampil) → abaikan ganda
       kunciScan.teks = teks; kunciScan.t = now;
+
+      var row = tokenQr_(teks);
+      var nama = row ? row.nama : '';
+      var asal = row ? [row.nomor_induk, row.jenis_orang === 'santri' ? 'Santri' : 'Ustadz/ah'].filter(Boolean).join(' • ') : '';
+      var kunciAntre = 'pkq:' + jk + ':' + idKeg;
+      var item = {
+        clientId: acakId_(), jenis_kegiatan: jk, id_kegiatan: idKeg, qr: teks, status: 'Hadir',
+        waktu: waktuLokal_(), perangkat: String(navigator.userAgent || '').slice(0, 50)
+      };
       var sesudah = [['presensi.daftar', payDaftar()], ['presensi.kegiatan', {}]];
-      T('presensi.scan', { jenis_kegiatan: jk, id_kegiatan: idKeg, qr: teks, status: 'Hadir' }, { lengkap: true, sesudah: sesudah })
+
+      function masukAntre_(label) {
+        /* Duplikat lokal: QR yang sama sudah ada di antrean offline kegiatan ini → jangan dobel. */
+        var sudahDiAntre = bacaAntre_(kunciAntre).some(function (x) { return String(x.qr || '').trim() === teks; });
+        if (sudahDiAntre) {
+          notifQr_({ jenis: 'info', label: 'Sudah tercatat (offline)', nama: nama || 'Peserta', meta: asal, status: 'Sudah tercatat', pesan: 'QR ini sudah ada di antrean offline.', waktu: 'Waktu: ' + item.waktu });
+          if (bunyiAktif) bunyiScan_('ulang');
+          Kom.toast(nama ? (nama + ' sudah ada di antrean offline.') : 'QR ini sudah ada di antrean offline.', 'info');
+          return;
+        }
+        var n = antreOffline_(item);
+        tambahLogOffline_(nama || 'Kartu tidak dikenal', item.waktu);
+        var sudah = !!(row && row.status === 'Hadir');
+        if (row) tandaiLokal_(row, item.waktu);
+        notifQr_({
+          jenis: row ? (sudah ? 'info' : 'sukses') : 'galat',
+          label: label || (row ? (sudah ? 'Sudah tercatat (offline)' : 'Tersimpan offline') : 'QR tidak ada di daftar (offline)'),
+          nama: nama || 'Peserta tidak dikenal', meta: asal,
+          status: row ? (sudah ? 'Sudah tercatat' : 'Hadir') : '',
+          pesan: n + ' scan menunggu sinkron · akan terkirim otomatis', waktu: 'Waktu: ' + item.waktu
+        });
+        if (bunyiAktif) bunyiScan_(row ? (sudah ? 'ulang' : 'sukses') : 'galat');
+        Kom.toast(nama ? (nama + ' — tersimpan offline.') : 'QR tersimpan offline (akan diverifikasi saat online).', row ? 'sukses' : 'info');
+        perbaruiJaringan_();
+      }
+
+      if (!navigator.onLine) { masukAntre_(); return; }
+
+      if (row) kartuMenunggu(nama, 'Mencatat kehadiran…');
+      T('presensi.scan', { jenis_kegiatan: jk, id_kegiatan: idKeg, qr: teks, status: 'Hadir', clientId: item.clientId, waktu: item.waktu, perangkat: item.perangkat }, { lengkap: true, sesudah: sesudah, batasMs: 15000 })
         .then(function (r) {
           r = (r && r.data) ? r.data : (r || {});
-          var nama = r.nama || 'Peserta';
-          var ganda = !!r.ganda;
-          var asal = [r.nomor_induk, r.jenis_orang === 'santri' ? 'Santri' : 'Ustadz/ah'].filter(Boolean).join(' • ');
-          var waktu = r.waktu ? 'Waktu: ' + r.waktu : '';
-          notifQr_({
-            jenis: ganda ? 'info' : 'sukses',
-            label: ganda ? 'Sudah tercatat sebelumnya' : 'Alhamdulillah, kehadiran tercatat',
-            nama: nama, meta: asal,
-            status: (r.status || 'Hadir') + (ganda ? ' (sudah tercatat)' : ''),
-            waktu: waktu
+          var namaR = r.nama || nama || 'Peserta';
+          tampilkanHasil_({
+            ganda: !!r.ganda, nama: namaR,
+            meta: [r.nomor_induk || (row ? row.nomor_induk : ''), r.jenis_orang === 'santri' ? 'Santri' : (r.jenis_orang === 'sdm' ? 'Ustadz/ah' : (row ? (row.jenis_orang === 'santri' ? 'Santri' : 'Ustadz/ah') : ''))].filter(Boolean).join(' • '),
+            status: (r.status || 'Hadir') + (r.ganda ? ' (sudah tercatat)' : ''),
+            waktu: r.waktu || item.waktu
           });
-          suaraAi_(ganda
-            ? (nama + ' sudah tercatat hadir sebelumnya.')
-            : ('Alhamdulillah, ' + nama + ' telah hadir. Terima kasih.'));
-          Kom.toast(nama + (ganda ? ' sudah tercatat Hadir.' : ' — Hadir tercatat lewat QR.'), ganda ? 'info' : 'sukses');
-          return bacaUlang();
+          Kom.toast(namaR + (r.ganda ? ' sudah tercatat Hadir.' : ' — Hadir tercatat lewat QR.'), r.ganda ? 'info' : 'sukses');
+          bacaUlang();
+          return null;
         })
         .catch(function (er) {
+          /* Jaringan putus / timeout → simpan ke antrean offline (tidak hilang), bukan gagal. */
+          if (er && er.code === 'JARINGAN') { masukAntre_('Tersimpan offline — jaringan terputus'); return; }
           var pesan = Kom.errMsg(er);
-          notifQr_({ jenis: 'galat', label: 'QR tidak terbaca', nama: pesan, pesan: 'Coba arahkan kamera lagi atau gunakan kolom manual.', waktu: '' });
-          suaraAi_('Maaf, kartu tidak dikenali. Silakan coba lagi.');
+          tampilkanGalat_(pesan);
           Kom.toast('QR: ' + pesan, 'galat');
         });
+    }
+
+    /* Log kecil 8 scan terakhir (termasuk yang masih offline). */
+    function tambahLogOffline_(nama, waktu) {
+      var el = ctx.el.querySelector('#pk-log-offline');
+      if (!el) return;
+      var d = document.createElement('div');
+      d.className = 'pk-log-baris';
+      d.innerHTML = '<span>' + esc(nama) + '</span><small>Offline · ' + esc(String(waktu).slice(-5)) + '</small>';
+      el.prepend(d);
+      while (el.children.length > 8) el.lastChild.remove();
     }
 
     function gantiMode(m) {
@@ -440,6 +668,13 @@
     ctx.on('#pk-daftar-cari', 'input', debounce(function (e, t) { st.q = t.value; gambarDaftar(); }, 200));
     ctx.on('#pk-kec', 'change', function (e, t) { st.kec = t.value; gambarDaftar(); });
     ctx.on('#pk-unit', 'change', function (e, t) { st.unit = t.value; gambarDaftar(); });
+    ctx.on('#pk-bunyi-aktif', 'change', function (e, t) {
+      simpanBunyi(!!t.checked);
+      if (t.checked && bunyiAktif) bunyiScan_('sukses');
+      Kom.toast(t.checked ? 'Bunyi beep aktif.' : 'Bunyi beep dimatikan.', 'info');
+    });
+
+    _antreTimer = setInterval(function () { perbaruiJaringan_(); sinkronAntre_(); }, 20000);
 
     return muat(false);
   }

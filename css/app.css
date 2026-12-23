@@ -686,6 +686,16 @@ tr.sh-rekap-total td{background:#F0FDF4;border-top:2px solid var(--emerald)}
 .pk-scan-status{font-size:.78rem;color:var(--muted)}
 .pk-scan-status.pk-scan-aktif{color:var(--emerald);font-weight:600}
 .pk-scan-status.galat{color:#DC2626}
+.pk-kamera-bawah{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.pk-net{margin-left:auto;font-size:.74rem;font-weight:600;white-space:nowrap}
+.pk-net-ok{color:#16A34A}.pk-net-amber{color:#B45309}.pk-net-red{color:#DC2626}
+.pk-bunyi{display:inline-flex;align-items:center;gap:4px;font-size:.74rem;font-weight:600;cursor:pointer;user-select:none;border:1px solid var(--border);border-radius:999px;padding:2px 8px;background:#fff}
+.pk-bunyi input{accent-color:#16A34A;width:14px;height:14px}
+.pk-antre{margin-top:10px;padding:8px 12px;border-radius:10px;background:#FEF3C7;color:#92400E;font-size:.78rem;font-weight:600}
+.pk-log{margin-top:10px;border-top:1px dashed var(--border);padding-top:8px;font-size:.78rem}
+.pk-log-list{display:flex;flex-direction:column;gap:3px;margin-top:4px}
+.pk-log-baris{display:flex;justify-content:space-between;gap:8px}
+.pk-log-baris small{color:var(--muted)}
 .pk-manual{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap}
 .pk-manual .bidang input{font-family:monospace;font-size:.8rem}
 .pk-filter{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
