@@ -92,12 +92,22 @@ var Shell = {
     if (window.innerWidth < 900) document.body.classList.add('sidebar-tutup');
 
     var prefetch = [];
-    menu.slice(0, 4).forEach(function (m) {
-      var id = m.anak && m.anak[0] ? m.anak[0].id : m.id;
-      var H = Halaman[id];
+    var sudah = {};
+    function antreMuat(halId) {
+      if (!halId || sudah[halId]) return;
+      sudah[halId] = 1;
+      var H = Halaman[halId];
       if (H && H.muat) prefetch = prefetch.concat(H.muat({}));
+    }
+    antreMuat('dashboard');
+    ['akademik', 'munaqosah', 'keuangan'].forEach(function (gid) {
+      var gm = menu.filter(function (x) { return x.id === gid; })[0];
+      if (gm) antreMuat(gm.anak && gm.anak[0] ? gm.anak[0].id : gm.id);
     });
-    if (prefetch.length) Data.prefetch(prefetch);
+    menu.slice(0, 6).forEach(function (m) {
+      antreMuat(m.anak && m.anak[0] ? m.anak[0].id : m.id);
+    });
+    if (prefetch.length && window.Data) Data.prefetch(prefetch, true);
   },
 
   /** Bottom navigation (mobile, pola Stitch): 4 menu utama + Lainnya (buka drawer). */
@@ -136,8 +146,24 @@ var Shell = {
     });
   },
 
+  _labelMenu: function (id) {
+    var menu = Shell._menu || [];
+    var label = id;
+    menu.forEach(function (m) {
+      if (m.id === id) label = m.label || id;
+      if (m.anak) {
+        m.anak.forEach(function (a) {
+          if (a.id === id) label = a.label || id;
+        });
+      }
+    });
+    return label;
+  },
+
   _aktif: function () {
     var id = (location.hash.replace('#/', '').split('?')[0]) || 'dashboard';
+    var jh = document.getElementById('judul-hal');
+    if (jh) jh.textContent = Shell._labelMenu(id);
     var menu = Shell._menu || [];
     var grup = null;
     menu.forEach(function (m) {

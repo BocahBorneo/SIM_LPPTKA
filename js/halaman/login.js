@@ -224,6 +224,7 @@ function suksesLogin() {
   if (st) st.textContent = '';
   var panel = document.getElementById('akses-ditolak');
   if (panel) panel.hidden = true;
+  if (window.Data && Data.prefetchInti) Data.prefetchInti(true);
   location.hash = '#/dashboard';
   if (window.Router && Router._route) Router._route();
 }
@@ -237,6 +238,9 @@ function prosesLoginGoogle(credential) {
       var pesan = (er && er.message) ? er.message : String(er);
       if (pesan.indexOf('JSON') >= 0 || pesan.indexOf('terhubung') >= 0) {
         pesan += ' Pastikan GAS_API_URL mengarah ke Web App deployment yang benar (Anyone).';
+      }
+      if (/Supabase|permission denied|TO anon|service_role|SETUP_SUPABASE|PGRST/i.test(pesan)) {
+        pesan += ' — Supabase: ganti SUPABASE_SERVICE_KEY dengan kunci service_role (bukan anon), jalankan SETUP_SUPABASE.sql, atau set DB_BACKEND=sheets di Script Properties. Deploy ulang GAS versi terbaru agar login tetap jalan dari Sheets saat kunci salah. Setelah masuk: Pengaturan → Database Supabase → Uji Koneksi.';
       }
       tampilGagalLogin(pesan);
     });

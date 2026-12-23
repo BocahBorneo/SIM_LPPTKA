@@ -39,6 +39,9 @@
           { label: 'Aktivitas Terakhir', ikon: '◷', nilai: st.last_activity ? Kom.tgl(st.last_activity) : '—', catatan: 'Baca maupun tulis Supabase' }
         ]);
 
+        if (st.fallback_alasan) {
+          h += '<div class="kartu" style="border-left:4px solid #D97706"><p><strong>↩ Fallback aktif:</strong> ' + esc(st.fallback_alasan) + ' Aplikasi tetap jalan dari <strong>Google Sheets</strong> meskipun DB_BACKEND=supabase di Script Properties.</p></div>';
+        }
         if (st.supabase_siap && st.kunci_role && st.kunci_role !== 'service_role') {
           h += '<div class="kartu" style="border-left:4px solid #DC2626"><p class="galat"><strong>⚠️ Kunci Supabase yang tersimpan berperan «' + esc(st.kunci_role) + '», bukan service_role.</strong> Itu sebabnya migrasi mendapat galat 401 permission denied. Buka <a href="#/rahasia">Kredensial</a>, ganti <strong>SUPABASE_SERVICE_KEY</strong> dengan <em>service_role</em> key (Project Settings → API → service_role), lalu uji koneksi lagi.</p></div>';
         }

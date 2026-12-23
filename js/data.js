@@ -7,13 +7,16 @@ return this._jaringan(a,p,k,false);},
 /** Benar bila datanya sudah ada di cache (dipakai router untuk melewati skeleton). */
 ada:function(a,p){var e=this.c[this.kunci(a,p)];return !!(e&&!e.tulis);},
 _jaringan:function(a,p,k,latar){var self=this,ep=this.epoch;if(this.inflight[k])return this.inflight[k];
-var pr=this._antre(a,p,latar).then(function(d){delete self.inflight[k];
+var pr=this._antre(a,p,!!latar).then(function(d){delete self.inflight[k];
 if(ep!==self.epoch&&latar)return d;var lama=self.c[k];self.c[k]={d:d,t:Date.now(),h:hashData(d)};self.simpanSesi();
 if(latar&&lama&&lama.h!==hashData(d)&&self.dipakai[k]&&window.Router)Router.segarkanDiam();return d;},
 function(er){delete self.inflight[k];if(latar)return null;throw er;});this.inflight[k]=pr;return pr;},
 _antre:function(a,p,diam){var self=this;return new Promise(function(ok,gagal){
 if(!self.antre){self.antre=[];setTimeout(function(){self._kirimAntre();},0);}
 self.antre.push({a:a,p:p,ok:ok,gagal:gagal,diam:!!diam});});},
+/** Prefetch data inti setelah login / boot — dashboard & referensi dipakai hampir semua menu. */
+prefetchInti:function(segera){var n=new Date();var bln=n.getMonth()+1,thn=n.getFullYear();
+this.prefetch([["dash.data",{bulan:bln,tahun:thn}],["ref.data",{}]],!!segera);},
 _kirimAntre:function(){var q=this.antre;this.antre=null;while(q&&q.length){
 var paket=q.splice(0,10);paket=paket.filter(function(j){if(BACA[j.a])return true;j.gagal(new ApiError("VALIDATION","Aksi tidak boleh di-batch: "+j.a));return false;});
 if(!paket.length)continue;
