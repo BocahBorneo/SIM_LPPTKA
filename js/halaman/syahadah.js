@@ -1550,12 +1550,54 @@
     return (arr || []).filter(function (t) { return t && (t.nama || t.jabatan); });
   }
 
+  function shNormalisasiUrlMediaSertifikat_(url) {
+    url = String(url || '').trim();
+    if (!url) return '';
+    var m = url.match(/drive\.google\.com\/file\/d\/([^/?#]+)/i) ||
+      url.match(/drive\.google\.com\/open\?id=([^&]+)/i) ||
+      url.match(/drive\.google\.com\/uc\?[^#]*[?&]id=([^&]+)/i);
+    if (m && m[1]) return 'https://drive.google.com/uc?export=view&id=' + m[1];
+    return url;
+  }
+
+  function shStyleBgUrlSertifikat_(url) {
+    url = shNormalisasiUrlMediaSertifikat_(url);
+    if (!url) return '';
+    var safe = String(url).replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+    return 'background-image:url("' + safe + '")';
+  }
+
+  function shTanggalContohSertifikat_(cfg) {
+    cfg = cfg || {};
+    var mode = cfg.mode_tanggal || 'lulus';
+    if (mode === 'tetap' && cfg.tanggal_tetap) return String(cfg.tanggal_tetap).slice(0, 10);
+    return tanggalHariIni();
+  }
+
+  function shPerbaruiPratinjauFormSertifikat_(root) {
+    if (!root) return;
+    var fd = new FormData(root);
+    var cfg = {
+      format_nomor: fd.get('format_nomor'),
+      prefix_nomor: fd.get('prefix_nomor'),
+      urut_nomor: fd.get('urut_nomor'),
+      mode_tanggal: fd.get('mode_tanggal') || 'lulus',
+      tanggal_tetap: fd.get('tanggal_tetap'),
+      label_tanggal: fd.get('label_tanggal'),
+      format_tanggal: fd.get('format_tanggal') || 'id_panjang'
+    };
+    var elNom = root.querySelector('[data-sh-prev-nomor]');
+    if (elNom) elNom.textContent = shPreviewFormatNomor(cfg);
+    var elTgl = root.querySelector('[data-sh-prev-tgl]');
+    if (elTgl) elTgl.textContent = shFormatTanggalSertifikat(shTanggalContohSertifikat_(cfg), cfg);
+  }
+
   function shLogoUrlSertifikat(cfg) {
     cfg = cfg || {};
     var mode = String(cfg.logo_mode || 'app').toLowerCase();
     if (mode === 'sembunyikan' || mode === 'tanpa' || mode === 'none') return '';
     if (mode === 'url' || mode === 'kustom' || mode === 'custom' || mode === 'lembaga') {
-      return String(cfg.logo_url || '').trim();
+      return shNormalisasiUrlMediaSertifikat_(cfg.logo_url);
     }
     return (window.CONFIG && CONFIG.APP_LOGO_URL) || '';
   }
@@ -1616,7 +1658,8 @@
     ttd = shFilterTtd_(ttd);
     if (!ttd.length) return '';
     return ttd.map(function (t) {
-      return '<div class="sert-ttd-slot"><div class="sert-ttd-garis"></div><p class="sert-ttd-nama">' + esc(t.nama || '') + '</p><p class="sert-ttd-jab">' + esc(t.jabatan || '') + '</p>' +
+      var spImg = t.spesimen ? '<img class="sert-ttd-spesimen" src="' + esc(t.spesimen) + '" alt=""/>' : '';
+      return '<div class="sert-ttd-slot">' + spImg + '<div class="sert-ttd-garis"></div><p class="sert-ttd-nama">' + esc(t.nama || '') + '</p><p class="sert-ttd-jab">' + esc(t.jabatan || '') + '</p>' +
         (t.nip ? '<p class="sert-ttd-nip">NIP. ' + esc(t.nip) + '</p>' : '') + '</div>';
     }).join('');
   }
@@ -1627,7 +1670,11 @@
       var nm = String(fd.get(pref + '_nama_' + i) || '').trim();
       var jb = String(fd.get(pref + '_jab_' + i) || '').trim();
       var nip = String(fd.get(pref + '_nip_' + i) || '').trim();
-      if (nm || jb) pen.push({ nama: nm, jabatan: jb, nip: nip });
+      var sp = String(fd.get(pref + '_spesimen_' + i) || '').trim();
+      if (!nm && !jb && !sp) continue;
+      var o = { nama: nm, jabatan: jb, nip: nip };
+      if (sp && sp.length < 120000) o.spesimen = sp;
+      pen.push(o);
     }
     return pen;
   }
@@ -1656,7 +1703,9 @@
     var ttdBlk = shKumpulTtdInput_(fd, 'ttd_b');
     return {
       judul: fd.get('judul'), subjudul: fd.get('subjudul'), kalimat: fd.get('kalimat'),
-      mode_latar: fd.get('mode_latar'), url_depan: fd.get('url_depan'), url_belakang: fd.get('url_belakang'),
+      mode_latar: fd.get('mode_latar'),
+      url_depan: shNormalisasiUrlMediaSertifikat_(fd.get('url_depan')),
+      url_belakang: shNormalisasiUrlMediaSertifikat_(fd.get('url_belakang')),
       penandatangan_depan: shKumpulTtdInput_(fd, 'ttd_d'),
       penandatangan_belakang: ttdBlk,
       penandatangan: ttdBlk,
@@ -1665,7 +1714,7 @@
       mode_tanggal: fd.get('mode_tanggal') || 'lulus',
       tanggal_tetap: fd.get('tanggal_tetap'), label_tanggal: fd.get('label_tanggal'),
       format_tanggal: fd.get('format_tanggal') || 'id_panjang',
-      logo_mode: fd.get('logo_mode') || 'app', logo_url: fd.get('logo_url'),
+      logo_mode: fd.get('logo_mode') || 'app', logo_url: shNormalisasiUrlMediaSertifikat_(fd.get('logo_url')),
       gaya: shGayaDariForm_(fd)
     };
   }
@@ -1675,7 +1724,7 @@
       '<li>Buka Canva → buat desain <strong>ukuran khusus</strong>: lebar <strong>29,7 cm</strong> × tinggi <strong>21 cm</strong> (landscape A4). Satu file untuk depan, satu untuk belakang bila berbeda.</li>' +
       '<li>Biarkan area kosong untuk teks otomatis (nama, judul, nomor).</li>' +
       '<li><strong>Unduh</strong> PNG atau JPG berkualitas tinggi.</li>' +
-      '<li>Host gambar di URL publik (Imgur, tautan langsung Drive/GitHub, CDN lembaga).</li>' +
+      '<li>Google Drive: bagikan <strong>Siapa saja dengan tautan</strong>, tempel tautan <code>/file/d/…/view</code> — diubah otomatis oleh aplikasi.</li>' +
       '<li><strong>Mode latar → Gambar eksternal (URL)</strong>, tempel URL, cek pratinjau.</li>' +
       '<li>Sesuaikan <strong>Tipografi</strong> dengan desain Canva.</li>' +
       '</ol><p class="meta">Cetak PDF: aktifkan <em>Background graphics</em> di dialog browser.</p></details>';
@@ -1690,8 +1739,87 @@
       var t = ttd[i] || {};
       h += '<div class="form-grid" style="margin-bottom:8px"><label class="bidang"><span>Nama</span><input name="' + pref + '_nama_' + i + '" value="' + esc(t.nama || '') + '"/></label>' +
         '<label class="bidang"><span>Jabatan</span><input name="' + pref + '_jab_' + i + '" value="' + esc(t.jabatan || '') + '"/></label>' +
-        '<label class="bidang"><span>NIP (opsional)</span><input name="' + pref + '_nip_' + i + '" value="' + esc(t.nip || '') + '"/></label></div>';
+        '<label class="bidang"><span>NIP (opsional)</span><input name="' + pref + '_nip_' + i + '" value="' + esc(t.nip || '') + '"/></label>' +
+        '<label class="bidang lebar"><span>Spesimen TTD (opsional)</span><input type="hidden" name="' + pref + '_spesimen_' + i + '" class="sh-ttd-spesimen-val" value="' + esc(t.spesimen || '') + '"/>' +
+        '<input type="file" accept="image/png,image/jpeg,image/webp" class="sh-ttd-spesimen-file" data-pref="' + pref + '" data-i="' + i + '"/>' +
+        (t.spesimen ? '<img class="sh-ttd-spesimen-prev" src="' + esc(t.spesimen) + '" alt="" style="max-height:48px;margin-top:6px"/>' : '<span class="meta sh-ttd-spesimen-hint">PNG/JPG transparan, disarankan lebar ±400 px</span>') +
+        '</label></div>';
     }
+    return h;
+  }
+
+  function shKompresGambarTtd_(file, ok, gagal) {
+    var fr = new FileReader();
+    fr.onload = function () {
+      var img = new Image();
+      img.onload = function () {
+        var w = img.width, h = img.height, max = 420;
+        if (w > max) { h = Math.round(h * max / w); w = max; }
+        var cv = document.createElement('canvas');
+        cv.width = w; cv.height = h;
+        cv.getContext('2d').drawImage(img, 0, 0, w, h);
+        try { ok(cv.toDataURL('image/png', 0.92)); } catch (e) { gagal(e); }
+      };
+      img.onerror = function () { gagal(new Error('Gambar tidak valid.')); };
+      img.src = fr.result;
+    };
+    fr.onerror = function () { gagal(new Error('Gagal membaca berkas.')); };
+    fr.readAsDataURL(file);
+  }
+
+  function shPasangUnggahSpesimenTtd_(root) {
+    if (!root) return;
+    root.querySelectorAll('.sh-ttd-spesimen-file').forEach(function (inp) {
+      if (inp._shSpesimen) return;
+      inp._shSpesimen = true;
+      inp.addEventListener('change', function () {
+        var f = inp.files && inp.files[0];
+        if (!f) return;
+        shKompresGambarTtd_(f, function (dataUrl) {
+          var pref = inp.getAttribute('data-pref');
+          var i = inp.getAttribute('data-i');
+          var hid = root.querySelector('input[name="' + pref + '_spesimen_' + i + '"]');
+          if (hid) hid.value = dataUrl;
+          var lbl = inp.closest('.bidang');
+          var prev = lbl && lbl.querySelector('.sh-ttd-spesimen-prev');
+          if (!prev && lbl) {
+            prev = document.createElement('img');
+            prev.className = 'sh-ttd-spesimen-prev';
+            prev.style.cssText = 'max-height:48px;margin-top:6px;display:block';
+            lbl.appendChild(prev);
+          }
+          if (prev) { prev.src = dataUrl; prev.style.display = 'block'; }
+          var hint = lbl && lbl.querySelector('.sh-ttd-spesimen-hint');
+          if (hint) hint.style.display = 'none';
+        }, function (er) { Kom.toast(Kom.errMsg(er), 'galat'); });
+      });
+    });
+  }
+
+  function shHtmlPanelPublikasiSertifikat_(pub) {
+    pub = pub || {};
+    var st = pub.status === 'terbit' ? 'terbit' : 'draf';
+    var badge = st === 'terbit' ? Kom.badge('Terbit / terkunci', 'hijau') : Kom.badge('Draf — masih bisa diubah', 'amber');
+    var h = '<section class="kartu sh-pub-sert" id="sh-pub-sert"><h3>Publikasi sertifikat (per agenda)</h3>' +
+      '<p class="meta">Selama <strong>draf</strong>, template dan nomor bisa disesuaikan. Buat nomor draf untuk cek semua peserta, lalu <strong>Publikasikan</strong> bila sudah cocok. Setelah terbit, format nomor terkunci (bisa dibuka kembali ke draf jika belum dibagikan ke peserta).</p>' +
+      '<label class="bidang lebar"><span>Agenda kegiatan</span><select id="sh-pub-agenda" class="filter-pilih"></select></label>' +
+      '<p style="margin:8px 0">' + badge + (pub.terbit_pada ? ' <span class="meta">· ' + esc(pub.terbit_pada) + '</span>' : '') + '</p>' +
+      '<div class="sh-pub-stat" style="display:flex;flex-wrap:wrap;gap:12px;margin:10px 0">' +
+      '<span>Peserta lulus: <strong>' + esc(String(pub.jumlah_lulus || 0)) + '</strong></span>' +
+      '<span>Sudah ada nomor: <strong>' + esc(String(pub.sudah_nomor || 0)) + '</strong></span>' +
+      '<span>Belum nomor: <strong>' + esc(String(pub.belum_nomor || 0)) + '</strong></span></div>' +
+      '<div class="toolbar" style="margin:10px 0;flex-wrap:wrap">' +
+      '<button type="button" class="btn btn-ghost" id="sh-pub-refresh">↻ Perbarui daftar</button>' +
+      '<button type="button" class="btn btn-ghost" id="sh-pub-regen"' + (st === 'terbit' ? ' disabled' : '') + '>Buat ulang nomor (draf)</button>' +
+      '<button type="button" class="btn btn-hijau" id="sh-pub-terbit"' + (st === 'terbit' ? ' disabled' : '') + '>Publikasikan sertifikat</button>' +
+      '<button type="button" class="btn btn-ghost" id="sh-pub-draf"' + (st === 'draf' ? ' disabled' : '') + '>Buka kembali ke draf</button></div>';
+    h += '<div class="table-wrap"><table class="tabel"><thead><tr><th>Nama</th><th>Kecamatan</th><th>Nomor sertifikat</th><th>Tanggal</th><th>Predikat</th></tr></thead><tbody>';
+    (pub.peserta || []).forEach(function (x) {
+      h += '<tr><td>' + esc(x.nama_sdm || '-') + '</td><td>' + esc(x.nama_kecamatan || '—') + '</td><td class="mono">' + esc(x.nomor_sertifikat || '—') + '</td>' +
+        '<td>' + esc(x.tanggal_lulus ? Kom.tgl(x.tanggal_lulus) : '—') + '</td><td>' + esc(x.predikat || '—') + '</td></tr>';
+    });
+    if (!(pub.peserta || []).length) h += '<tr><td colspan="5" class="meta tengah">Belum ada peserta lulus pada agenda ini.</td></tr>';
+    h += '</tbody></table></div></section>';
     return h;
   }
 
@@ -1722,8 +1850,11 @@
     var verif = (p.nomor_sertifikat || '') + '.' + (p.token_qr || '');
     var linkVerif = (location.origin + location.pathname) + '#/verifikasi?token=' + encodeURIComponent(verif);
     var modeUrl = cfg.mode_latar === 'url';
-    var bgDepan = modeUrl && cfg.url_depan ? 'background-image:url(' + esc(cfg.url_depan) + ')' : '';
-    var bgBlk = modeUrl && cfg.url_belakang ? 'background-image:url(' + esc(cfg.url_belakang) + ')' : '';
+    var urlDepan = shNormalisasiUrlMediaSertifikat_(cfg.url_depan);
+    var urlBlk = shNormalisasiUrlMediaSertifikat_(cfg.url_belakang);
+    var bgDepan = modeUrl && urlDepan ? shStyleBgUrlSertifikat_(urlDepan) : '';
+    var bgBlk = modeUrl && urlBlk ? shStyleBgUrlSertifikat_(urlBlk) : '';
+    var clsTanpaPanel = modeUrl && (urlDepan || urlBlk) ? ' sert-tanpa-panel' : '';
     var ttdHal = cfg.ttd_halaman || 'belakang';
     if (['depan', 'belakang', 'keduanya'].indexOf(ttdHal) < 0) ttdHal = 'belakang';
     var ttdDepan = shFilterTtd_(cfg.penandatangan_depan);
@@ -1742,13 +1873,13 @@
     var stSub = shGayaInline_(gaya, 'sub');
     var stNama = shGayaInline_(gaya, 'nama');
     var stLem = gaya.lembaga_warna ? 'color:' + gaya.lembaga_warna : '';
-    var clsDepan = 'sert-halaman sert-halaman-depan' + (modeUrl && cfg.url_depan ? ' sert-halaman-url' : '') + (gaya.tanpa_basmalah ? ' sert-tanpa-basmalah' : '') + (showDepan ? ' sert-ada-ttd-depan' : '');
+    var clsDepan = 'sert-halaman sert-halaman-depan' + (modeUrl && urlDepan ? ' sert-halaman-url' : '') + clsTanpaPanel + (gaya.tanpa_basmalah ? ' sert-tanpa-basmalah' : '') + (showDepan ? ' sert-ada-ttd-depan' : '');
     var gridDepan = showDepan ? '<div class="sert-ttd-grid sert-ttd-depan-wrap sert-ttd-' + Math.min(4, ttdDepan.length) + '">' + shHtmlTtdGrid_(ttdDepan) + '</div>' : '';
     var gridBlk = showBlk ? '<div class="sert-ttd-grid sert-ttd-' + Math.min(4, ttdBlk.length) + '">' + shHtmlTtdGrid_(ttdBlk) + '</div>' : '';
     return '<div id="sert-cetak-zona" class="sert-zona">' +
       '<section class="' + clsDepan + '" style="' + bgDepan + '">' +
       '<div class="sert-ornamen"></div><div class="sert-isi">' +
-      (logo ? '<img class="sert-logo" src="' + esc(logo) + '" alt=""/>' : '') +
+      (logo ? '<img class="sert-logo" src="' + esc(shNormalisasiUrlMediaSertifikat_(logo)) + '" alt=""/>' : '') +
       '<p class="sert-lembaga"' + (stLem ? ' style="' + stLem + '"' : '') + '>' + esc(lem.nama || 'LPPTKA-BKPRMI Kota Tarakan') + '</p>' +
       '<p class="sert-tagline">' + esc(lem.tagline || 'Bumi Paguntaka') + '</p>' +
       '<h1 class="sert-judul"' + (stJudul ? ' style="' + stJudul + '"' : '') + '>' + esc(cfg.judul || 'Sertifikat Kompetensi') + '</h1>' +
@@ -1762,7 +1893,7 @@
       gridDepan +
       '<div class="sert-qr-wrap"><div class="sert-qr" data-sh-qr="' + esc(linkVerif) + '"></div><p class="sert-qr-cap">Scan untuk verifikasi</p></div>' +
       '</div></section>' +
-      '<section class="sert-halaman sert-halaman-belakang halaman-baru' + (modeUrl && cfg.url_belakang ? ' sert-halaman-url' : '') + '" style="' + bgBlk + '">' +
+      '<section class="sert-halaman sert-halaman-belakang halaman-baru' + (modeUrl && urlBlk ? ' sert-halaman-url' : '') + clsTanpaPanel + '" style="' + bgBlk + '">' +
       '<div class="sert-ornamen sert-ornamen-tipis"></div><div class="sert-isi">' +
       '<h2 class="sert-judul-belakang">Rincian Penilaian Syahadah ' + esc(romawi(p.level_syahadah)) + '</h2>' +
       '<p class="sert-meta-belakang">' + esc(p.nama_sdm || '') + ' • Kec. ' + esc(p.nama_kecamatan || '—') + '</p>' +
@@ -1815,8 +1946,8 @@
       '<label class="bidang lebar"><span>Kalimat pembuka</span><textarea name="kalimat" rows="2">' + esc(cfg.kalimat || '') + '</textarea></label>' +
       '<h4 class="sh-form-sub">Latar belakang</h4>' +
       '<label class="bidang"><span>Mode latar</span><select name="mode_latar"><option value="bawaan"' + (cfg.mode_latar !== 'url' ? ' selected' : '') + '>Bawaan (motif islami)</option><option value="url"' + (cfg.mode_latar === 'url' ? ' selected' : '') + '>Gambar eksternal (URL / Canva)</option></select></label>' +
-      '<label class="bidang lebar"><span>URL latar halaman depan</span><input name="url_depan" placeholder="https://…" value="' + esc(cfg.url_depan || '') + '"/></label>' +
-      '<label class="bidang lebar"><span>URL latar halaman belakang</span><input name="url_belakang" placeholder="https://…" value="' + esc(cfg.url_belakang || '') + '"/></label>' +
+      '<label class="bidang lebar"><span>URL latar halaman depan</span><input name="url_depan" placeholder="https://…" value="' + esc(cfg.url_depan || '') + '"/><span class="meta">Tautan Drive <code>/file/d/ID/view</code> diubah otomatis. File: bagikan <em>Siapa saja dengan tautan</em>.</span></label>' +
+      '<label class="bidang lebar"><span>URL latar halaman belakang</span><input name="url_belakang" placeholder="https://…" value="' + esc(cfg.url_belakang || '') + '"/><span class="meta">Opsional — kosongkan bila hanya satu desain.</span></label>' +
       '<h4 class="sh-form-sub">Logo</h4>' +
       '<label class="bidang"><span>Tampilan logo</span><select name="logo_mode">' +
       '<option value="app"' + (cfg.logo_mode === 'app' || !cfg.logo_mode ? ' selected' : '') + '>Logo aplikasi (bawaan)</option>' +
@@ -1870,7 +2001,7 @@
         predikat: 'Sangat Baik',
         nomor_sertifikat: shPreviewFormatNomor(cfg),
         token_qr: 'DEMOQR',
-        tanggal_lulus: tanggalHariIni()
+        tanggal_lulus: shTanggalContohSertifikat_(cfg)
       },
       pengaturan: cfg || {},
       lembaga: { nama: (window.CONFIG && CONFIG.APP_NAMA) || 'LPPTKA-BKPRMI Kota Tarakan', tagline: 'Pratinjau studio' },
@@ -1945,7 +2076,8 @@
           h += '<div class="kartu sh-sert-kartu"><div class="kartu-kepala"><div><strong>' + esc(x.nama_sdm || '-') + '</strong><br>' +
             '<small class="meta">' + esc(metaUnitAsal(x) || '—') + '</small><br>' +
             '<small class="meta">Syahadah ' + esc(romawi(x.level_syahadah)) + ' • Lulus ' + esc(Kom.tgl(x.tanggal_lulus)) + '</small><br>' +
-            '<small class="meta">' + esc(x.nomor_sertifikat || '—') + '</small></div>' +
+            '<small class="meta">' + esc(x.nomor_sertifikat || 'Belum ada nomor (draf)') + '</small>' +
+            (x.sertifikat_publikasi === 'terbit' ? '<br>' + Kom.badge('Terbit', 'hijau') : '<br>' + Kom.badge('Draf', 'amber')) + '</div>' +
             '<div class="kartu-aksi kolom-aksi"><button type="button" class="btn btn-kecil btn-hijau" data-sert-cetak="' + i + '">Pratinjau / Cetak</button>' +
             '<a class="btn btn-kecil btn-ghost" href="' + esc(link) + '">Verifikasi ↗</a></div></div></div>';
         });
@@ -1959,6 +2091,11 @@
           var x = rows[Number(t.getAttribute('data-sert-cetak'))];
           if (!x || !x.id_registrasi) return;
           t.disabled = true;
+          if (!x.nomor_sertifikat) {
+            Kom.toast('Belum ada nomor. Buka Studio → buat nomor draf atau publikasikan agenda.', 'galat');
+            t.disabled = false;
+            return;
+          }
           shBukaCetakSertifikat(x.id_registrasi).catch(function (er) { Kom.toast(Kom.errMsg(er), 'galat'); }).finally(function () { t.disabled = false; });
         });
       }
@@ -1971,7 +2108,7 @@
   /* ============== SURAT REMEDIAL ============== */
 
   Halaman['sh-studio-sertifikat'] = {
-    muat: function () { return [['sh.sertifikat.pengaturan', {}]]; },
+    muat: function () { return [['sh.sertifikat.pengaturan', {}], ['sh.agenda.opsi', {}]]; },
     render: function (ctx) {
       siapkan(ctx);
       var me = Sesi.me() || {};
@@ -1980,14 +2117,40 @@
         return;
       }
       document.body.classList.add('halaman-app');
-      return Q('sh.sertifikat.pengaturan', {}, { paksa: true }).then(function (cfg) {
+      return Promise.all([
+          Q('sh.sertifikat.pengaturan', {}, { paksa: true }),
+          Q('sh.agenda.opsi', {}, { paksa: true })
+        ]).then(function (arr) {
         if (ctx.basi()) return;
+        var cfg = (arr && arr[0]) || {};
+        var agendaRes = (arr && arr[1]) || {};
         cfg = cfg || {};
+        var agendaOpsi = selAgendaOpsi(agendaRes);
+        var idAgendaPub = (ctx.q && ctx.q.ag) || (agendaOpsi[0] && agendaOpsi[0].v) || '';
+        var dataPub = null;
+        function muatPublikasi() {
+          if (!idAgendaPub) { dataPub = { status: 'draf', peserta: [], jumlah_lulus: 0, sudah_nomor: 0, belum_nomor: 0 }; return Promise.resolve(); }
+          return Q('sh.sertifikat.publikasi', { id_agenda_sh: idAgendaPub }, { paksa: true }).then(function (r) { dataPub = r || {}; });
+        }
+        function isiAgendaSelect() {
+          var sel = ctx.el.querySelector('#sh-pub-agenda');
+          if (!sel) return;
+          sel.innerHTML = (agendaOpsi.length ? agendaOpsi : []).map(function (a) {
+            return '<option value="' + esc(a.v) + '"' + (String(a.v) === String(idAgendaPub) ? ' selected' : '') + '>' + esc(a.t) + '</option>';
+          }).join('') || '<option value="">Belum ada agenda</option>';
+        }
+        function gambarPanelPub() {
+          var wrap = ctx.el.querySelector('#sh-pub-wrap');
+          if (!wrap) return;
+          wrap.innerHTML = shHtmlPanelPublikasiSertifikat_(dataPub || {});
+          isiAgendaSelect();
+        }
         function pratinjau() {
           var formEl = ctx.el.querySelector('#sh-studio-form');
           var zona = ctx.el.querySelector('#sh-studio-preview');
           if (!formEl || !zona) return;
           var cfgL = shCfgDariFormStudio(formEl);
+          shPerbaruiPratinjauFormSertifikat_(formEl);
           zona.innerHTML = shHtmlSertifikat(shContohDataSertifikat(cfgL));
           zona.querySelectorAll('[data-sh-qr]').forEach(function (el) {
             shMuatQr(el, el.getAttribute("data-sh-qr"), 110);
@@ -1995,16 +2158,53 @@
         }
         var html = kepala('Studio Template Sertifikat', 'Atur teks, latar Canva, logo lembaga, nomor, tanggal, TTD per halaman, dan tipografi — pratinjau langsung.', 'sh-sertifikat',
           '<button type="button" class="btn btn-ghost" id="sh-studio-kembali">← Daftar sertifikat</button>') +
+          '<div id="sh-pub-wrap"></div>' +
           '<div class="grid-dua" style="gap:16px;align-items:start">' +
           '<div class="kartu"><h3>Properti template</h3><form id="sh-studio-form" class="form-vertical">' + shIsiFormPengaturanSertifikat(cfg) +
           '<div class="toolbar" style="margin-top:12px"><button type="button" class="btn btn-hijau" id="sh-studio-simpan">Simpan</button></div></form></div>' +
           '<div class="kartu"><h3>Pratinjau cetak</h3><div id="sh-studio-preview" class="sert-zona-wrap"></div></div></div>';
         ctx.el.innerHTML = html;
+        shPasangUnggahSpesimenTtd_(ctx.el);
+        muatPublikasi().then(function () { if (!ctx.basi()) gambarPanelPub(); });
         pratinjau();
         ctx.on('#sh-studio-form', 'input', debounce(pratinjau, 350));
         ctx.on('#sh-studio-form', 'change', pratinjau);
         ctx.on('#sh-studio-kembali', 'click', function () { location.hash = '#/sh-sertifikat'; });
-        ctx.on('#sh-studio-simpan', 'click', function (e, btn) {
+        ctx.on('#sh-pub-agenda', 'change', function (e, t) {
+          idAgendaPub = t.value;
+          muatPublikasi().then(function () { if (!ctx.basi()) gambarPanelPub(); });
+        });
+        ctx.on('#sh-pub-refresh', 'click', function () {
+          muatPublikasi().then(function () { gambarPanelPub(); Kom.toast('Daftar diperbarui.'); });
+        });
+        ctx.on('#sh-pub-regen', 'click', function (e, btn) {
+          if (!idAgendaPub) { Kom.toast('Pilih agenda.', 'galat'); return; }
+          if (!confirm('Hapus nomor draf semua peserta lulus pada agenda ini lalu buat ulang dari counter/format sekarang?')) return;
+          btn.disabled = true;
+          T('sh.sertifikat.publikasi.regenerasi', { id_agenda_sh: idAgendaPub }, { lengkap: true }).then(function (r) {
+            dataPub = r && r.data ? r.data : r;
+            gambarPanelPub(); Kom.toast('Nomor draf dibuat ulang.', 'sukses'); Kom.segar();
+          }).catch(function (er) { Kom.toast(Kom.errMsg(er), 'galat'); }).finally(function () { btn.disabled = false; });
+        });
+        ctx.on('#sh-pub-terbit', 'click', function (e, btn) {
+          if (!idAgendaPub) return;
+          if (!confirm('Publikasikan sertifikat agenda ini? Format nomor akan terkunci sampai dibuka kembali ke draf.')) return;
+          btn.disabled = true;
+          T('sh.sertifikat.publikasi.terbit', { id_agenda_sh: idAgendaPub }, { lengkap: true }).then(function (r) {
+            dataPub = r && r.data ? r.data : r;
+            gambarPanelPub(); Kom.toast('Sertifikat dipublikasikan.', 'sukses'); Kom.segar();
+          }).catch(function (er) { Kom.toast(Kom.errMsg(er), 'galat'); }).finally(function () { btn.disabled = false; });
+        });
+        ctx.on('#sh-pub-draf', 'click', function (e, btn) {
+          if (!idAgendaPub) return;
+          if (!confirm('Kembalikan ke mode draf? Nomor yang ada tetap, tetapi bisa dibuat ulang.')) return;
+          btn.disabled = true;
+          T('sh.sertifikat.publikasi.draf', { id_agenda_sh: idAgendaPub }, { lengkap: true }).then(function (r) {
+            dataPub = r && r.data ? r.data : r;
+            gambarPanelPub(); Kom.toast('Kembali ke draf.', 'sukses');
+          }).catch(function (er) { Kom.toast(Kom.errMsg(er), 'galat'); }).finally(function () { btn.disabled = false; });
+        });
+                ctx.on('#sh-studio-simpan', 'click', function (e, btn) {
           var formEl = ctx.el.querySelector('#sh-studio-form');
           btn.disabled = true;
           shSimpanPengaturanSertifikatDariForm(formEl).then(function () {
