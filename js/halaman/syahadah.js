@@ -1763,56 +1763,207 @@
     };
   }
 
-  function shPasangEditorPratinjauSertifikat_(wrap, form) {
-    if (!wrap || !form) return;
-    if (wrap._shEditorSertifikatOff) { wrap._shEditorSertifikatOff(); wrap._shEditorSertifikatOff = null; }
-    wrap.classList.add('sh-sert-studio-pratinjau');
-    var hal = wrap.querySelector('.sert-halaman-depan');
-    if (!hal) return;
-    var pos = shBacaPosDariForm_(form);
-    var drag = null;
-    var mapTeks = { judul: 'judul', sub: 'subjudul', kalimat: 'kalimat' };
-    function terapkanGayaDrag(el, p) {
+  function shPosBawaanStudioSertifikat_() {
+    return {
+      logo: { x: 50, y: 12 }, lembaga: { x: 50, y: 17 }, tagline: { x: 50, y: 20.5 },
+      judul: { x: 50, y: 30 }, sub: { x: 50, y: 38 }, kalimat: { x: 50, y: 46 },
+      nama: { x: 50, y: 54 }, meta: { x: 50, y: 61 }, level: { x: 50, y: 66 },
+      nomor: { x: 50, y: 71 }, tgl: { x: 50, y: 75 }, qr: { x: 11, y: 13 }, ttd_depan: { x: 50, y: 90 }
+    };
+  }
+
+  function shLabelBlokSertifikat_(id) {
+    var m = {
+      logo: 'Logo', lembaga: 'Nama lembaga', tagline: 'Tagline', judul: 'Judul utama',
+      sub: 'Subjudul', kalimat: 'Kalimat isi', nama: 'Nama peserta', meta: 'Nomor induk / unit',
+      level: 'Level & predikat', nomor: 'Nomor sertifikat', tgl: 'Tanggal', qr: 'QR verifikasi',
+      ttd_depan: 'Tanda tangan depan'
+    };
+    return m[id] || id;
+  }
+
+  function shUkurSemuaBlokFlex_(hal) {
+    var out = {};
+    hal.querySelectorAll('[data-sh-blok]').forEach(function (el) {
+      var id = el.getAttribute('data-sh-blok');
+      if (id) out[id] = shDefaultPosBlokSertifikat_(el, hal);
+    });
+    return out;
+  }
+
+  function shLengkapiPosBlok_(pos, hal, pakaiUkur) {
+    var bawaan = shPosBawaanStudioSertifikat_();
+    var ids = [];
+    hal.querySelectorAll('[data-sh-blok]').forEach(function (el) {
+      var id = el.getAttribute('data-sh-blok');
+      if (id) ids.push(id);
+    });
+    var out = {};
+    ids.forEach(function (id) {
+      if (pos[id] && !isNaN(Number(pos[id].x)) && !isNaN(Number(pos[id].y))) {
+        out[id] = { x: Math.round(Number(pos[id].x) * 10) / 10, y: Math.round(Number(pos[id].y) * 10) / 10 };
+      }
+    });
+    if (Object.keys(out).length >= ids.length) return out;
+    var measured = pakaiUkur ? shUkurSemuaBlokFlex_(hal) : {};
+    ids.forEach(function (id) {
+      if (out[id]) return;
+      out[id] = measured[id] || bawaan[id] || { x: 50, y: 50 };
+    });
+    return out;
+  }
+
+  function shPosTerlihatRusak_(pos) {
+    pos = pos || {};
+    var keys = Object.keys(pos);
+    if (keys.length < 4) return false;
+    var titik = {};
+    keys.forEach(function (k) {
+      var p = pos[k];
+      if (!p) return;
+      var t = Math.round(Number(p.x) * 2) / 2 + ',' + Math.round(Number(p.y) * 2) / 2;
+      titik[t] = (titik[t] || 0) + 1;
+    });
+    return Object.keys(titik).length <= 2;
+  }
+
+  function shTerapkanPosKeHalaman_(hal, pos) {
+    var isi = hal.querySelector('.sert-isi');
+    if (isi) isi.classList.add('sert-isi-bebas');
+    hal.querySelectorAll('[data-sh-blok]').forEach(function (el) {
+      var id = el.getAttribute('data-sh-blok');
+      var p = pos[id];
+      if (!p) return;
       el.style.position = 'absolute';
       el.style.left = p.x + '%';
       el.style.top = p.y + '%';
       el.style.transform = 'translate(-50%,-50%)';
       el.style.margin = '0';
       el.style.zIndex = '2';
+    });
+  }
+
+  function shPasangEditorPratinjauSertifikat_(wrap, form) {
+    if (!wrap || !form) return;
+    if (wrap._shEditorSertifikatOff) { wrap._shEditorSertifikatOff(); wrap._shEditorSertifikatOff = null; }
+    wrap.classList.add('sh-sert-studio-pratinjau');
+    var hal = wrap.querySelector('.sert-halaman-depan');
+    if (!hal) return;
+    var panel = wrap.closest('.kartu') && wrap.closest('.kartu').querySelector('#sh-pos-panel');
+    var posAwal = shBacaPosDariForm_(form);
+    if (shPosTerlihatRusak_(posAwal)) {
+      posAwal = {};
+      shTulisPosKeForm_(form, {});
+      wrap._shModePosManual = false;
     }
-    function mulaiBebas() {
-      var isi = hal.querySelector('.sert-isi');
-      if (isi) isi.classList.add('sert-isi-bebas');
+    var modeManual = wrap._shModePosManual === true || Object.keys(posAwal).length > 0;
+    wrap._shModePosManual = modeManual;
+    var pos = modeManual ? shLengkapiPosBlok_(posAwal, hal, !Object.keys(posAwal).length) : {};
+    var pilihId = wrap._shBlokPilih || 'judul';
+    var drag = null;
+    var mapTeks = { judul: 'judul', sub: 'subjudul', kalimat: 'kalimat' };
+
+    function sinkronPanel() {
+      if (!panel) return;
+      panel.hidden = !modeManual;
+      var sel = panel.querySelector('#sh-pos-blok');
+      if (sel) {
+        var ids = [];
+        hal.querySelectorAll('[data-sh-blok]').forEach(function (el) { ids.push(el.getAttribute('data-sh-blok')); });
+        sel.innerHTML = ids.filter(Boolean).map(function (id) {
+          return '<option value="' + esc(id) + '"' + (id === pilihId ? ' selected' : '') + '>' + esc(shLabelBlokSertifikat_(id)) + '</option>';
+        }).join('');
+      }
+      var p = pos[pilihId] || { x: 50, y: 50 };
+      var ix = panel.querySelector('#sh-pos-x');
+      var iy = panel.querySelector('#sh-pos-y');
+      if (ix) ix.value = String(p.x);
+      if (iy) iy.value = String(p.y);
     }
+
+    function setModeManual(on, sumber) {
+      modeManual = !!on;
+      wrap._shModePosManual = modeManual;
+      if (modeManual) {
+        if (sumber === 'bawaan') {
+          pos = shLengkapiPosBlok_({}, hal, false);
+        } else {
+          pos = shLengkapiPosBlok_(shBacaPosDariForm_(form), hal, sumber === 'ukur' || !Object.keys(shBacaPosDariForm_(form)).length);
+        }
+        shTerapkanPosKeHalaman_(hal, pos);
+        shTulisPosKeForm_(form, pos);
+      } else {
+        pos = {};
+        shTulisPosKeForm_(form, {});
+        var isi = hal.querySelector('.sert-isi');
+        if (isi) isi.classList.remove('sert-isi-bebas');
+        hal.querySelectorAll('[data-sh-blok]').forEach(function (el) { el.style.cssText = ''; });
+      }
+      wrap.classList.toggle('sh-sert-mode-pos', modeManual);
+      var tombolAktif = panel && panel.querySelector('#sh-pos-aktifkan');
+      if (tombolAktif) tombolAktif.hidden = modeManual;
+      sinkronPanel();
+      sorotBlok(pilihId);
+    }
+
+    function sorotBlok(id) {
+      pilihId = id || pilihId;
+      wrap._shBlokPilih = pilihId;
+      hal.querySelectorAll('.sh-sert-blok').forEach(function (x) {
+        x.classList.toggle('sh-sert-blok-pilih', x.getAttribute('data-sh-blok') === pilihId);
+      });
+      sinkronPanel();
+    }
+
+    function geserBlok(dx, dy) {
+      if (!modeManual) return;
+      if (!pos[pilihId]) pos[pilihId] = (shPosBawaanStudioSertifikat_()[pilihId] || { x: 50, y: 50 });
+      var p = pos[pilihId];
+      p.x = Math.max(4, Math.min(96, Math.round((p.x + dx) * 10) / 10));
+      p.y = Math.max(4, Math.min(96, Math.round((p.y + dy) * 10) / 10));
+      shTerapkanPosKeHalaman_(hal, pos);
+      shTulisPosKeForm_(form, pos);
+      sinkronPanel();
+    }
+
     function onMove(ev) {
-      if (!drag) return;
+      if (!drag || !modeManual) return;
+      if (!drag.gerak && (Math.abs(ev.clientX - drag.x0) + Math.abs(ev.clientY - drag.y0)) < 4) return;
+      drag.gerak = true;
       ev.preventDefault();
       var dx = (ev.clientX - drag.x0) / drag.rect.width * 100;
       var dy = (ev.clientY - drag.y0) / drag.rect.height * 100;
       var nx = Math.max(4, Math.min(96, drag.p0.x + dx));
       var ny = Math.max(4, Math.min(96, drag.p0.y + dy));
       pos[drag.id] = { x: Math.round(nx * 10) / 10, y: Math.round(ny * 10) / 10 };
-      terapkanGayaDrag(drag.el, pos[drag.id]);
+      shTerapkanPosKeHalaman_(hal, pos);
     }
     function onUp() {
       if (!drag) return;
-      mulaiBebas();
-      shTulisPosKeForm_(form, pos);
+      if (drag.gerak) {
+        shTulisPosKeForm_(form, pos);
+        sinkronPanel();
+      }
       drag = null;
     }
+
+    if (modeManual) {
+      pos = shLengkapiPosBlok_(posAwal, hal, !Object.keys(posAwal).length);
+      shTerapkanPosKeHalaman_(hal, pos);
+    }
+    wrap.classList.toggle('sh-sert-mode-pos', modeManual);
+
     hal.querySelectorAll('[data-sh-blok]').forEach(function (el) {
       el.classList.add('sh-sert-blok');
       el.addEventListener('mousedown', function (ev) {
         if (ev.button !== 0) return;
-        ev.preventDefault();
-        ev.stopPropagation();
         var id = el.getAttribute('data-sh-blok');
-        hal.querySelectorAll('.sh-sert-blok').forEach(function (x) { x.classList.remove('sh-sert-blok-pilih'); });
-        el.classList.add('sh-sert-blok-pilih');
-        mulaiBebas();
+        sorotBlok(id);
+        if (!modeManual) return;
+        ev.preventDefault();
         var p0 = pos[id] || shDefaultPosBlokSertifikat_(el, hal);
-        if (!pos[id]) { pos[id] = p0; terapkanGayaDrag(el, p0); }
-        drag = { el: el, id: id, rect: hal.getBoundingClientRect(), x0: ev.clientX, y0: ev.clientY, p0: { x: p0.x, y: p0.y } };
+        if (!pos[id]) { pos[id] = p0; shTerapkanPosKeHalaman_(hal, pos); }
+        drag = { el: el, id: id, gerak: false, rect: hal.getBoundingClientRect(), x0: ev.clientX, y0: ev.clientY, p0: { x: p0.x, y: p0.y } };
       });
       el.addEventListener('dblclick', function (ev) {
         ev.preventDefault();
@@ -1823,6 +1974,52 @@
         if (inp) { inp.focus(); inp.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
       });
     });
+    sorotBlok(pilihId);
+
+    if (panel && !panel._shPosPanelHook) {
+      panel._shPosPanelHook = true;
+      panel.querySelector('#sh-pos-aktifkan') && panel.querySelector('#sh-pos-aktifkan').addEventListener('click', function () {
+        setModeManual(true, 'ukur');
+      });
+      panel.querySelector('#sh-pos-otomatis') && panel.querySelector('#sh-pos-otomatis').addEventListener('click', function () {
+        if (!confirm('Kembali ke tata letak otomatis? Posisi manual akan dihapus.')) return;
+        setModeManual(false);
+        form.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+      panel.querySelector('#sh-pos-bawaan') && panel.querySelector('#sh-pos-bawaan').addEventListener('click', function () {
+        if (!modeManual) setModeManual(true, 'bawaan');
+        else {
+          pos = shLengkapiPosBlok_({}, hal, false);
+          shTerapkanPosKeHalaman_(hal, pos);
+          shTulisPosKeForm_(form, pos);
+          sinkronPanel();
+        }
+      });
+      panel.querySelector('#sh-pos-blok') && panel.querySelector('#sh-pos-blok').addEventListener('change', function (e) {
+        sorotBlok(e.target.value);
+      });
+      function dariInput() {
+        if (!modeManual) return;
+        var x = parseFloat(panel.querySelector('#sh-pos-x').value);
+        var y = parseFloat(panel.querySelector('#sh-pos-y').value);
+        if (isNaN(x) || isNaN(y)) return;
+        pos[pilihId] = { x: Math.max(4, Math.min(96, x)), y: Math.max(4, Math.min(96, y)) };
+        shTerapkanPosKeHalaman_(hal, pos);
+        shTulisPosKeForm_(form, pos);
+      }
+      panel.querySelector('#sh-pos-x') && panel.querySelector('#sh-pos-x').addEventListener('change', dariInput);
+      panel.querySelector('#sh-pos-y') && panel.querySelector('#sh-pos-y').addEventListener('change', dariInput);
+      panel.querySelectorAll('[data-sh-pos-nudge]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          if (!modeManual) { Kom.toast('Aktifkan mode atur posisi dulu.', 'info'); return; }
+          geserBlok(Number(btn.getAttribute('data-dx')) || 0, Number(btn.getAttribute('data-dy')) || 0);
+        });
+      });
+    }
+    var tombolAktif0 = panel && panel.querySelector('#sh-pos-aktifkan');
+    if (tombolAktif0) tombolAktif0.hidden = modeManual;
+    sinkronPanel();
+
     document.addEventListener('mousemove', onMove);
     document.addEventListener('mouseup', onUp);
     wrap._shEditorSertifikatOff = function () {
@@ -2216,7 +2413,7 @@
       '<label class="bidang"><span>Warna nama lembaga</span><input name="gaya_lembaga_warna" value="' + esc(g.lembaga_warna || '') + '"/></label></div>' +
       '<label class="bidang"><span><input type="checkbox" name="gaya_tanpa_basmalah" value="1"' + (g.tanpa_basmalah ? ' checked' : '') + '/> Sembunyikan basmalah di halaman depan</span></label>' +
       '<input type="hidden" name="gaya_pos_json" value="' + esc(JSON.stringify(g.pos || {})) + '"/>' +
-      '<p class="meta">Pratinjau cetak: <strong>klik</strong> blok teks lalu <strong>seret</strong> untuk mengatur posisi. <strong>Klik ganda</strong> pada judul/sub/kalimat membuka kolom teks di kiri. Jangan lupa <strong>Simpan</strong> setelah selesai.</p>';
+      '<p class="meta">Tata letak teks: pakai panel di pratinjau kanan → <strong>Atur posisi manual</strong>. Tanpa itu, sertifikat memakai susunan otomatis (aman). Klik ganda judul/sub/kalimat membuka kolom teks di sini. Jangan lupa <strong>Simpan</strong>.</p>';
   }
 
 
@@ -2379,10 +2576,23 @@
           var formEl = ctx.el.querySelector('#sh-studio-form');
           var zona = ctx.el.querySelector('#sh-studio-preview');
           if (!formEl || !zona) return;
+          var modeSimpan = zona._shModePosManual;
+          var blokSimpan = zona._shBlokPilih;
+          var posForm = shBacaPosDariForm_(formEl);
+          if (shPosTerlihatRusak_(posForm)) {
+            shTulisPosKeForm_(formEl, {});
+            modeSimpan = false;
+            Kom.toast('Posisi manual sebelumnya bertumpuk — dipulihkan ke tata letak otomatis.', 'info');
+          }
           var cfgL = shCfgDariFormStudio(formEl);
+          if (!modeSimpan && !(cfgL.gaya && cfgL.gaya.pos && Object.keys(cfgL.gaya.pos).length)) {
+            if (cfgL.gaya) delete cfgL.gaya.pos;
+          }
           shPerbaruiPratinjauFormSertifikat_(formEl);
           if (zona._shEditorSertifikatOff) { zona._shEditorSertifikatOff(); zona._shEditorSertifikatOff = null; }
           zona.innerHTML = shHtmlSertifikat(shContohDataSertifikat(cfgL));
+          zona._shModePosManual = modeSimpan;
+          zona._shBlokPilih = blokSimpan;
           zona.querySelectorAll('[data-sh-qr]').forEach(function (el) {
             shMuatQr(el, el.getAttribute("data-sh-qr"), 110);
           });
@@ -2394,7 +2604,23 @@
           '<div class="grid-dua" style="gap:16px;align-items:start">' +
           '<div class="kartu"><h3>Properti template</h3><form id="sh-studio-form" class="form-vertical">' + shIsiFormPengaturanSertifikat(cfg) +
           '<div class="toolbar" style="margin-top:12px"><button type="button" class="btn btn-hijau" id="sh-studio-simpan">Simpan</button></div></form></div>' +
-          '<div class="kartu"><h3>Pratinjau cetak</h3><p class="sh-sert-studio-baris">Mode latar <strong>Gambar eksternal</strong> + unggah/URL agar latar tampil. Klik dan seret teks di bawah untuk menggeser posisi.</p><div id="sh-studio-preview" class="sert-zona-wrap"></div></div></div>';
+          '<div class="kartu"><h3>Pratinjau cetak</h3>' +
+          '<p class="sh-sert-studio-baris">Latar: mode <strong>Gambar eksternal</strong> + unggah/URL. Tata letak teks: aktifkan <strong>Atur posisi manual</strong> sebelum menyeret — hindari klik langsung tanpa mode (teks bisa bertumpuk).</p>' +
+          '<div id="sh-pos-panel" class="sh-pos-panel" hidden>' +
+          '<p class="meta" data-sh-pos-hint>Blok terpilih — geser di sertifikat atau isi X/Y (% dari kiri & atas halaman).</p>' +
+          '<div class="sh-pos-form">' +
+          '<label class="bidang"><span>Blok teks</span><select id="sh-pos-blok"></select></label>' +
+          '<div class="form-grid sh-pos-xy"><label class="bidang"><span>X (%)</span><input id="sh-pos-x" type="number" step="0.5" min="4" max="96"/></label>' +
+          '<label class="bidang"><span>Y (%)</span><input id="sh-pos-y" type="number" step="0.5" min="4" max="96"/></label></div>' +
+          '<div class="toolbar sh-pos-nudge"><span class="meta">Geser halus:</span>' +
+          '<button type="button" class="btn btn-kecil btn-ghost" data-sh-pos-nudge data-dx="0" data-dy="-1">↑</button>' +
+          '<button type="button" class="btn btn-kecil btn-ghost" data-sh-pos-nudge data-dx="0" data-dy="1">↓</button>' +
+          '<button type="button" class="btn btn-kecil btn-ghost" data-sh-pos-nudge data-dx="-1" data-dy="0">←</button>' +
+          '<button type="button" class="btn btn-kecil btn-ghost" data-sh-pos-nudge data-dx="1" data-dy="0">→</button></div>' +
+          '<div class="toolbar" style="margin-top:8px;flex-wrap:wrap"><button type="button" class="btn btn-kecil btn-ghost" id="sh-pos-bawaan">↺ Tata letak standar</button>' +
+          '<button type="button" class="btn btn-kecil btn-ghost" id="sh-pos-otomatis">Otomatis (batalkan manual)</button></div></div></div>' +
+          '<div class="toolbar" style="margin:10px 0"><button type="button" class="btn btn-hijau btn-kecil" id="sh-pos-aktifkan">▸ Atur posisi manual</button></div>' +
+          '<div id="sh-studio-preview" class="sert-zona-wrap"></div></div></div>';
         ctx.el.innerHTML = html;
         shPasangUnggahSpesimenTtd_(ctx.el);
         shPasangUnggahLatar_(ctx.el);

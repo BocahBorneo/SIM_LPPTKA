@@ -1,4 +1,4 @@
-const V = 'sim-lpptka-v1.10.3';
+const V = 'sim-lpptka-v1.10.4';
 const ASSET = [
   './', './index.html', './manifest.json',
   './assets/icon-192.png', './assets/icon-512.png',
