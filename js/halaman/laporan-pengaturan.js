@@ -965,13 +965,14 @@
           '<label class="bidang"><span>AI_MODEL (opsional)</span><input name="AI_MODEL" value="' + esc(info.ai_model || 'claude-sonnet-4-20250514') + '" placeholder="claude-sonnet-4-20250514"/></label>' +
           '<label class="bidang lebar"><span>SUPABASE_URL</span><input name="SUPABASE_URL" value="' + esc(info.supabase_url || '') + '" placeholder="https://xxxx.supabase.co"/></label>' +
           '<label class="bidang"><span>SUPABASE_SERVICE_KEY (tersamar: ' + esc((info.supabase_key && info.supabase_key.tampil) || 'belum diatur') + ')</span><input name="SUPABASE_SERVICE_KEY" type="password" placeholder="service_role — jangan anon key" autocomplete="off"/></label>' +
+          '<label class="bidang"><span>SUPABASE_ACCESS_TOKEN (opsional, tersamar: ' + esc((info.supabase_token && info.supabase_token.tampil) || 'belum diatur') + ')</span><input name="SUPABASE_ACCESS_TOKEN" type="password" placeholder="Personal Access Token — untuk menjalankan SETUP_SUPABASE.sql otomatis" autocomplete="off"/></label>' +
           '</div><div class="modal-aksi"><button type="submit" class="btn btn-hijau">Simpan Kredensial</button></div></form>' +
           '<p class="meta">Gunakan nilai <code>__HAPUS__</code> untuk menghapus sebuah kredensial. Rahasia hanya disimpan di Script Properties.</p></div>';
         ctx.el.innerHTML = h;
         ctx.on('#form-rah', 'submit', function (e, f) {
           e.preventDefault();
           var fd = new FormData(f), data = {};
-          ['FONNTE_TOKEN', 'GOOGLE_CLIENT_ID', 'ANTHROPIC_API_KEY', 'AI_MODEL', 'SUPABASE_URL', 'SUPABASE_SERVICE_KEY'].forEach(function (k) {
+          ['FONNTE_TOKEN', 'GOOGLE_CLIENT_ID', 'ANTHROPIC_API_KEY', 'AI_MODEL', 'SUPABASE_URL', 'SUPABASE_SERVICE_KEY', 'SUPABASE_ACCESS_TOKEN'].forEach(function (k) {
             var v = fd.get(k);
             if (v !== null && v !== undefined && String(v) !== '') data[k] = v;
           });
