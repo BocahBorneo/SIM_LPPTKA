@@ -91,5 +91,5 @@ function pastikanJsQR(){
 
 /* v1.8.0 — Kartu identitas & Presensi Kegiatan: tandai sebagai aksi BACA agar boleh di-batch.
    presensi.kegiatan hasilnya tidak bergantung payload; presensi.daftar bergantung payload. */
-aksiBaca("master.kartu.list presensi.kegiatan sh.sertifikat.detail sh.sertifikat.pengaturan sh.sertifikat.publikasi doc.detail doc.template.baca");
+aksiBaca("master.kartu.list presensi.kegiatan sh.sertifikat.detail sh.sertifikat.pengaturan sh.sertifikat.publikasi doc.detail doc.template.baca supabase.status");
 aksiBacaPay("presensi.daftar");
