@@ -1544,19 +1544,160 @@
     }
   };
 
-  /* ============== SERTIFIKAT ============== */
+    /* ============== SERTIFIKAT ============== */
+  function shMuatQr(el, teks, px) {
+    if (!el || !teks) return;
+    px = px || 120;
+    if (typeof pastikanQr === 'function') {
+      pastikanQr().then(function (QR) {
+        try {
+          el.innerHTML = '';
+          var qr = QR(0, 'M');
+          qr.addData(String(teks));
+          qr.make();
+          el.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 1, scalable: true });
+        } catch (e) { el.textContent = 'QR'; }
+      }).catch(function () { el.textContent = 'QR'; });
+    } else { el.textContent = 'QR'; }
+  }
+
+  function shHtmlSertifikat(d) {
+    d = d || {};
+    var p = d.peserta || {};
+    var cfg = d.pengaturan || {};
+    var lem = d.lembaga || {};
+    var rekap = d.rekap || {};
+    var logo = (window.CONFIG && CONFIG.APP_LOGO_URL) || '';
+    var verif = (p.nomor_sertifikat || '') + '.' + (p.token_qr || '');
+    var linkVerif = (location.origin + location.pathname) + '#/verifikasi?token=' + encodeURIComponent(verif);
+    var modeUrl = cfg.mode_latar === 'url';
+    var bgDepan = modeUrl && cfg.url_depan ? 'background-image:url(' + esc(cfg.url_depan) + ')' : '';
+    var bgBlk = modeUrl && cfg.url_belakang ? 'background-image:url(' + esc(cfg.url_belakang) + ')' : '';
+    var ttd = (cfg.penandatangan || []).filter(function (t) { return t && (t.nama || t.jabatan); });
+    if (!ttd.length) ttd = [{ nama: '', jabatan: 'Ketua LPPTKA Kota Tarakan', nip: '' }];
+    var detail = rekap.detail || [];
+    var barisNilai = '';
+    detail.forEach(function (it, i) {
+      barisNilai += '<tr><td>' + (i + 1) + '</td><td>' + esc(it.nama_kategori || it.kategori || '-') + '</td><td class="tengah">' + esc(it.skor === '' || it.skor == null ? '—' : String(it.skor)) + '</td>' +
+        '<td class="tengah">' + esc(it.min_lulus != null ? String(it.min_lulus) : '—') + '</td><td class="tengah">' + esc(it.lolos ? 'Lulus' : 'Belum') + '</td></tr>';
+    });
+    if (!barisNilai) barisNilai = '<tr><td colspan="5" class="tengah meta">Belum ada rincian nilai per kategori.</td></tr>';
+    var gridTtd = ttd.map(function (t) {
+      return '<div class="sert-ttd-slot"><div class="sert-ttd-garis"></div><p class="sert-ttd-nama">' + esc(t.nama || '') + '</p><p class="sert-ttd-jab">' + esc(t.jabatan || '') + '</p>' +
+        (t.nip ? '<p class="sert-ttd-nip">NIP. ' + esc(t.nip) + '</p>' : '') + '</div>';
+    }).join('');
+    return '<div id="sert-cetak-zona" class="sert-zona">' +
+      '<section class="sert-halaman sert-halaman-depan' + (modeUrl && cfg.url_depan ? ' sert-halaman-url' : '') + '" style="' + bgDepan + '">' +
+      '<div class="sert-ornamen"></div><div class="sert-isi">' +
+      (logo ? '<img class="sert-logo" src="' + esc(logo) + '" alt=""/>' : '') +
+      '<p class="sert-lembaga">' + esc(lem.nama || 'LPPTKA-BKPRMI Kota Tarakan') + '</p>' +
+      '<p class="sert-tagline">' + esc(lem.tagline || 'Bumi Paguntaka') + '</p>' +
+      '<h1 class="sert-judul">' + esc(cfg.judul || 'Sertifikat Kompetensi') + '</h1>' +
+      '<p class="sert-sub">' + esc(cfg.subjudul || 'Syahadah Guru') + '</p>' +
+      '<p class="sert-kalimat">' + esc(cfg.kalimat || '') + '</p>' +
+      '<p class="sert-nama">' + esc(p.nama_sdm || '-') + '</p>' +
+      '<p class="sert-meta">Nomor Induk: <strong>' + esc(p.nomor_induk || '—') + '</strong> • Unit ' + esc(p.nomor_unit ? '[' + p.nomor_unit + '] ' + (p.nama_unit || '') : (p.nama_unit || '—')) + '</p>' +
+      '<p class="sert-level">Lulus <strong>Syahadah ' + esc(romawi(p.level_syahadah)) + '</strong> — predikat <strong>' + esc(p.predikat || rekap.predikat || '—') + '</strong></p>' +
+      '<p class="sert-nomor">No. ' + esc(p.nomor_sertifikat || '') + '</p>' +
+      '<p class="sert-tgl">Tarakan, ' + esc(Kom.tgl(p.tanggal_lulus)) + '</p>' +
+      '<div class="sert-qr-wrap"><div class="sert-qr" data-sh-qr="' + esc(linkVerif) + '"></div><p class="sert-qr-cap">Scan untuk verifikasi</p></div>' +
+      '</div></section>' +
+      '<section class="sert-halaman sert-halaman-belakang halaman-baru' + (modeUrl && cfg.url_belakang ? ' sert-halaman-url' : '') + '" style="' + bgBlk + '">' +
+      '<div class="sert-ornamen sert-ornamen-tipis"></div><div class="sert-isi">' +
+      '<h2 class="sert-judul-belakang">Rincian Penilaian Syahadah ' + esc(romawi(p.level_syahadah)) + '</h2>' +
+      '<p class="sert-meta-belakang">' + esc(p.nama_sdm || '') + ' • Kec. ' + esc(p.nama_kecamatan || '—') + '</p>' +
+      '<table class="sert-tabel-nilai"><thead><tr><th>No</th><th>Kategori Materi</th><th>Nilai</th><th>Min</th><th>Status</th></tr></thead><tbody>' + barisNilai + '</tbody></table>' +
+      '<div class="sert-ringkas-akhir"><span>Nilai akhir: <strong>' + esc(String(rekap.nilai_akhir != null ? rekap.nilai_akhir : (p.nilai_akhir || '—'))) + '</strong></span>' +
+      '<span>Predikat: <strong>' + esc(rekap.predikat || p.predikat || '—') + '</strong></span></div>' +
+      '<div class="sert-ttd-grid sert-ttd-' + Math.min(4, ttd.length) + '">' + gridTtd + '</div></div></section></div>';
+  }
+
+  function shBukaCetakSertifikat(idReg) {
+    return Q('sh.sertifikat.detail', { id_registrasi: idReg }, { paksa: true }).then(function (d) {
+      var html = '<div class="sert-toolbar no-print"><p class="meta">Pratinjau 2 halaman (depan + nilai). Gunakan <strong>Cetak / Simpan PDF</strong>; aktifkan latar belakang di dialog cetak bila perlu.</p>' +
+        '<button type="button" class="btn btn-hijau" id="sert-btn-cetak">Cetak / PDF</button><button type="button" class="btn btn-ghost" id="sert-btn-tutup">Tutup</button></div>' + shHtmlSertifikat(d);
+      document.body.classList.add('cetak-sertifikat');
+      var latar = document.createElement('div');
+      latar.id = 'sert-overlay';
+      latar.className = 'sert-overlay';
+      latar.innerHTML = html;
+      document.body.appendChild(latar);
+      latar.querySelectorAll('[data-sh-qr]').forEach(function (el) {
+        shMuatQr(el, el.getAttribute('data-sh-qr'), 110);
+      });
+      function tutup() {
+        document.body.classList.remove('cetak-sertifikat');
+        if (latar.parentNode) latar.parentNode.removeChild(latar);
+      }
+      if (window.Router && Router._pembersih) Router._pembersih.push(tutup);
+      latar.querySelector('#sert-btn-tutup').addEventListener('click', tutup);
+      latar.querySelector('#sert-btn-cetak').addEventListener('click', function () { window.print(); });
+      latar.addEventListener('click', function (e) { if (e.target === latar) tutup(); });
+    });
+  }
+
+  function shModalPengaturanSertifikat() {
+    return Q('sh.sertifikat.pengaturan', {}, { paksa: true }).then(function (cfg) {
+      cfg = cfg || {};
+      var ttd = cfg.penandatangan || [{ nama: '', jabatan: '', nip: '' }];
+      while (ttd.length < 4) ttd.push({ nama: '', jabatan: '', nip: '' });
+      function barisTtd(i) {
+        var t = ttd[i] || {};
+        return '<div class="form-grid" style="margin-bottom:10px"><label class="bidang"><span>Nama</span><input name="ttd_nama_' + i + '" value="' + esc(t.nama || '') + '"/></label>' +
+          '<label class="bidang"><span>Jabatan</span><input name="ttd_jab_' + i + '" value="' + esc(t.jabatan || '') + '"/></label>' +
+          '<label class="bidang"><span>NIP (opsional)</span><input name="ttd_nip_' + i + '" value="' + esc(t.nip || '') + '"/></label></div>';
+      }
+      var isi = '<label class="bidang lebar"><span>Judul sertifikat (halaman depan)</span><input name="judul" value="' + esc(cfg.judul || '') + '"/></label>' +
+        '<label class="bidang lebar"><span>Subjudul</span><input name="subjudul" value="' + esc(cfg.subjudul || '') + '"/></label>' +
+        '<label class="bidang lebar"><span>Kalimat pembuka</span><textarea name="kalimat" rows="2">' + esc(cfg.kalimat || '') + '</textarea></label>' +
+        '<label class="bidang"><span>Mode latar</span><select name="mode_latar"><option value="bawaan"' + (cfg.mode_latar !== 'url' ? ' selected' : '') + '>Bawaan (motif islami)</option><option value="url"' + (cfg.mode_latar === 'url' ? ' selected' : '') + '>Gambar eksternal (URL)</option></select></label>' +
+        '<label class="bidang lebar"><span>URL gambar latar halaman depan</span><input name="url_depan" placeholder="https://…" value="' + esc(cfg.url_depan || '') + '"/></label>' +
+        '<label class="bidang lebar"><span>URL gambar latar halaman belakang (opsional)</span><input name="url_belakang" placeholder="https://…" value="' + esc(cfg.url_belakang || '') + '"/></label>' +
+        '<p class="meta">Isi 1–4 penandatangan. Kosongkan nama untuk menyembunyikan slot.</p>' +
+        barisTtd(0) + barisTtd(1) + barisTtd(2) + barisTtd(3);
+      Kom.modal({
+        judul: 'Pengaturan Sertifikat Syahadah', labelOk: 'Simpan', isi: '<form id="form-sert-set">' + isi + '</form>',
+        onOk: function (form, mk) {
+          var fd = new FormData(form);
+          var pen = [];
+          for (var i = 0; i < 4; i++) {
+            var nm = String(fd.get('ttd_nama_' + i) || '').trim();
+            var jb = String(fd.get('ttd_jab_' + i) || '').trim();
+            var nip = String(fd.get('ttd_nip_' + i) || '').trim();
+            if (nm || jb) pen.push({ nama: nm, jabatan: jb, nip: nip });
+          }
+          return T('sh.sertifikat.pengaturan.simpan', {
+            data: {
+              judul: fd.get('judul'), subjudul: fd.get('subjudul'), kalimat: fd.get('kalimat'),
+              mode_latar: fd.get('mode_latar'), url_depan: fd.get('url_depan'), url_belakang: fd.get('url_belakang'),
+              penandatangan: pen
+            }
+          }, { lengkap: true }).then(function () {
+            Kom.toast('Pengaturan sertifikat disimpan.', 'sukses');
+            Kom.segar();
+            mk.tutup();
+          }).catch(function (er) {
+            mk.galat(Kom.errMsg(er));
+            return false;
+          });
+        }
+      });
+    });
+  }
+
   Halaman['sh-sertifikat'] = {
-    muat: function () { return [['sh.sertifikat', { q: '', hal: 1, ukuran: 50, id_kecamatan: '' }], ['ref.data', {}]]; },
+    muat: function () { return [['sh.sertifikat', { q: '', id_kecamatan: '' }], ['ref.data', {}]]; },
     render: function (ctx) {
       siapkan(ctx);
       var me = Sesi.me() || {};
+      var kelola = bolehKelola(me);
       var st = { q: '', kec: '' }, rows = [];
       if (me.role === 'supervisi_kec' && me.id_kecamatan) st.kec = String(me.id_kecamatan);
 
       function muat(refresh) {
         var opt = refresh ? { paksa: true } : undefined;
         return Promise.all([
-          Q('sh.sertifikat', { q: st.q, hal: 1, ukuran: 50, id_kecamatan: st.kec }, opt),
+          Q('sh.sertifikat', { q: st.q, id_kecamatan: st.kec }, opt),
           Q('ref.data', {}, opt)
         ]).then(function (r) {
           if (ctx.basi()) return;
@@ -1567,24 +1708,37 @@
       }
 
       function gambar() {
-        var h = kepala('Sertifikat Syahadah Guru', 'Sertifikat terbit untuk peserta berstatus Lulus. Tautan verifikasi memakai QR/HMAC.', 'sh-sertifikat');
-        h += '<div class="kartu"><div class="toolbar"><div class="toolbar-cari"><span>⌕</span><input id="sh-sq" type="search" placeholder="Cari nama / nomor…" value="' + esc(st.q) + '"/></div>' +
+        var aksiKepala = (kelola ? '<button type="button" class="btn btn-ghost" id="sh-s-set">⚙ Pengaturan</button>' : '');
+        var h = kepala('Sertifikat Syahadah Guru', 'Desain 2 halaman (depan + rincian nilai). Terbit otomatis saat peserta lulus lengkap.', 'sh-sertifikat', aksiKepala);
+        h += '<div class="kartu"><div class="toolbar"><div class="toolbar-cari"><span>⌕</span><input id="sh-sq" type="search" placeholder="Cari nama / nomor…" value="' + esc(st.q) + '" autocomplete="off"/></div>' +
           '<select id="sh-s-kec" class="filter-pilih"' + (me.role === 'supervisi_kec' ? ' disabled title="Cakupan kecamatan Anda"' : '') + '>' +
           Kom.opsiFilterKec(Kom.ref, me).map(function (o) {
             return '<option value="' + esc(o.v) + '"' + (String(o.v) === String(st.kec) ? ' selected' : '') + '>' + esc(o.t) + '</option>';
-          }).join('') + '</select></div></div>';
-        if (!rows.length) h += '<div class="kartu">' + kosongKartu('Belum ada sertifikat', 'Sertifikat terbit otomatis saat peserta ditandai Lulus.') + '</div>';
-        rows.forEach(function (x) {
+          }).join('') + '</select></div>' +
+          '<p class="meta">Total ' + rows.length + ' peserta lulus.</p></div>';
+        if (!rows.length) h += '<div class="kartu">' + kosongKartu('Belum ada sertifikat', 'Pastikan nilai lengkap dan status Lulus (Input Nilai atau Pendaftaran).') + '</div>';
+        rows.forEach(function (x, i) {
           var link = '#/verifikasi?token=' + encodeURIComponent((x.nomor_sertifikat || '') + '.' + (x.token_qr || ''));
-          h += '<div class="kartu" style="margin-bottom:10px"><div class="kartu-kepala"><div><strong>' + esc(x.nama_sdm || '-') + '</strong><br>' +
+          h += '<div class="kartu sh-sert-kartu"><div class="kartu-kepala"><div><strong>' + esc(x.nama_sdm || '-') + '</strong><br>' +
             '<small class="meta">' + esc(metaUnitAsal(x) || '—') + '</small><br>' +
             '<small class="meta">Syahadah ' + esc(romawi(x.level_syahadah)) + ' • Lulus ' + esc(Kom.tgl(x.tanggal_lulus)) + '</small><br>' +
-            '<small class="meta">' + esc(x.nomor_sertifikat || '') + '</small></div>' +
-            '<a class="btn btn-kecil btn-ghost" href="' + esc(link) + '">Verifikasi ↗</a></div></div>';
+            '<small class="meta">' + esc(x.nomor_sertifikat || '—') + '</small></div>' +
+            '<div class="kartu-aksi kolom-aksi"><button type="button" class="btn btn-kecil btn-hijau" data-sert-cetak="' + i + '">Pratinjau / Cetak</button>' +
+            '<a class="btn btn-kecil btn-ghost" href="' + esc(link) + '">Verifikasi ↗</a></div></div></div>';
         });
         Kom.gantiIsi(ctx.el, h);
       }
 
+      if (!ctx._shSertHook) {
+        ctx._shSertHook = true;
+        ctx.on('#sh-s-set', 'click', function () { shModalPengaturanSertifikat().catch(function (er) { Kom.toast(Kom.errMsg(er), 'galat'); }); });
+        ctx.on('[data-sert-cetak]', 'click', function (e, t) {
+          var x = rows[Number(t.getAttribute('data-sert-cetak'))];
+          if (!x || !x.id_registrasi) return;
+          t.disabled = true;
+          shBukaCetakSertifikat(x.id_registrasi).catch(function (er) { Kom.toast(Kom.errMsg(er), 'galat'); }).finally(function () { t.disabled = false; });
+        });
+      }
       ctx.on('#sh-sq', 'input', debounce(function (e, t) { st.q = t.value; muat(true); }, 350));
       ctx.on('#sh-s-kec', 'change', function (e, t) { st.kec = t.value; muat(true); });
       return muat(false);
@@ -1668,8 +1822,11 @@
         if (!confirm('Terbitkan surat remedial untuk ' + (x.nama_sdm || 'peserta') + '?')) return;
         t.disabled = true;
         T('sh.remedial.terbit', { id_registrasi: x.id_registrasi }, { lengkap: true }).then(function (d) {
-          Kom.toast('Dokumen terbit: ' + ((d.data && d.data.nomor) || ''));
+          var id = (d.data && d.data.id_dokumen) || '';
+          var nomor = (d.data && d.data.nomor) || '';
+          Kom.toast('Dokumen terbit: ' + nomor, 'sukses');
           Kom.segar(); muat(true);
+          if (id) location.hash = '#/doc-cetak?id=' + encodeURIComponent(id);
         }).catch(function (er) { t.disabled = false; Kom.toast(Kom.errMsg(er), 'galat'); });
       });
       return muat(false);

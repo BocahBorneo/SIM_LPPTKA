@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@500;600;700&family=Playfair+Display:wght@600;700;800&family=Amiri:wght@400;700&display=swap');
 :root{
   --navy:#0B1220;--navy-top:#0F172A;--surface:#F1F5F9;--card:#FFFFFF;
   --emerald:#0F6B4F;--emerald2:#16A34A;--gold:#D4A017;
@@ -743,4 +743,128 @@ tr.sh-rekap-total td{background:#F0FDF4;border-top:2px solid var(--emerald)}
 @media(max-width:700px){
   .asisten-wrap{max-height:none;min-height:60vh}
   .asisten-baris{max-width:100%}
+}
+
+/* =====================================================================
+   SERTIFIKAT SYAHADAH (2 halaman: depan + rincian nilai) — nuansa islami
+   Kelas dipakai oleh syahadah.js: .sert-overlay .sert-halaman .sert-isi dst.
+   Ukuran memakai satuan --mm (1mm relatif lebar kertas) agar skala sama di
+   layar dan cetak: layar --mm = lebar/297, cetak --mm = 1mm.
+   ===================================================================== */
+.sert-overlay{position:fixed;inset:0;z-index:250;overflow:auto;background:rgba(11,18,32,.72);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);padding:18px 12px 40px}
+.sert-toolbar{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;background:#fff;border:1px solid var(--border);border-radius:14px;padding:10px 14px;margin:0 auto 14px;max-width:1120px;box-shadow:var(--shadow)}
+.sert-toolbar .meta{margin:0;flex:1 1 260px;font-size:.78rem}
+.sert-zona{display:flex;flex-direction:column;align-items:center;gap:18px;max-width:1120px;margin:0 auto;container-type:inline-size}
+.sert-halaman{--mm:calc(100cqw / 297);position:relative;width:100%;max-width:1120px;aspect-ratio:297/210;overflow:hidden;border-radius:6px;color:#143026;background-color:#FFFBF0;font-family:Inter,"Segoe UI",sans-serif;box-shadow:0 18px 48px rgba(0,0,0,.35)}
+.sert-halaman *{box-sizing:border-box}
+/* Motif latar bawaan: geometri bintang/orabesque keemasan + gradasi zamrud halus */
+.sert-halaman-depan{background-image:radial-gradient(circle at 12% 10%,rgba(212,160,23,.16) 0,transparent 32%),radial-gradient(circle at 88% 92%,rgba(15,107,79,.14) 0,transparent 34%),repeating-linear-gradient(45deg,rgba(15,107,79,.045) 0 calc(var(--mm)*1),transparent calc(var(--mm)*1) calc(var(--mm)*4)),repeating-linear-gradient(-45deg,rgba(212,160,23,.06) 0 calc(var(--mm)*1),transparent calc(var(--mm)*1) calc(var(--mm)*4)),linear-gradient(160deg,#FFFDF4,#F6EFDB)}
+.sert-halaman-belakang{background-image:repeating-linear-gradient(45deg,rgba(15,107,79,.035) 0 calc(var(--mm)*1),transparent calc(var(--mm)*1) calc(var(--mm)*4.5)),radial-gradient(circle at 50% 0,rgba(212,160,23,.12) 0,transparent 38%),linear-gradient(180deg,#FFFDF5,#FAF3E3)}
+.sert-halaman-url{background-size:cover;background-position:center;background-repeat:no-repeat}
+.sert-ornamen{position:absolute;inset:calc(var(--mm)*5);pointer-events:none;border:calc(var(--mm)*0.9) double #C79A2A;border-radius:calc(var(--mm)*2);box-shadow:inset 0 0 0 calc(var(--mm)*0.35) #FFFBF0,inset 0 0 0 calc(var(--mm)*1.25) #0F6B4F}
+.sert-ornamen::before,.sert-ornamen::after{content:"۞";position:absolute;font-family:Amiri,"Times New Roman",serif;font-size:calc(var(--mm)*5.4);line-height:1;color:#C79A2A;background:#FFFBF0;padding:0 calc(var(--mm)*1.5)}
+.sert-ornamen::before{top:calc(var(--mm)*-3.3);left:50%;transform:translateX(-50%)}
+.sert-ornamen::after{bottom:calc(var(--mm)*-3.3);left:50%;transform:translateX(-50%)}
+.sert-ornamen-tipis{inset:calc(var(--mm)*5);border-width:calc(var(--mm)*0.4);border-style:solid;border-color:rgba(15,107,79,.55)}
+.sert-halaman-url .sert-ornamen{display:none}
+.sert-isi{position:relative;z-index:1;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:calc(var(--mm)*15) calc(var(--mm)*22) calc(var(--mm)*14);gap:0}
+.sert-halaman-url .sert-isi{align-self:center;height:auto;max-height:calc(100% - var(--mm)*24);margin:calc(var(--mm)*12) auto;background:rgba(255,251,240,.9);border-radius:calc(var(--mm)*3);padding:calc(var(--mm)*10) calc(var(--mm)*16)}
+.sert-isi p{margin:0}
+.sert-halaman-depan .sert-isi::before{content:"﷽";display:block;font-family:Amiri,"Traditional Arabic","Times New Roman",serif;font-size:calc(var(--mm)*8.6);line-height:1.15;color:#0F6B4F;margin-bottom:calc(var(--mm)*3)}
+.sert-logo{width:calc(var(--mm)*17);height:calc(var(--mm)*17);object-fit:contain;border-radius:50%;border:calc(var(--mm)*0.5) solid #C79A2A;background:#fff;padding:calc(var(--mm)*0.8);margin-bottom:calc(var(--mm)*2.5)}
+.sert-lembaga{font-family:Poppins,Inter,sans-serif;font-size:calc(var(--mm)*3.6);font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:#0F3D2E}
+.sert-tagline{font-size:calc(var(--mm)*2.8);letter-spacing:.06em;color:#7A6A3A;margin-top:calc(var(--mm)*0.8) !important}
+.sert-judul{font-family:"Playfair Display",Poppins,serif;font-size:calc(var(--mm)*13);font-weight:800;line-height:1.05;letter-spacing:.02em;color:#0F3D2E;margin:calc(var(--mm)*4.5) 0 calc(var(--mm)*1.2) !important;text-shadow:0 calc(var(--mm)*0.3) 0 rgba(212,160,23,.45)}
+.sert-sub{font-family:Poppins,Inter,sans-serif;font-size:calc(var(--mm)*4.2);font-weight:600;letter-spacing:.22em;text-transform:uppercase;color:#C79A2A}
+.sert-kalimat{font-size:calc(var(--mm)*3.4);color:#3F4A45;margin:calc(var(--mm)*6) 0 calc(var(--mm)*1) !important}
+.sert-nama{font-family:"Playfair Display",Georgia,serif;font-size:calc(var(--mm)*10.5);font-weight:700;font-style:italic;color:#143026;line-height:1.12;margin:calc(var(--mm)*1) 0 calc(var(--mm)*2.2) !important;padding:0 calc(var(--mm)*6) calc(var(--mm)*1.6);border-bottom:calc(var(--mm)*0.4) solid #C79A2A;display:inline-block;max-width:92%}
+.sert-meta{font-size:calc(var(--mm)*3);color:#4B5563}
+.sert-level{font-size:calc(var(--mm)*3.6);color:#143026;margin-top:calc(var(--mm)*1.8) !important}
+.sert-level strong{color:#0F6B4F}
+.sert-nomor{font-family:"Courier New",monospace;font-size:calc(var(--mm)*3);letter-spacing:.04em;color:#7A6A3A;margin-top:calc(var(--mm)*2) !important}
+.sert-tgl{font-size:calc(var(--mm)*3);color:#4B5563;margin-top:calc(var(--mm)*0.6) !important}
+.sert-qr-wrap{position:absolute;right:calc(var(--mm)*20);bottom:calc(var(--mm)*11);display:flex;flex-direction:column;align-items:center;gap:calc(var(--mm)*0.8)}
+.sert-qr{width:calc(var(--mm)*23);height:calc(var(--mm)*23);padding:calc(var(--mm)*1.4);background:#fff;border:calc(var(--mm)*0.4) solid #C79A2A;border-radius:calc(var(--mm)*1.5);display:grid;place-items:center}
+.sert-qr img,.sert-qr canvas,.sert-qr svg{display:block;width:100% !important;height:100% !important}
+.sert-qr-cap{font-size:calc(var(--mm)*2.2);color:#7A6A3A;letter-spacing:.04em}
+.sert-halaman-depan .sert-isi{padding-bottom:calc(var(--mm)*34)}
+/* Halaman belakang: rincian nilai */
+.sert-halaman-belakang .sert-isi{justify-content:flex-start;padding:calc(var(--mm)*17) calc(var(--mm)*20) calc(var(--mm)*14)}
+.sert-judul-belakang{font-family:"Playfair Display",Poppins,serif;font-size:calc(var(--mm)*6.2);font-weight:700;color:#0F3D2E;margin:0 0 calc(var(--mm)*1);letter-spacing:.02em}
+.sert-meta-belakang{font-size:calc(var(--mm)*3.1);color:#4B5563;margin:0 0 calc(var(--mm)*4) !important}
+.sert-tabel-nilai{width:100%;max-width:calc(var(--mm)*190);border-collapse:collapse;font-size:calc(var(--mm)*3.1);margin:0 auto}
+.sert-tabel-nilai th{background:#0F6B4F;color:#FFFBF0;font-weight:600;text-transform:uppercase;letter-spacing:.05em;font-size:calc(var(--mm)*2.6);padding:calc(var(--mm)*1.8) calc(var(--mm)*2.4);border:calc(var(--mm)*0.25) solid #0F6B4F}
+.sert-tabel-nilai td{padding:calc(var(--mm)*1.6) calc(var(--mm)*2.4);border:calc(var(--mm)*0.25) solid rgba(15,107,79,.28);color:#143026;text-align:left}
+.sert-tabel-nilai tbody tr:nth-child(even) td{background:rgba(212,160,23,.07)}
+.sert-tabel-nilai td.tengah,.sert-tabel-nilai th:nth-child(3),.sert-tabel-nilai th:nth-child(4),.sert-tabel-nilai th:nth-child(5){text-align:center}
+.sert-ringkas-akhir{display:flex;justify-content:center;gap:calc(var(--mm)*10);flex-wrap:wrap;font-size:calc(var(--mm)*3.3);color:#143026;margin:calc(var(--mm)*3.5) 0 calc(var(--mm)*4)}
+.sert-ringkas-akhir strong{color:#0F6B4F}
+.sert-ttd-grid{display:grid;gap:calc(var(--mm)*4);width:100%;max-width:calc(var(--mm)*200);margin-top:auto;align-items:end}
+.sert-ttd-1{grid-template-columns:minmax(calc(var(--mm)*52),calc(var(--mm)*72));justify-content:center}
+.sert-ttd-2{grid-template-columns:repeat(2,minmax(calc(var(--mm)*52),calc(var(--mm)*78)));justify-content:center}
+.sert-ttd-3{grid-template-columns:repeat(3,1fr)}
+.sert-ttd-4{grid-template-columns:repeat(4,1fr)}
+.sert-ttd-slot{text-align:center;padding-top:0;min-width:0}
+.sert-ttd-garis{height:calc(var(--mm)*17);border-bottom:calc(var(--mm)*0.3) solid #143026;margin-bottom:calc(var(--mm)*1.2)}
+.sert-ttd-nama{font-size:calc(var(--mm)*3);font-weight:700;color:#143026;line-height:1.25}
+.sert-ttd-jab{font-size:calc(var(--mm)*2.6);color:#4B5563;line-height:1.25}
+.sert-ttd-nip{font-size:calc(var(--mm)*2.4);color:#7A6A3A;line-height:1.25}
+.sh-sert-kartu .kartu-aksi{display:flex;gap:6px;flex-wrap:wrap}
+@media(max-width:700px){
+  .sert-toolbar{padding:8px 10px}
+  .sert-toolbar .btn{flex:1 1 auto}
+  .sert-halaman{border-radius:4px}
+}
+@media(max-width:520px){
+  .sert-overlay{padding:10px 6px 30px}
+}
+/* =====================================================================
+   DOKUMEN RESMI (halaman doc-cetak) — kop surat, lembar A4, QR verifikasi
+   ===================================================================== */
+.doc-toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.doc-zona{display:flex;justify-content:center}
+.doc-lembar{width:100%;max-width:210mm;min-height:297mm;background:#fff;color:#111827;padding:20mm 22mm 24mm;box-shadow:0 12px 34px rgba(15,23,42,.18);border-top:3px solid var(--emerald);font-family:Inter,"Times New Roman",serif;font-size:12pt;line-height:1.6;position:relative}
+.doc-lembar p{margin:0 0 3.2mm}
+.doc-kop{display:flex;align-items:center;gap:4mm;border-bottom:0.7mm double #0F6B4F;padding-bottom:3mm;margin-bottom:6mm}
+.doc-logo{width:18mm;height:18mm;object-fit:contain;border-radius:50%;border:0.4mm solid #C79A2A;padding:0.6mm;flex:0 0 auto}
+.doc-lembaga{font-family:Poppins,Inter,sans-serif;font-size:13pt;font-weight:700;color:#0F3D2E;margin:0;letter-spacing:.02em}
+.doc-tag{font-size:8.5pt;color:#6B7280;margin:0.6mm 0 0}
+.doc-nomor{font-size:10pt;color:#374151;margin:0 0 4mm}
+.doc-judul{font-family:Poppins,Inter,sans-serif;font-size:14pt;font-weight:700;color:#0F3D2E;text-align:center;margin:2mm 0 6mm;text-decoration:underline;text-underline-offset:2mm;text-decoration-color:#C79A2A}
+.doc-isi p{margin:0 0 3.2mm;text-align:justify}
+.doc-tabel{width:100%;border-collapse:collapse;font-size:10pt;margin:3mm 0 5mm}
+.doc-tabel th,.doc-tabel td{border:0.3mm solid #9CA3AF;padding:2mm 2.5mm;text-align:left}
+.doc-tabel th{background:#EEF6F1;color:#0F3D2E;font-weight:600}
+.doc-penutup{text-align:right;margin-top:10mm !important;line-height:1.5}
+.doc-qr{display:flex;flex-direction:column;align-items:center;gap:1mm;margin-top:6mm}
+.doc-qr-box{width:24mm;height:24mm;padding:1mm;border:0.3mm solid #C79A2A;border-radius:1mm;background:#fff;display:grid;place-items:center}
+.doc-qr-box img,.doc-qr-box canvas,.doc-qr-box svg{display:block;width:100% !important;height:100% !important}
+.doc-qr .meta{font-size:8pt;color:#6B7280;word-break:break-all;text-align:center}
+.doc-zona .doc-qr{position:absolute;right:22mm;bottom:16mm;margin:0}
+.zona-ttd{display:flex;justify-content:flex-end;margin-top:8mm}
+
+/* —— Cetak: hanya konten sertifikat / dokumen —— */
+@page sert-sheet{size:A4 landscape;margin:0}
+@page doc-sheet{size:A4 portrait;margin:18mm 20mm}
+@media print{
+  body.cetak-sertifikat,body.cetak-dokumen{background:#fff !important;display:block !important}
+  body.cetak-sertifikat{page:sert-sheet}
+  body.cetak-dokumen{page:doc-sheet}
+  body.cetak-sertifikat #sidebar,body.cetak-sertifikat #header-app,body.cetak-sertifikat #nav-bawah,
+  body.cetak-sertifikat .no-print,body.cetak-sertifikat .toast,body.cetak-sertifikat #bilah-muat,
+  body.cetak-dokumen #sidebar,body.cetak-dokumen #header-app,body.cetak-dokumen #nav-bawah,
+  body.cetak-dokumen .no-print,body.cetak-dokumen .toast,body.cetak-dokumen #bilah-muat{display:none !important}
+  body.cetak-sertifikat #app-shell,body.cetak-dokumen #app-shell{display:block !important}
+  body.cetak-sertifikat #main-wrap,body.cetak-dokumen #main-wrap{display:block}
+  body.cetak-sertifikat #isi,body.cetak-dokumen #isi{padding:0}
+  body.cetak-sertifikat .sert-overlay{position:static;inset:auto;overflow:visible;background:#fff !important;padding:0;backdrop-filter:none;-webkit-backdrop-filter:none}
+  body.cetak-sertifikat .sert-zona{display:block;gap:0;max-width:none}
+  body.cetak-sertifikat .sert-halaman{--mm:1mm;display:block;font-size:1mm;max-width:none;width:297mm;height:210mm;aspect-ratio:auto;border-radius:0;box-shadow:none;margin:0;overflow:hidden;break-after:page;page-break-after:always;break-inside:avoid;page-break-inside:avoid;page:sert-sheet;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body.cetak-sertifikat .sert-halaman + .sert-halaman{break-before:page;page-break-before:always}
+  body.cetak-sertifikat .sert-halaman:last-child{break-after:auto;page-break-after:auto}
+  body.cetak-sertifikat .sert-halaman *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body.cetak-dokumen .hal-header{display:none}
+  body.cetak-dokumen .doc-zona{display:block}
+  body.cetak-dokumen .doc-lembar{position:relative;max-width:none;width:auto;min-height:0;box-shadow:none;padding:0;border-top:0;page:doc-sheet;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body.cetak-dokumen .doc-zona .doc-qr{position:absolute;right:0;bottom:0}
 }

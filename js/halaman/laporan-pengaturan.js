@@ -432,11 +432,16 @@
         if (!rows.length) h += '<tr><td colspan="5" class="kosong"><div class="kosong-ikon">▣</div><strong>Belum ada dokumen</strong><p>Terbitkan dokumen pertama dari tab «Buat Dokumen».</p></td></tr>';
         rows.forEach(function (r, i) {
           h += '<tr><td><strong>' + esc(r.nomor || '-') + '</strong></td><td>' + esc(r.judul || '-') + '</td><td>' + esc(r.dibuat || '-') + '</td><td>' + Kom.badge('Terbit', 'hijau') + '</td>' +
-            '<td class="kolom-aksi"><button type="button" class="btn btn-kecil btn-ghost" data-lihat="' + i + '">Detail</button></td></tr>';
+            '<td class="kolom-aksi"><button type="button" class="btn btn-kecil btn-hijau" data-cetak="' + i + '">Cetak</button> <button type="button" class="btn btn-kecil btn-ghost" data-lihat="' + i + '">Detail</button></td></tr>';
         });
         h += '</tbody></table></div><p class="meta">Total ' + ((res && res.total) || rows.length) + ' dokumen</p></div>';
         ctx.el.innerHTML = h;
         ctx.on('#btn-buat-doc', 'click', function () { location.hash = '#/doc-buat'; });
+        ctx.on('[data-cetak]', 'click', function (e, t) {
+          var r = rows[Number(t.getAttribute('data-cetak'))];
+          if (!r || !r.id_dokumen) return;
+          location.hash = '#/doc-cetak?id=' + encodeURIComponent(r.id_dokumen);
+        });
         ctx.on('[data-lihat]', 'click', function (e, t) {
           var r = rows[Number(t.getAttribute('data-lihat'))];
           Kom.modal({ judul: 'Detail Dokumen ' + (r.nomor || ''), labelOk: 'Tutup', isi:
@@ -463,15 +468,29 @@
           '<label class="bidang lebar"><span>Judul Dokumen</span><input name="judul" required placeholder="Mis. Laporan Triwulan Unit TPA Al-Falah — Triwulan IV 2026"/></label>' +
           '<label class="bidang"><span>Unit (opsional)</span><select name="id_unit"><option value="">— Semua / Lembaga —</option>' + Kom.opsiUnit(ref).map(function (o) { return '<option value="' + esc(o.v) + '">' + esc(o.t) + '</option>'; }).join('') + '</select></label>' +
           '<label class="bidang"><span>Periode (opsional)</span><input name="periode" placeholder="2026-T4 / 2026-12"/></label>' +
+          '<label class="bidang"><span>Penandatangan (opsional)</span><input name="nama_ttd" placeholder="Mis. Ketua LPPTKA Kota Tarakan"/></label>' +
+          '<label class="bidang"><span>Nama penandatangan (opsional)</span><input name="penandatangan" placeholder="Nama lengkap"/></label>' +
+          '<label class="bidang lebar"><span>Isi surat (opsional — untuk Surat Keluar)</span><textarea name="isi" rows="4" placeholder="Tulis isi surat; pisahkan paragraf dengan baris kosong."></textarea></label>' +
           '</div><div class="modal-aksi"><button type="button" class="btn btn-ghost" id="btn-kembali-doc">← Arsip</button><button type="submit" class="btn btn-hijau">Terbitkan Dokumen</button></div></form></div>';
         ctx.el.innerHTML = h;
         ctx.on('#btn-kembali-doc', 'click', function () { location.hash = '#/doc-arsip'; });
         ctx.on('#form-doc', 'submit', function (e, f) {
           e.preventDefault();
           var fd = new FormData(f);
-          T('doc.terbit', { id_template: fd.get('id_template'), judul: fd.get('judul'), data: { id_unit: fd.get('id_unit') || '', periode: fd.get('periode') || '' } }, { lengkap: true }).then(function (res) {
+          T('doc.terbit', { id_template: fd.get('id_template'), judul: fd.get('judul'), data: { id_unit: fd.get('id_unit') || '', periode: fd.get('periode') || '', isi: fd.get('isi') || '', nama_ttd: fd.get('nama_ttd') || '', penandatangan: fd.get('penandatangan') || '' } }, { lengkap: true }).then(function (res) {
             var nomor = (res.data && res.data.nomor) || '';
-            Kom.modal({ judul: 'Dokumen Diterbitkan', labelOk: 'Lihat Arsip', isi: '<div class="kartu-verif"><h3>✓ Berhasil diterbitkan</h3><p>Nomor dokumen:</p><p><strong style="font-size:1.1rem">' + esc(nomor) + '</strong></p><p class="meta">Dokumen masuk antrean pembuatan PDF dan tercatat di arsip.</p></div>', onOk: function (x, mk) { mk.tutup(); Kom.segar(); location.hash = '#/doc-arsip'; } });
+            var idDok = (res.data && res.data.id_dokumen) || '';
+            var bisaCetak = !!idDok;
+            Kom.modal({
+              judul: 'Dokumen Diterbitkan', labelOk: bisaCetak ? 'Buka & Cetak' : 'Lihat Arsip',
+              isi: '<div class="kartu-verif"><h3>✓ Berhasil diterbitkan</h3><p>Nomor dokumen:</p><p><strong style="font-size:1.1rem">' + esc(nomor) + '</strong></p>' +
+                '<p class="meta">Dokumen tercatat di arsip. Klik <strong>Buka &amp; Cetak</strong> untuk pratinjau surat dan simpan sebagai PDF.</p></div>',
+              onOk: function (x, mk) {
+                mk.tutup();
+                Kom.segar();
+                location.hash = bisaCetak ? ('#/doc-cetak?id=' + encodeURIComponent(idDok)) : '#/doc-arsip';
+              }
+            });
             Kom.segar();
           }).catch(function (er) { Kom.toast(Kom.errMsg(er), 'galat'); });
         });
@@ -479,6 +498,101 @@
     }
   };
 
+
+  /* ============== CETAK DOKUMEN ============== */
+  function docTanggalPanjang(s) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(s || ''));
+    if (!m) return String(s || '');
+    var bln = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+    return parseInt(m[3], 10) + ' ' + bln[parseInt(m[2], 10) - 1] + ' ' + m[1];
+  }
+  function docParagraf(teks) {
+    var t = String(teks || '').replace(/\r/g, '').trim();
+    if (!t) return '';
+    if (t.indexOf('<') >= 0) return t;
+    return t.split(/\n\s*\n/).map(function (p) { return '<p>' + esc(p).replace(/\n/g, '<br/>') + '</p>'; }).join('');
+  }
+  function docHtmlSurat(d) {
+    d = d || {};
+    var doc = d.dokumen || {};
+    var data = d.data || {};
+    var lem = d.lembaga || {};
+    var tpl = (d.template && d.template.id_template) || doc.id_template || '';
+    var logo = (window.CONFIG && CONFIG.APP_LOGO_URL) || '';
+    var verif = doc.token_qr || '';
+    var kop = '<header class="doc-kop">' + (logo ? '<img class="doc-logo" src="' + esc(logo) + '" alt=""/>' : '') +
+      '<div><h1 class="doc-lembaga">' + esc(lem.nama || 'LPPTKA-BKPRMI Kota Tarakan') + '</h1><p class="doc-tag">' + esc(lem.tagline || '') + '</p></div></header>';
+    var qr = '<div class="doc-qr"><div class="doc-qr-box" data-doc-qr="' + esc(verif) + '"></div><p class="meta">Verifikasi: ' + esc(verif) + '</p></div>';
+    var tanggal = docTanggalPanjang(doc.dibuat ? String(doc.dibuat).slice(0, 10) : '');
+    var penutup = 'Tarakan, ' + esc(tanggal) + '<br/>' +
+      (data.nama_ttd ? '<span>' + esc(data.nama_ttd) + '</span><br/>' : '') +
+      '<strong>' + esc(data.penandatangan || lem.nama || '') + '</strong>';
+    if (tpl === 'TPL-SH-REMEDIAL') {
+      return '<article class="doc-lembar">' + kop +
+        '<p class="doc-nomor">Nomor: <strong>' + esc(doc.nomor || '') + '</strong></p>' +
+        '<h2 class="doc-judul">Surat Pemanggilan Remedial Syahadah</h2>' +
+        '<p>Kepada Yth.<br/><strong>' + esc(data.nama || '-') + '</strong><br/>Nomor Induk: ' + esc(data.nomor_induk || '—') + '<br/>' +
+        (data.nama_unit ? esc('[' + (data.nomor_unit || '') + '] ' + data.nama_unit) : '') + ' • Kec. ' + esc(data.nama_kecamatan || '—') + '</p>' +
+        '<p>Assalamu\'alaikum warahmatullahi wabarakatuh.</p>' +
+        '<p>Berdasarkan hasil penilaian Syahadah Guru tingkat <strong>' + esc(['', 'I', 'II', 'III'][Number(data.level_syahadah)] || data.level_syahadah) + '</strong>, ' +
+        'dinyatakan perlu mengikuti <strong>kegiatan remedial</strong> untuk materi/kategori yang belum mencapai nilai minimum.</p>' +
+        '<table class="doc-tabel"><tr><th>Nilai akhir</th><th>Predikat</th><th>Kategori belum lulus</th></tr>' +
+        '<tr><td>' + esc(String(data.nilai_akhir != null && data.nilai_akhir !== '' ? data.nilai_akhir : '—')) + '</td><td>' + esc(data.predikat || '—') + '</td><td>' + esc(data.kategori_gagal || '—') + '</td></tr></table>' +
+        '<p>Mohon hadir pada jadwal remedial yang akan diinformasikan oleh pengurus kecamatan/unit masing-masing. Demikian surat ini kami sampaikan, atas perhatian dan kerjasamanya kami ucapkan terima kasih.</p>' +
+        '<p class="doc-penutup">' + penutup + '</p>' + qr + '</article>';
+    }
+    var isi = docParagraf(data.isi) || docParagraf(data.perihal) || '<p>' + esc(doc.judul || '') + '</p>';
+    return '<article class="doc-lembar">' + kop +
+      '<p class="doc-nomor">Nomor: <strong>' + esc(doc.nomor || '') + '</strong></p>' +
+      '<h2 class="doc-judul">' + esc(doc.judul || 'Surat Keluar') + '</h2>' +
+      (data.periode ? '<p class="doc-nomor">Periode: ' + esc(data.periode) + '</p>' : '') +
+      '<div class="doc-isi">' + isi + '</div>' +
+      '<p class="doc-penutup">' + penutup + '</p>' + qr + '</article>';
+  }
+
+  function docMuatQr(el, teks) {
+    if (!el || !teks) return;
+    if (typeof pastikanQr !== 'function') { el.textContent = 'QR'; return; }
+    pastikanQr().then(function (QR) {
+      try {
+        el.innerHTML = '';
+        var qr = QR(0, 'M');
+        qr.addData(String(teks));
+        qr.make();
+        el.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 1, scalable: true });
+      } catch (e) { el.textContent = 'QR'; }
+    }).catch(function () { el.textContent = 'QR'; });
+  }
+
+  Halaman['doc-cetak'] = {
+    muat: function (q) {
+      var id = (q && q.id) || '';
+      if (!id) return [];
+      return [['doc.detail', { id_dokumen: id }]];
+    },
+    render: function (ctx) {
+      document.body.classList.add('halaman-app', 'cetak-dokumen');
+      document.body.classList.remove('halaman-masuk');
+      var id = (ctx.q && ctx.q.id) || '';
+      if (!id) {
+        ctx.el.innerHTML = Kom.kepala('Cetak Dokumen', 'ID dokumen tidak ada.', '') + '<div class="kartu"><p class="galat">Buka dari Arsip Dokumen atau setelah menerbitkan surat.</p></div>';
+        return;
+      }
+      Router._pembersih.push(function () { document.body.classList.remove('cetak-dokumen'); });
+      return Q('doc.detail', { id_dokumen: id }, { paksa: true }).then(function (d) {
+        if (ctx.basi()) return;
+        var html = '<div class="doc-toolbar no-print"><button type="button" class="btn btn-hijau" id="doc-btn-cetak">Cetak / PDF</button>' +
+          '<button type="button" class="btn btn-ghost" id="doc-btn-arsip">← Arsip</button></div>' +
+          '<div id="doc-zona" class="doc-zona">' + docHtmlSurat(d) + '</div>';
+        ctx.el.innerHTML = Kom.kepala('Cetak Dokumen', 'Pratinjau dokumen resmi — simpan sebagai PDF lewat dialog cetak browser.', '') + html;
+        ctx.el.querySelectorAll('[data-doc-qr]').forEach(function (el) { docMuatQr(el, el.getAttribute('data-doc-qr')); });
+        ctx.on('#doc-btn-cetak', 'click', function () { window.print(); });
+        ctx.on('#doc-btn-arsip', 'click', function () { location.hash = '#/doc-arsip'; });
+      }).catch(function (er) {
+        if (!ctx.basi()) ctx.el.innerHTML = '<div class="kartu"><p class="galat">' + esc(Kom.errMsg(er)) + '</p></div>';
+      });
+    }
+  };
   /* ============== CRM: KONTAK & BROADCAST ============== */
   function tabCrm(aktif) { return Kom.tabs(aktif, [['kontak', 'Kontak'], ['broadcast', 'Broadcast']]); }
 
