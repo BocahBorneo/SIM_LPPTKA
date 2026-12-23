@@ -1849,7 +1849,9 @@
     wrap.classList.add('sh-sert-studio-pratinjau');
     var hal = wrap.querySelector('.sert-halaman-depan');
     if (!hal) return;
-    var panel = wrap.closest('.kartu') && wrap.closest('.kartu').querySelector('#sh-pos-panel');
+    var kartu = wrap.closest('.kartu');
+    var panel = kartu && kartu.querySelector('#sh-pos-panel');
+    var tombolAktifkan = kartu && kartu.querySelector('#sh-pos-aktifkan');
     var posAwal = shBacaPosDariForm_(form);
     if (shPosTerlihatRusak_(posAwal)) {
       posAwal = {};
@@ -1900,8 +1902,7 @@
         hal.querySelectorAll('[data-sh-blok]').forEach(function (el) { el.style.cssText = ''; });
       }
       wrap.classList.toggle('sh-sert-mode-pos', modeManual);
-      var tombolAktif = panel && panel.querySelector('#sh-pos-aktifkan');
-      if (tombolAktif) tombolAktif.hidden = modeManual;
+      if (tombolAktifkan) tombolAktifkan.hidden = modeManual;
       sinkronPanel();
       sorotBlok(pilihId);
     }
@@ -1976,17 +1977,14 @@
     });
     sorotBlok(pilihId);
 
-    if (panel && !panel._shPosPanelHook) {
-      panel._shPosPanelHook = true;
-      panel.querySelector('#sh-pos-aktifkan') && panel.querySelector('#sh-pos-aktifkan').addEventListener('click', function () {
-        setModeManual(true, 'ukur');
-      });
-      panel.querySelector('#sh-pos-otomatis') && panel.querySelector('#sh-pos-otomatis').addEventListener('click', function () {
+    wrap._shStudioPosApi = {
+      aktifkan: function () { setModeManual(true, 'ukur'); Kom.toast('Mode manual aktif — seret teks atau ubah X/Y.', 'sukses'); },
+      otomatis: function () {
         if (!confirm('Kembali ke tata letak otomatis? Posisi manual akan dihapus.')) return;
         setModeManual(false);
         form.dispatchEvent(new Event('input', { bubbles: true }));
-      });
-      panel.querySelector('#sh-pos-bawaan') && panel.querySelector('#sh-pos-bawaan').addEventListener('click', function () {
+      },
+      bawaan: function () {
         if (!modeManual) setModeManual(true, 'bawaan');
         else {
           pos = shLengkapiPosBlok_({}, hal, false);
@@ -1994,30 +1992,21 @@
           shTulisPosKeForm_(form, pos);
           sinkronPanel();
         }
-      });
-      panel.querySelector('#sh-pos-blok') && panel.querySelector('#sh-pos-blok').addEventListener('change', function (e) {
-        sorotBlok(e.target.value);
-      });
-      function dariInput() {
-        if (!modeManual) return;
+      },
+      pilihBlok: function (id) { sorotBlok(id); },
+      dariInput: function () {
+        if (!modeManual || !panel) return;
         var x = parseFloat(panel.querySelector('#sh-pos-x').value);
         var y = parseFloat(panel.querySelector('#sh-pos-y').value);
         if (isNaN(x) || isNaN(y)) return;
         pos[pilihId] = { x: Math.max(4, Math.min(96, x)), y: Math.max(4, Math.min(96, y)) };
         shTerapkanPosKeHalaman_(hal, pos);
         shTulisPosKeForm_(form, pos);
-      }
-      panel.querySelector('#sh-pos-x') && panel.querySelector('#sh-pos-x').addEventListener('change', dariInput);
-      panel.querySelector('#sh-pos-y') && panel.querySelector('#sh-pos-y').addEventListener('change', dariInput);
-      panel.querySelectorAll('[data-sh-pos-nudge]').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-          if (!modeManual) { Kom.toast('Aktifkan mode atur posisi dulu.', 'info'); return; }
-          geserBlok(Number(btn.getAttribute('data-dx')) || 0, Number(btn.getAttribute('data-dy')) || 0);
-        });
-      });
-    }
-    var tombolAktif0 = panel && panel.querySelector('#sh-pos-aktifkan');
-    if (tombolAktif0) tombolAktif0.hidden = modeManual;
+        sinkronPanel();
+      },
+      nudge: function (dx, dy) { geserBlok(dx, dy); }
+    };
+    if (tombolAktifkan) tombolAktifkan.hidden = modeManual;
     sinkronPanel();
 
     document.addEventListener('mousemove', onMove);
@@ -2629,6 +2618,33 @@
         ctx.on('#sh-studio-form', 'input', debounce(pratinjau, 350));
         ctx.on('#sh-studio-form', 'change', pratinjau);
         ctx.on('#sh-studio-kembali', 'click', function () { location.hash = '#/sh-sertifikat'; });
+        function shStudioPosApi_() {
+          var z = ctx.el.querySelector('#sh-studio-preview');
+          return z && z._shStudioPosApi;
+        }
+        ctx.on('#sh-pos-aktifkan', 'click', function () {
+          var api = shStudioPosApi_();
+          if (api) api.aktifkan();
+          else Kom.toast('Pratinjau belum siap — tunggu sebentar lalu coba lagi.', 'info');
+        });
+        ctx.on('#sh-pos-otomatis', 'click', function () {
+          var api = shStudioPosApi_();
+          if (api) api.otomatis();
+        });
+        ctx.on('#sh-pos-bawaan', 'click', function () {
+          var api = shStudioPosApi_();
+          if (api) api.bawaan();
+        });
+        ctx.on('#sh-pos-blok', 'change', function (e, t) {
+          var api = shStudioPosApi_();
+          if (api) api.pilihBlok(t.value);
+        });
+        ctx.on('#sh-pos-x', 'change', function () { var api = shStudioPosApi_(); if (api) api.dariInput(); });
+        ctx.on('#sh-pos-y', 'change', function () { var api = shStudioPosApi_(); if (api) api.dariInput(); });
+        ctx.on('[data-sh-pos-nudge]', 'click', function (e, t) {
+          var api = shStudioPosApi_();
+          if (api) api.nudge(Number(t.getAttribute('data-dx')) || 0, Number(t.getAttribute('data-dy')) || 0);
+        });
         ctx.on('#sh-pub-agenda', 'change', function (e, t) {
           idAgendaPub = t.value;
           muatPublikasi().then(function () { if (!ctx.basi()) gambarPanelPub(); });
