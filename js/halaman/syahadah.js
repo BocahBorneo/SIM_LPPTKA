@@ -1636,43 +1636,96 @@
     });
   }
 
+  function shSimpanPengaturanSertifikatDariForm(form) {
+    var fd = new FormData(form);
+    var pen = [];
+    for (var i = 0; i < 4; i++) {
+      var nm = String(fd.get('ttd_nama_' + i) || '').trim();
+      var jb = String(fd.get('ttd_jab_' + i) || '').trim();
+      var nip = String(fd.get('ttd_nip_' + i) || '').trim();
+      if (nm || jb) pen.push({ nama: nm, jabatan: jb, nip: nip });
+    }
+    return T('sh.sertifikat.pengaturan.simpan', {
+      data: {
+        judul: fd.get('judul'), subjudul: fd.get('subjudul'), kalimat: fd.get('kalimat'),
+        mode_latar: fd.get('mode_latar'), url_depan: fd.get('url_depan'), url_belakang: fd.get('url_belakang'),
+        penandatangan: pen
+      }
+    }, { lengkap: true });
+  }
+
+  function shIsiFormPengaturanSertifikat(cfg) {
+    cfg = cfg || {};
+    var ttd = cfg.penandatangan || [{ nama: '', jabatan: '', nip: '' }];
+    while (ttd.length < 4) ttd.push({ nama: '', jabatan: '', nip: '' });
+    function barisTtd(i) {
+      var t = ttd[i] || {};
+      return '<div class="form-grid" style="margin-bottom:10px"><label class="bidang"><span>Nama</span><input name="ttd_nama_' + i + '" value="' + esc(t.nama || '') + '"/></label>' +
+        '<label class="bidang"><span>Jabatan</span><input name="ttd_jab_' + i + '" value="' + esc(t.jabatan || '') + '"/></label>' +
+        '<label class="bidang"><span>NIP (opsional)</span><input name="ttd_nip_' + i + '" value="' + esc(t.nip || '') + '"/></label></div>';
+    }
+    return '<label class="bidang lebar"><span>Judul sertifikat (halaman depan)</span><input name="judul" value="' + esc(cfg.judul || '') + '"/></label>' +
+      '<label class="bidang lebar"><span>Subjudul</span><input name="subjudul" value="' + esc(cfg.subjudul || '') + '"/></label>' +
+      '<label class="bidang lebar"><span>Kalimat pembuka</span><textarea name="kalimat" rows="2">' + esc(cfg.kalimat || '') + '</textarea></label>' +
+      '<label class="bidang"><span>Mode latar</span><select name="mode_latar"><option value="bawaan"' + (cfg.mode_latar !== 'url' ? ' selected' : '') + '>Bawaan (motif islami)</option><option value="url"' + (cfg.mode_latar === 'url' ? ' selected' : '') + '>Gambar eksternal (URL)</option></select></label>' +
+      '<label class="bidang lebar"><span>URL gambar latar halaman depan</span><input name="url_depan" placeholder="https://…" value="' + esc(cfg.url_depan || '') + '"/></label>' +
+      '<label class="bidang lebar"><span>URL gambar latar halaman belakang (opsional)</span><input name="url_belakang" placeholder="https://…" value="' + esc(cfg.url_belakang || '') + '"/></label>' +
+      '<p class="meta">Isi 1–4 penandatangan. Kosongkan nama untuk menyembunyikan slot.</p>' +
+      barisTtd(0) + barisTtd(1) + barisTtd(2) + barisTtd(3);
+  }
+
+  function shContohDataSertifikat(cfg) {
+    return {
+      peserta: {
+        nama_sdm: 'Ahmad Contoh, S.Pd.',
+        nomor_induk: 'UST-2026-001',
+        nomor_unit: '12',
+        nama_unit: 'LPQ Al-Ikhlas',
+        level_syahadah: 1,
+        predikat: 'Sangat Baik',
+        nomor_sertifikat: 'SHD/GURU-TRK/2026/SH1/DEMO',
+        token_qr: 'DEMOQR',
+        tanggal_lulus: tanggalHariIni()
+      },
+      pengaturan: cfg || {},
+      lembaga: { nama: (window.CONFIG && CONFIG.APP_NAMA) || 'LPPTKA-BKPRMI Kota Tarakan', tagline: 'Pratinjau studio' },
+      rekap: {
+        predikat: 'Sangat Baik',
+        detail: [
+          { nama_kategori: 'Tajwid', skor: 90, min_lulus: 70, lolos: true },
+          { nama_kategori: 'Qiroah', skor: 88, min_lulus: 70, lolos: true }
+        ]
+      }
+    };
+  }
+
+  function shCfgDariFormStudio(root) {
+    var pen = [];
+    for (var i = 0; i < 4; i++) {
+      var nm = String((root.querySelector('[name="ttd_nama_' + i + '"]') || {}).value || '').trim();
+      var jb = String((root.querySelector('[name="ttd_jab_' + i + '"]') || {}).value || '').trim();
+      var nip = String((root.querySelector('[name="ttd_nip_' + i + '"]') || {}).value || '').trim();
+      if (nm || jb) pen.push({ nama: nm, jabatan: jb, nip: nip });
+    }
+    return {
+      judul: (root.querySelector('[name="judul"]') || {}).value,
+      subjudul: (root.querySelector('[name="subjudul"]') || {}).value,
+      kalimat: (root.querySelector('[name="kalimat"]') || {}).value,
+      mode_latar: (root.querySelector('[name="mode_latar"]') || {}).value,
+      url_depan: (root.querySelector('[name="url_depan"]') || {}).value,
+      url_belakang: (root.querySelector('[name="url_belakang"]') || {}).value,
+      penandatangan: pen
+    };
+  }
+
   function shModalPengaturanSertifikat() {
     return Q('sh.sertifikat.pengaturan', {}, { paksa: true }).then(function (cfg) {
       cfg = cfg || {};
-      var ttd = cfg.penandatangan || [{ nama: '', jabatan: '', nip: '' }];
-      while (ttd.length < 4) ttd.push({ nama: '', jabatan: '', nip: '' });
-      function barisTtd(i) {
-        var t = ttd[i] || {};
-        return '<div class="form-grid" style="margin-bottom:10px"><label class="bidang"><span>Nama</span><input name="ttd_nama_' + i + '" value="' + esc(t.nama || '') + '"/></label>' +
-          '<label class="bidang"><span>Jabatan</span><input name="ttd_jab_' + i + '" value="' + esc(t.jabatan || '') + '"/></label>' +
-          '<label class="bidang"><span>NIP (opsional)</span><input name="ttd_nip_' + i + '" value="' + esc(t.nip || '') + '"/></label></div>';
-      }
-      var isi = '<label class="bidang lebar"><span>Judul sertifikat (halaman depan)</span><input name="judul" value="' + esc(cfg.judul || '') + '"/></label>' +
-        '<label class="bidang lebar"><span>Subjudul</span><input name="subjudul" value="' + esc(cfg.subjudul || '') + '"/></label>' +
-        '<label class="bidang lebar"><span>Kalimat pembuka</span><textarea name="kalimat" rows="2">' + esc(cfg.kalimat || '') + '</textarea></label>' +
-        '<label class="bidang"><span>Mode latar</span><select name="mode_latar"><option value="bawaan"' + (cfg.mode_latar !== 'url' ? ' selected' : '') + '>Bawaan (motif islami)</option><option value="url"' + (cfg.mode_latar === 'url' ? ' selected' : '') + '>Gambar eksternal (URL)</option></select></label>' +
-        '<label class="bidang lebar"><span>URL gambar latar halaman depan</span><input name="url_depan" placeholder="https://…" value="' + esc(cfg.url_depan || '') + '"/></label>' +
-        '<label class="bidang lebar"><span>URL gambar latar halaman belakang (opsional)</span><input name="url_belakang" placeholder="https://…" value="' + esc(cfg.url_belakang || '') + '"/></label>' +
-        '<p class="meta">Isi 1–4 penandatangan. Kosongkan nama untuk menyembunyikan slot.</p>' +
-        barisTtd(0) + barisTtd(1) + barisTtd(2) + barisTtd(3);
+      var isi = shIsiFormPengaturanSertifikat(cfg);
       Kom.modal({
-        judul: 'Pengaturan Sertifikat Syahadah', labelOk: 'Simpan', isi: '<form id="form-sert-set">' + isi + '</form>',
+        judul: 'Pengaturan Sertifikat Syahadah', labelOk: 'Simpan', isi: isi,
         onOk: function (form, mk) {
-          var fd = new FormData(form);
-          var pen = [];
-          for (var i = 0; i < 4; i++) {
-            var nm = String(fd.get('ttd_nama_' + i) || '').trim();
-            var jb = String(fd.get('ttd_jab_' + i) || '').trim();
-            var nip = String(fd.get('ttd_nip_' + i) || '').trim();
-            if (nm || jb) pen.push({ nama: nm, jabatan: jb, nip: nip });
-          }
-          return T('sh.sertifikat.pengaturan.simpan', {
-            data: {
-              judul: fd.get('judul'), subjudul: fd.get('subjudul'), kalimat: fd.get('kalimat'),
-              mode_latar: fd.get('mode_latar'), url_depan: fd.get('url_depan'), url_belakang: fd.get('url_belakang'),
-              penandatangan: pen
-            }
-          }, { lengkap: true }).then(function () {
+          return shSimpanPengaturanSertifikatDariForm(form).then(function () {
             Kom.toast('Pengaturan sertifikat disimpan.', 'sukses');
             Kom.segar();
             mk.tutup();
@@ -1708,7 +1761,7 @@
       }
 
       function gambar() {
-        var aksiKepala = (kelola ? '<button type="button" class="btn btn-ghost" id="sh-s-set">⚙ Pengaturan</button>' : '');
+        var aksiKepala = (kelola ? '<button type="button" class="btn btn-ghost" id="sh-s-studio">✎ Atur Template</button>' : '');
         var h = kepala('Sertifikat Syahadah Guru', 'Desain 2 halaman (depan + rincian nilai). Terbit otomatis saat peserta lulus lengkap.', 'sh-sertifikat', aksiKepala);
         h += '<div class="kartu"><div class="toolbar"><div class="toolbar-cari"><span>⌕</span><input id="sh-sq" type="search" placeholder="Cari nama / nomor…" value="' + esc(st.q) + '" autocomplete="off"/></div>' +
           '<select id="sh-s-kec" class="filter-pilih"' + (me.role === 'supervisi_kec' ? ' disabled title="Cakupan kecamatan Anda"' : '') + '>' +
@@ -1731,7 +1784,7 @@
 
       if (!ctx._shSertHook) {
         ctx._shSertHook = true;
-        ctx.on('#sh-s-set', 'click', function () { shModalPengaturanSertifikat().catch(function (er) { Kom.toast(Kom.errMsg(er), 'galat'); }); });
+        ctx.on('#sh-s-studio', 'click', function () { location.hash = '#/sh-studio-sertifikat'; });
         ctx.on('[data-sert-cetak]', 'click', function (e, t) {
           var x = rows[Number(t.getAttribute('data-sert-cetak'))];
           if (!x || !x.id_registrasi) return;
@@ -1746,6 +1799,59 @@
   };
 
   /* ============== SURAT REMEDIAL ============== */
+
+  Halaman['sh-studio-sertifikat'] = {
+    muat: function () { return [['sh.sertifikat.pengaturan', {}]]; },
+    render: function (ctx) {
+      siapkan(ctx);
+      var me = Sesi.me() || {};
+      if (!bolehKelola(me)) {
+        ctx.el.innerHTML = '<div class="kartu"><p class="galat">Hanya pengurus kota / supervisi kecamatan.</p></div>';
+        return;
+      }
+      document.body.classList.add('halaman-app');
+      return Q('sh.sertifikat.pengaturan', {}, { paksa: true }).then(function (cfg) {
+        if (ctx.basi()) return;
+        cfg = cfg || {};
+        function pratinjau() {
+          var formEl = ctx.el.querySelector('#sh-studio-form');
+          var zona = ctx.el.querySelector('#sh-studio-preview');
+          if (!formEl || !zona) return;
+          var cfgL = shCfgDariFormStudio(formEl);
+          zona.innerHTML = shHtmlSertifikat(shContohDataSertifikat(cfgL));
+          zona.querySelectorAll('[data-sh-qr]').forEach(function (el) {
+            shMuatQr(el, el.getAttribute("data-sh-qr"), 110);
+          });
+        }
+        var html = kepala('Studio Template Sertifikat', 'Ubah teks, latar, dan penandatangan — pratinjau 2 halaman (gas-studio-dokumen ringkas).', 'sh-sertifikat',
+          '<button type="button" class="btn btn-ghost" id="sh-studio-kembali">← Daftar sertifikat</button>') +
+          '<div class="grid-dua" style="gap:16px;align-items:start">' +
+          '<div class="kartu"><h3>Properti template</h3><form id="sh-studio-form" class="form-vertical">' + shIsiFormPengaturanSertifikat(cfg) +
+          '<div class="toolbar" style="margin-top:12px"><button type="button" class="btn btn-hijau" id="sh-studio-simpan">Simpan</button></div></form></div>' +
+          '<div class="kartu"><h3>Pratinjau cetak</h3><div id="sh-studio-preview" class="sert-zona-wrap"></div></div></div>';
+        ctx.el.innerHTML = html;
+        pratinjau();
+        ctx.on('#sh-studio-form', 'input', debounce(pratinjau, 350));
+        ctx.on('#sh-studio-form', 'change', pratinjau);
+        ctx.on('#sh-studio-kembali', 'click', function () { location.hash = '#/sh-sertifikat'; });
+        ctx.on('#sh-studio-simpan', 'click', function (e, btn) {
+          var formEl = ctx.el.querySelector('#sh-studio-form');
+          btn.disabled = true;
+          shSimpanPengaturanSertifikatDariForm(formEl).then(function () {
+            Kom.toast('Template sertifikat disimpan.', 'sukses');
+            Kom.segar();
+            btn.disabled = false;
+          }).catch(function (er) {
+            btn.disabled = false;
+            Kom.toast(Kom.errMsg(er), 'galat');
+          });
+        });
+      }).catch(function (er) {
+        if (!ctx.basi()) galatKartu(ctx, 'Studio Sertifikat', '', 'sh-sertifikat', er);
+      });
+    }
+  };
+
   Halaman['sh-remedial'] = {
     muat: function () { return [['sh.rekap', {}], ['ref.data', {}]]; },
     render: function (ctx) {
@@ -1782,7 +1888,8 @@
 
       function gambar() {
         var tampil = saring();
-        var h = kepala('Surat Remedial Syahadah', 'Terbitkan surat pemanggilan remedial (template dokumen TPL-SH-REMEDIAL).', 'sh-remedial');
+        var aksiRm = (kelola ? '<button type="button" class="btn btn-ghost" id="sh-rm-naskah">✎ Atur Naskah Surat</button>' : '');
+        var h = kepala('Surat Remedial Syahadah', 'Terbitkan surat pemanggilan remedial (template dokumen TPL-SH-REMEDIAL).', 'sh-remedial', aksiRm);
         h += '<div class="kartu toolbar"><div class="toolbar-cari"><span>⌕</span><input id="sh-rm-cari" type="search" placeholder="Cari nama / unit / kecamatan…" value="' + esc(st.q) + '"/></div>' +
           '<select id="sh-rm-kec" class="filter-pilih"' + (me.role === 'supervisi_kec' ? ' disabled title="Cakupan kecamatan Anda"' : '') + '>' +
           Kom.opsiFilterKec(Kom.ref, me).map(function (o) {
@@ -1813,6 +1920,7 @@
         Kom.gantiIsi(ctx.el, h);
       }
 
+      ctx.on('#sh-rm-naskah', 'click', function () { location.hash = '#/doc-naskah?tpl=TPL-SH-REMEDIAL'; });
       ctx.on('#sh-rm-cari', 'input', debounce(function (e, t) { st.q = t.value; gambar(); }, 300));
       ctx.on('#sh-rm-kec', 'change', function (e, t) { st.kec = t.value; gambar(); });
 

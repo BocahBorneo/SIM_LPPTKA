@@ -512,12 +512,36 @@
     if (t.indexOf('<') >= 0) return t;
     return t.split(/\n\s*\n/).map(function (p) { return '<p>' + esc(p).replace(/\n/g, '<br/>') + '</p>'; }).join('');
   }
+  function docGantiVariabel(teks, data, doc) {
+    if (!teks) return '';
+    var levelRomawi = ['', 'I', 'II', 'III'][Number(data.level_syahadah)] || String(data.level_syahadah || '');
+    var unit = data.nomor_unit ? '[' + (data.nomor_unit || '') + '] ' + (data.nama_unit || '') : (data.nama_unit || '');
+    return String(teks)
+      .replace(/\{\{nama\}\}/g, data.nama || '-')
+      .replace(/\{\{nomor_induk\}\}/g, data.nomor_induk || '—')
+      .replace(/\{\{nama_unit\}\}/g, data.nama_unit || '—')
+      .replace(/\{\{nomor_unit\}\}/g, data.nomor_unit || '')
+      .replace(/\{\{unit_lengkap\}\}/g, unit || '—')
+      .replace(/\{\{nama_kecamatan\}\}/g, data.nama_kecamatan || '—')
+      .replace(/\{\{level_romawi\}\}/g, levelRomawi)
+      .replace(/\{\{level_syahadah\}\}/g, levelRomawi)
+      .replace(/\{\{nilai_akhir\}\}/g, data.nilai_akhir != null && data.nilai_akhir !== '' ? String(data.nilai_akhir) : '—')
+      .replace(/\{\{predikat\}\}/g, data.predikat || '—')
+      .replace(/\{\{kategori_gagal\}\}/g, data.kategori_gagal || '—')
+      .replace(/\{\{nomor_surat\}\}/g, (doc && doc.nomor) || '');
+  }
+
+  function docParagrafNaskah(teks, data, doc) {
+    return docParagraf(docGantiVariabel(teks, data, doc));
+  }
+
   function docHtmlSurat(d) {
     d = d || {};
     var doc = d.dokumen || {};
     var data = d.data || {};
     var lem = d.lembaga || {};
     var tpl = (d.template && d.template.id_template) || doc.id_template || '';
+    var naskah = (d.template && d.template.naskah) || {};
     var logo = (window.CONFIG && CONFIG.APP_LOGO_URL) || '';
     var verif = doc.token_qr || '';
     var kop = '<header class="doc-kop">' + (logo ? '<img class="doc-logo" src="' + esc(logo) + '" alt=""/>' : '') +
@@ -528,17 +552,21 @@
       (data.nama_ttd ? '<span>' + esc(data.nama_ttd) + '</span><br/>' : '') +
       '<strong>' + esc(data.penandatangan || lem.nama || '') + '</strong>';
     if (tpl === 'TPL-SH-REMEDIAL') {
+      var judulRm = naskah.judul || 'Surat Pemanggilan Remedial Syahadah';
+      var labelTujuan = naskah.label_tujuan || 'Kepada Yth.';
+      var unitLine = data.nama_unit ? esc('[' + (data.nomor_unit || '') + '] ' + data.nama_unit) : '';
+      var tabel = (naskah.tampil_tabel !== false && naskah.tampil_tabel !== 'Tidak') ?
+        ('<table class="doc-tabel"><tr><th>Nilai akhir</th><th>Predikat</th><th>Kategori belum lulus</th></tr>' +
+          '<tr><td>' + esc(String(data.nilai_akhir != null && data.nilai_akhir !== '' ? data.nilai_akhir : '—')) + '</td><td>' + esc(data.predikat || '—') + '</td><td>' + esc(data.kategori_gagal || '—') + '</td></tr></table>') : '';
       return '<article class="doc-lembar">' + kop +
         '<p class="doc-nomor">Nomor: <strong>' + esc(doc.nomor || '') + '</strong></p>' +
-        '<h2 class="doc-judul">Surat Pemanggilan Remedial Syahadah</h2>' +
-        '<p>Kepada Yth.<br/><strong>' + esc(data.nama || '-') + '</strong><br/>Nomor Induk: ' + esc(data.nomor_induk || '—') + '<br/>' +
-        (data.nama_unit ? esc('[' + (data.nomor_unit || '') + '] ' + data.nama_unit) : '') + ' • Kec. ' + esc(data.nama_kecamatan || '—') + '</p>' +
-        '<p>Assalamu\'alaikum warahmatullahi wabarakatuh.</p>' +
-        '<p>Berdasarkan hasil penilaian Syahadah Guru tingkat <strong>' + esc(['', 'I', 'II', 'III'][Number(data.level_syahadah)] || data.level_syahadah) + '</strong>, ' +
-        'dinyatakan perlu mengikuti <strong>kegiatan remedial</strong> untuk materi/kategori yang belum mencapai nilai minimum.</p>' +
-        '<table class="doc-tabel"><tr><th>Nilai akhir</th><th>Predikat</th><th>Kategori belum lulus</th></tr>' +
-        '<tr><td>' + esc(String(data.nilai_akhir != null && data.nilai_akhir !== '' ? data.nilai_akhir : '—')) + '</td><td>' + esc(data.predikat || '—') + '</td><td>' + esc(data.kategori_gagal || '—') + '</td></tr></table>' +
-        '<p>Mohon hadir pada jadwal remedial yang akan diinformasikan oleh pengurus kecamatan/unit masing-masing. Demikian surat ini kami sampaikan, atas perhatian dan kerjasamanya kami ucapkan terima kasih.</p>' +
+        '<h2 class="doc-judul">' + esc(judulRm) + '</h2>' +
+        '<p>' + esc(labelTujuan) + '<br/><strong>' + esc(data.nama || '-') + '</strong><br/>Nomor Induk: ' + esc(data.nomor_induk || '—') + '<br/>' +
+        unitLine + (unitLine ? ' • Kec. ' : 'Kec. ') + esc(data.nama_kecamatan || '—') + '</p>' +
+        docParagrafNaskah(naskah.salam || 'Assalamu\'alaikum warahmatullahi wabarakatuh.', data, doc) +
+        docParagrafNaskah(naskah.isi_utama || ('Berdasarkan hasil penilaian Syahadah Guru tingkat {{level_romawi}}, dinyatakan perlu mengikuti kegiatan remedial untuk materi/kategori yang belum mencapai nilai minimum.'), data, doc) +
+        tabel +
+        docParagrafNaskah(naskah.isi_penutup || 'Mohon hadir pada jadwal remedial yang akan diinformasikan oleh pengurus kecamatan/unit masing-masing. Demikian surat ini kami sampaikan, atas perhatian dan kerjasamanya kami ucapkan terima kasih.', data, doc) +
         '<p class="doc-penutup">' + penutup + '</p>' + qr + '</article>';
     }
     var isi = docParagraf(data.isi) || docParagraf(data.perihal) || '<p>' + esc(doc.judul || '') + '</p>';
@@ -549,6 +577,105 @@
       '<div class="doc-isi">' + isi + '</div>' +
       '<p class="doc-penutup">' + penutup + '</p>' + qr + '</article>';
   }
+
+  /** Editor naskah template surat (gas-doc-engine ringkas) */
+  Halaman['doc-naskah'] = {
+    muat: function (q) {
+      var tpl = (q && q.tpl) || (q && q.id_template) || 'TPL-SH-REMEDIAL';
+      return [['doc.template.baca', { id_template: tpl }]];
+    },
+    render: function (ctx) {
+      document.body.classList.add('halaman-app');
+      document.body.classList.remove('halaman-masuk');
+      var tpl = (ctx.q && ctx.q.tpl) || (ctx.q && ctx.q.id_template) || 'TPL-SH-REMEDIAL';
+      var me = Sesi.me() || {};
+      var boleh = ['super_admin', 'pengurus_kota', 'supervisi_kec'].indexOf(me.role) >= 0;
+      if (!boleh) {
+        ctx.el.innerHTML = '<div class="kartu"><p class="galat">Hanya pengurus kota / supervisi kecamatan yang boleh mengubah naskah template.</p></div>';
+        return;
+      }
+      return Q('doc.template.baca', { id_template: tpl }, { paksa: true }).then(function (paket) {
+        if (ctx.basi()) return;
+        paket = paket || {};
+        var n = paket.naskah || {};
+        var meta = paket.meta || {};
+        var kembali = tpl === 'TPL-SH-REMEDIAL' ? '#/sh-remedial' : '#/doc-arsip';
+        var contohData = {
+          nama: 'Ahmad Contoh, S.Pd.',
+          nomor_induk: 'UST-2026-001',
+          nama_unit: 'LPQ Al-Ikhlas',
+          nomor_unit: '12',
+          nama_kecamatan: 'Tarakan Barat',
+          level_syahadah: 1,
+          nilai_akhir: 68,
+          predikat: 'Remedial',
+          kategori_gagal: 'Tajwid, Qiroah'
+        };
+        var contohDoc = { nomor: 'DOC/202612/ABCD', dibuat: new Date().toISOString().slice(0, 10) };
+        function pratinjau() {
+          var zona = ctx.el.querySelector('#doc-naskah-preview');
+          if (!zona) return;
+          var nLokal = {
+            judul: (ctx.el.querySelector('[name="judul"]') || {}).value || n.judul,
+            label_tujuan: (ctx.el.querySelector('[name="label_tujuan"]') || {}).value,
+            salam: (ctx.el.querySelector('[name="salam"]') || {}).value,
+            isi_utama: (ctx.el.querySelector('[name="isi_utama"]') || {}).value,
+            isi_penutup: (ctx.el.querySelector('[name="isi_penutup"]') || {}).value,
+            tampil_tabel: !(ctx.el.querySelector('#doc-naskah-no-tabel') && ctx.el.querySelector('#doc-naskah-no-tabel').checked)
+          };
+          zona.innerHTML = docHtmlSurat({
+            dokumen: contohDoc,
+            data: contohData,
+            lembaga: { nama: (window.CONFIG && CONFIG.APP_NAMA) || 'LPPTKA-BKPRMI Kota Tarakan', tagline: 'Pratinjau naskah' },
+            template: { id_template: tpl, naskah: nLokal }
+          });
+          zona.querySelectorAll('[data-doc-qr]').forEach(function (el) { docMuatQr(el, el.getAttribute('data-doc-qr')); });
+        }
+        var hint = '<p class="meta">Variabel: {{nama}}, {{nomor_induk}}, {{unit_lengkap}}, {{nama_kecamatan}}, {{level_romawi}}, {{nilai_akhir}}, {{predikat}}, {{kategori_gagal}}. Paragraf baru = baris kosong.</p>';
+        var form = '<div class="grid-dua" style="gap:16px;align-items:start">' +
+          '<div class="kartu"><h3>Naskah · ' + esc(meta.nama || tpl) + '</h3>' + hint +
+          '<label>Judul surat<input name="judul" class="input-penuh" value="' + esc(n.judul || '') + '"/></label>' +
+          '<label>Label penerima<input name="label_tujuan" class="input-penuh" value="' + esc(n.label_tujuan || 'Kepada Yth.') + '"/></label>' +
+          '<label>Salam pembuka<textarea name="salam" rows="2" class="input-penuh">' + esc(n.salam || '') + '</textarea></label>' +
+          '<label>Isi utama<textarea name="isi_utama" rows="4" class="input-penuh">' + esc(n.isi_utama || '') + '</textarea></label>' +
+          '<label>Isi penutup<textarea name="isi_penutup" rows="4" class="input-penuh">' + esc(n.isi_penutup || '') + '</textarea></label>' +
+          '<label class="baris-check"><input type="checkbox" id="doc-naskah-no-tabel"' + (n.tampil_tabel === false || n.tampil_tabel === 'Tidak' ? ' checked' : '') + '/> Sembunyikan tabel nilai</label>' +
+          '<div class="toolbar" style="margin-top:12px"><button type="button" class="btn btn-hijau" id="doc-naskah-simpan">Simpan naskah</button>' +
+          '<button type="button" class="btn btn-ghost" id="doc-naskah-pratinjau">Perbarui pratinjau</button>' +
+          '<button type="button" class="btn btn-ghost" id="doc-naskah-kembali">← Kembali</button></div></div>' +
+          '<div class="kartu"><h3>Pratinjau (data contoh)</h3><div id="doc-naskah-preview" class="doc-zona"></div></div></div>';
+        ctx.el.innerHTML = Kom.kepala('Atur Naskah Template', 'Susun kata-kata surat sebelum diterbitkan ke arsip dokumen.', '') + form;
+        pratinjau();
+        ctx.on('#doc-naskah-pratinjau', 'click', pratinjau);
+        ctx.on('textarea,input', 'input', debounce(pratinjau, 400));
+        ctx.on('#doc-naskah-kembali', 'click', function () { location.hash = kembali; });
+        ctx.on('#doc-naskah-simpan', 'click', function (e, btn) {
+          btn.disabled = true;
+          var tampil = !(ctx.el.querySelector('#doc-naskah-no-tabel') && ctx.el.querySelector('#doc-naskah-no-tabel').checked);
+          T('doc.template.simpan', {
+            id_template: tpl,
+            naskah: {
+              judul: (ctx.el.querySelector('[name="judul"]') || {}).value,
+              label_tujuan: (ctx.el.querySelector('[name="label_tujuan"]') || {}).value,
+              salam: (ctx.el.querySelector('[name="salam"]') || {}).value,
+              isi_utama: (ctx.el.querySelector('[name="isi_utama"]') || {}).value,
+              isi_penutup: (ctx.el.querySelector('[name="isi_penutup"]') || {}).value,
+              tampil_tabel: tampil
+            }
+          }, { lengkap: true }).then(function () {
+            Kom.toast('Naskah template disimpan.', 'sukses');
+            Kom.segar();
+            btn.disabled = false;
+          }).catch(function (er) {
+            btn.disabled = false;
+            Kom.toast(Kom.errMsg(er), 'galat');
+          });
+        });
+      }).catch(function (er) {
+        if (!ctx.basi()) ctx.el.innerHTML = '<div class="kartu"><p class="galat">' + esc(Kom.errMsg(er)) + '</p></div>';
+      });
+    }
+  };
 
   function docMuatQr(el, teks) {
     if (!el || !teks) return;
