@@ -104,10 +104,35 @@ var Shell = {
       var gm = menu.filter(function (x) { return x.id === gid; })[0];
       if (gm) antreMuat(gm.anak && gm.anak[0] ? gm.anak[0].id : gm.id);
     });
-    menu.slice(0, 6).forEach(function (m) {
-      antreMuat(m.anak && m.anak[0] ? m.anak[0].id : m.id);
-    });
+    /* Gelombang 1 — menu utama segera (dipakai paling sering). */
     if (prefetch.length && window.Data) Data.prefetch(prefetch, true);
+
+    /* Gelombang 2 — semua menu lain (induk + anak) di-prefetch bertahap saat peramban senggang
+       → buka menu berikutnya tinggal baca cache (0 panggilan). Payload sama dengan muat(). */
+    (function () {
+      var daftar = [], kunci = {}, unik = [];
+      menu.forEach(function (m) {
+        var ids = [m.id].concat((m.anak || []).map(function (a) { return a.id; }));
+        ids.forEach(function (hid) {
+          var H = Halaman[hid];
+          if (!H || !H.muat) return;
+          try { daftar = daftar.concat(H.muat({})); } catch (e) {}
+        });
+      });
+      daftar.forEach(function (x) {
+        var kk = x[0] + '|' + JSON.stringify(x[1] || {});
+        if (kunci[kk]) return; kunci[kk] = 1; unik.push(x);
+      });
+      var i = 0;
+      function potong() {
+        if (i >= unik.length || !window.Data) return;
+        /* Prefetch di latar — jangan banjiri GAS bersamaan dengan menu pertama yang dibuka user. */
+        Data.prefetch(unik.slice(i, i + 4), false);
+        i += 4;
+        if (i < unik.length) { if (window.requestIdleCallback) requestIdleCallback(potong, { timeout: 3500 }); else setTimeout(potong, 700); }
+      }
+      if (window.requestIdleCallback) requestIdleCallback(potong, { timeout: 1800 }); else setTimeout(potong, 400);
+    })();
   },
 
   /** Bottom navigation (mobile, pola Stitch): 4 menu utama + Lainnya (buka drawer). */

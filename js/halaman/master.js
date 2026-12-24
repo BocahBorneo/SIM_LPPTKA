@@ -112,6 +112,7 @@ Kom.crud({
   bolehTambah: function (me) { return ['super_admin', 'pengurus_kota', 'supervisi_kec', 'kepala_unit', 'admin_unit'].indexOf(me.role) >= 0; },
   filter: Kom.filterKecCrud,
   aksiBaris: [nonaktifkanUstadz_()],
+  ocr: true,
   tombolAtas: function (me) {
     if (!me || ['super_admin', 'pengurus_kota', 'supervisi_kec'].indexOf(me.role) < 0) return '';
     return '<button type="button" class="btn btn-ghost" id="btn-reset-niu" title="Penomoran ulang NIU per kecamatan">↻ Reset nomor induk</button>';
@@ -202,6 +203,7 @@ Kom.crud({
   aksi: 'master.santri.list', simpan: 'master.santri.simpan',
   filter: Kom.filterKecCrud,
   aksiBaris: [hapusMaster_('Santri', 'id_santri', 'Santri')],
+  ocr: true,
   kolom: [
     { key: 'nis', label: 'NIS' },
     { key: 'nama', label: 'Nama', render: function (r) { return '<strong>' + esc(r.nama) + '</strong><br><small>' + esc(r.nama_wali || '') + '</small>'; } },

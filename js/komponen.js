@@ -397,6 +397,10 @@ var Kom = {
         function bukaForm(dataRow, mode) {
           if (cfg.bukaForm) { cfg.bukaForm(dataRow, mode, ctx, function () { Kom.segar(); muat(true); }); return; }
           var isi = Kom.form(cfg.form, dataRow || {});
+          /* OCR (KTP/SIM/ijazah/akta) — opsional, hanya saat Tambah. Hasil AI mengisi form sebagai saran. */
+          if (cfg.ocr && mode === 'tambah' && window.Ocr) {
+            isi = '<div class="toolbar" style="margin-bottom:10px"><button type="button" class="btn btn-kecil btn-ghost" id="btn-ocr-form">🔎 Scan dokumen (KTP / SIM / ijazah / akta) — isi otomatis</button></div>' + isi;
+          }
           Kom.modal({
             judul: (mode === 'ubah' ? 'Ubah ' : 'Tambah ') + (cfg.namaItem || cfg.judul),
             isi: isi,
@@ -406,6 +410,28 @@ var Kom = {
               Kom.simpanModal(cfg, mode, dataRow, mk, me, function () { Kom.segar(); muat(true); });
             }
           });
+          if (cfg.ocr && mode === 'tambah' && window.Ocr) {
+            var tombolOcr = document.getElementById('btn-ocr-form');
+            if (tombolOcr) tombolOcr.addEventListener('click', function () {
+              Ocr.buka({ onHasil: function (h) { terapkanOcr(h); } });
+            });
+          }
+          /** Isi form modal dengan hasil OCR (hanya field yang belum terisi kosong, tidak menimpa isian admin). */
+          function terapkanOcr(h) {
+            var form = document.querySelector('.modal-latar form.modal-isi');
+            if (!form || !h) return;
+            var peta = {
+              nama: h.nama, tanggal_lahir: h.tanggal_lahir, jenis_kelamin: h.jenis_kelamin,
+              nik: h.nik, telepon: h.telepon || '', alamat: h.alamat || '',
+              nama_wali: h.nama_wali || h.nama_ibu || ''
+            };
+            var terisi = 0;
+            Object.keys(peta).forEach(function (k) {
+              var el = form.querySelector('[name="' + k + '"]');
+              if (el && !String(el.value || '').trim() && peta[k]) { el.value = peta[k]; terisi++; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); }
+            });
+            Kom.toast(terisi ? ('Form diisi dari OCR (' + terisi + ' kolom). Periksa lalu sesuaikan sebelum menyimpan.') : 'OCR tidak menemukan kolom yang cocok untuk form ini — isi manual.', terisi ? 'sukses' : 'info');
+          }
         }
 
         /* Delegasi klik pada #isi — daftar SEKALI saja (setiap muat ulang tabel tidak menambah listener lagi). */

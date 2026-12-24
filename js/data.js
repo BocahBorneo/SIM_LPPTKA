@@ -1,7 +1,8 @@
 function hashData(d){var s=JSON.stringify(d),h=5381;for(var i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))|0;return h;}
-var Data={c:{},inflight:{},epoch:0,dipakai:{},antre:null,SEGAR:45000,
+var Data={c:{},inflight:{},epoch:0,dipakai:{},antre:null,SEGAR:180000,SEGAR_REF:600000,
 kunci:function(a,p){return a+"|"+JSON.stringify(p||{});},
-ambil:function(a,p,o){o=o||{};var k=this.kunci(a,p),e=this.c[k],segar=o.ttl==null?this.SEGAR:o.ttl;this.dipakai[k]=1;
+ambil:function(a,p,o){o=o||{};var k=this.kunci(a,p),e=this.c[k];
+var segar=o.ttl==null?(a==="ref.data"?this.SEGAR_REF:this.SEGAR):o.ttl;this.dipakai[k]=1;
 if(e&&!o.paksa&&!e.tulis){if(e.basi||Date.now()-e.t>segar)this._jaringan(a,p,k,true);return Promise.resolve(e.d);}
 return this._jaringan(a,p,k,false);},
 /** Benar bila datanya sudah ada di cache (dipakai router untuk melewati skeleton). */
@@ -17,15 +18,21 @@ self.antre.push({a:a,p:p,ok:ok,gagal:gagal,diam:!!diam});});},
 /** Prefetch data inti setelah login / boot — dashboard & referensi dipakai hampir semua menu. */
 prefetchInti:function(segera){var n=new Date();var bln=n.getMonth()+1,thn=n.getFullYear();
 this.prefetch([["dash.data",{bulan:bln,tahun:thn}],["ref.data",{}]],!!segera);},
-_kirimAntre:function(){var q=this.antre;this.antre=null;while(q&&q.length){
-var paket=q.splice(0,10);paket=paket.filter(function(j){if(BACA[j.a])return true;j.gagal(new ApiError("VALIDATION","Aksi tidak boleh di-batch: "+j.a));return false;});
-if(!paket.length)continue;
-if(paket.length===1){var j=paket[0];API.panggil(j.a,j.p,{diam:j.diam}).then(j.ok,j.gagal);continue;}
-(function(paket){API.panggil("batch",{calls:paket.map(function(j){return{action:j.a,payload:j.p};})},{diam:paket.every(function(j){return j.diam;})})
+_kirimAntre:function(){var q=this.antre;this.antre=null;
+/* Paket dikirim BERURUTAN: satu perjalanan jaringan pada satu waktu → GAS tidak dibanjiri
+   eksekusi paralel (prefetch banyak menu sekaligus tetap antre rapi). */
+var antrePaket=[];
+while(q&&q.length){var paket=q.splice(0,10);paket=paket.filter(function(j){if(BACA[j.a])return true;j.gagal(new ApiError("VALIDATION","Aksi tidak boleh di-batch: "+j.a));return false;});
+if(paket.length)antrePaket.push(paket);}
+function satu(paket){return new Promise(function(ok){
+if(paket.length===1){var j=paket[0];API.panggil(j.a,j.p,{diam:j.diam}).then(j.ok,j.gagal).then(ok,ok);return;}
+API.panggil("batch",{calls:paket.map(function(j){return{action:j.a,payload:j.p};})},{diam:paket.every(function(j){return j.diam;})})
 .then(function(hasil){paket.forEach(function(j,i){var r=hasil[i]||{};
 if(r.tokenBaru){API.token=r.tokenBaru;Sesi.simpanToken(r.tokenBaru);}
-if(r.ok)j.ok(r.data);else j.gagal(new ApiError((r.error||{}).code,(r.error||{}).message));});},
-function(er){paket.forEach(function(j){j.gagal(er);});});})(paket);}},
+if(r.ok)j.ok(r.data);else j.gagal(new ApiError((r.error||{}).code,(r.error||{}).message));});ok();},
+function(er){paket.forEach(function(j){j.gagal(er);});ok();});});}
+var jalur=Promise.resolve();
+antrePaket.forEach(function(p){jalur=jalur.then(function(){return satu(p);});});},
 setelahTulis:function(minta,hasil){this.epoch++;var c=this.c,self=this;
 Object.keys(c).forEach(function(k){c[k].basi=true;c[k].tulis=true;});
 (hasil||[]).forEach(function(r,i){var q=minta&&minta[i];if(r&&r.ok&&q)self.c[self.kunci(q[0],q[1])]={d:r.data,t:Date.now(),h:hashData(r.data)};});},

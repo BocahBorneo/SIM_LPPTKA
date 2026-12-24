@@ -26,7 +26,7 @@
 
   /* —— FASI —— */
   Halaman.fasi = {
-    muat: function () { return [['event.daftar', { q: '', hal: 1, ukuran: 10 }], ['event.peserta', { q: '', hal: 1, ukuran: 50 }], ['ref.data', {}]]; },
+    muat: function () { return [['event.daftar', { q: '', hal: 1, ukuran: 20 }], ['event.peserta', { q: '', hal: 1, ukuran: 50 }], ['ref.data', {}]]; },
     render: function (ctx) {
       document.body.classList.add('halaman-app'); document.body.classList.remove('halaman-masuk');
       if (window.innerWidth < 900) document.body.classList.add('sidebar-tutup');

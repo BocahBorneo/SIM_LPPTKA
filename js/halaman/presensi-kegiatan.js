@@ -44,6 +44,7 @@
         var pola = jenis === 'galat' ? [[220, 0, .32]]
           : jenis === 'ulang' ? [[660, 0, .1], [660, .17, .1]]
           : jenis === 'info' ? [[660, 0, .12]]
+          : jenis === 'pindai' ? [[1040, 0, .055]]
           : [[880, 0, .12]];
         pola.forEach(function (p) {
           var o = ac.createOscillator(), g = ac.createGain();
@@ -58,7 +59,7 @@
       } catch (e) {}
     }
     try {
-      if (navigator.vibrate) navigator.vibrate(jenis === 'galat' ? [80, 60, 80] : ((jenis === 'ulang' || jenis === 'info') ? [40, 70, 40] : 60));
+      if (navigator.vibrate) navigator.vibrate(jenis === 'galat' ? [80, 60, 80] : ((jenis === 'ulang' || jenis === 'info') ? [40, 70, 40] : (jenis === 'pindai' ? 30 : 60)));
     } catch (e) {}
   }
 
@@ -109,8 +110,9 @@
   }
 
   /* ====== Pemindai QR (kamera HP/laptop) memakai jsQR — dimuat malas ====== */
-  function BuatPemindai(video, canvas, padaHasil, padaStatus) {
+  function BuatPemindai(video, canvas, padaHasil, padaStatus, padaDeteksi) {
     var stream = null, aktif = false, raf = null, ctx2d = canvas.getContext('2d', { willReadFrequently: true });
+    var kodeTerakhir = '', tDeteksi = 0;
     function hentikan() {
       aktif = false;
       if (raf) { cancelAnimationFrame(raf); raf = null; }
@@ -128,7 +130,16 @@
           ctx2d.drawImage(video, 0, 0, w, hgt);
           var img = ctx2d.getImageData(0, 0, w, hgt);
           var kode = window.jsQR(img.data, w, hgt, { inversionAttempts: 'dontInvert' });
-          if (kode && kode.data && padaHasil) padaHasil(String(kode.data));
+          if (kode && kode.data) {
+            var dataQr = String(kode.data);
+            var sekarang = Date.now();
+            if (dataQr !== kodeTerakhir || (sekarang - tDeteksi) >= 3500) {
+              kodeTerakhir = dataQr;
+              tDeteksi = sekarang;
+              if (padaDeteksi) padaDeteksi(dataQr);
+              if (padaHasil) padaHasil(dataQr);
+            }
+          }
         } catch (e) { /* bingkai belum siap — coba lagi */ }
       }
       raf = requestAnimationFrame(bingkai);
@@ -317,9 +328,14 @@
 
       var video = ctx.el.querySelector('#pk-video');
       var canvas = ctx.el.querySelector('#pk-canvas');
-      pemindai = BuatPemindai(video, canvas, function (teks) { scanTeks(teks); }, function (pesan, galat) {
+      pemindai = BuatPemindai(video, canvas, function (teks) { scanTeks(teks, true); }, function (pesan, galat) {
         var el = ctx.el.querySelector('#pk-scan-status');
         if (el) { el.textContent = pesan; el.className = 'pk-scan-status ' + (galat ? 'galat' : 'pk-scan-aktif'); }
+      }, function (teksDeteksi) {
+        /* Beep + getar SEKETIKA saat QR pertama terbaca — sebelum loading/cek data (selalu, bukan hanya opsi bunyi). */
+        var sama = String(teksDeteksi) === kunciScan.teks;
+        if (sama && (Date.now() - kunciScan.t < 3500 || _okLatar)) return;
+        bunyiScan_('pindai');
       });
       if (window.Router && Router._pembersih) Router._pembersih.push(function () {
         if (pemindai) pemindai.hentikan(); tutupNotifQr();
@@ -633,6 +649,7 @@
     bangunKerangka();
 
     ctx.on('#pk-scan-mulai', 'click', function (e, t) {
+      audioScan_();
       pastikanJsQR().then(function () {
         if (ctx.basi() || !pemindai) return;
         pemindai.mulai();

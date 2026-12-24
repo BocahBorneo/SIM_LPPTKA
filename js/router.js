@@ -19,13 +19,13 @@ try{Data.prefetch(d.muat({}),true);}catch(x){}}
 Router._niatSiap=true;},
 _bersih:function(){this._pembersih.forEach(function(f){try{f();}catch(e){}});this._pembersih=[];},
 _route:function(){var raw=location.hash.replace(/^#\/?/,"")||"masuk";var id=raw.split("?")[0]||"masuk";
-var token=Sesi.muatToken();if(!token&&id!=="masuk"&&id!=="verifikasi"){location.hash="#/masuk";return;}
+var token=Sesi.muatToken();if(!token&&id!=="masuk"&&id!=="verifikasi"&&id!=="beranda"){location.hash="#/masuk";return;}
 if(token&&id==="masuk"){location.hash="#/dashboard";return;}
-if(token&&id!=="verifikasi"&&window.Sesi)Sesi.bukaLayarApp();
-if(token&&id!=="masuk"&&id!=="verifikasi"&&window.Shell&&Shell._aktif)Shell._aktif();
+if(token&&id!=="verifikasi"&&id!=="beranda"&&window.Sesi)Sesi.bukaLayarApp();
+if(token&&id!=="masuk"&&id!=="verifikasi"&&id!=="beranda"&&window.Shell&&Shell._aktif)Shell._aktif();
 var d=Halaman[id]||Halaman._placeholder;Router.HST[id]=Router.HST[id]||{};
 Router._render(id,Object.assign({},Router.HST[id],Router._queryHash(raw)),false);},
-_render:function(id,q,diam){var d=Halaman[id]||Halaman._placeholder;var seq=++Router.seq,el=document.getElementById(id==="masuk"||id==="verifikasi"?"isi-login":"isi");
+_render:function(id,q,diam){var d=Halaman[id]||Halaman._placeholder;var seq=++Router.seq,el=document.getElementById(id==="masuk"||id==="verifikasi"||id==="beranda"?"isi-login":"isi");
 if(!el)return;
 Router._bersih();el.innerHTML="";
 var ctx={q:q,el:el,seq:seq,basi:function(){return ctx.seq!==Router.seq;},

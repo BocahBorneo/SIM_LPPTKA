@@ -329,7 +329,16 @@
           var diMaster = r.sudah_di_master
             ? Kom.badge('Tertaut Master' + (r.nomor_induk_terkait ? ' ' + r.nomor_induk_terkait : ''), 'hijau')
             : (r.jabatan === 'Wali Santri' ? Kom.badge('Akun Wali', 'biru') : Kom.badge('Akan dibuat di Master', 'amber'));
-          h += '<tr data-row="' + i + '"><td>' + Kom.tgl(r.tanggal) + '</td><td><strong>' + esc(r.nama || '-') + '</strong><br/><span class="meta">' + esc(r.telepon || '') + '</span><br>' + diMaster + '</td>' +
+          var kandidat = r.kandidat_master || [];
+          var barisMirip = '';
+          if (kandidat.length) {
+            barisMirip = '<div class="meta" style="color:#B45309;margin-top:4px"><strong>⚠ Nama mirip Master:</strong> ' +
+              kandidat.slice(0, 3).map(function (k) {
+                return esc(k.nama) + (k.nomor_induk ? ' (' + esc(k.nomor_induk) + ')' : '') + (k.alasan ? ' — ' + esc(k.alasan) : '');
+              }).join('; ') + (kandidat.length > 3 ? '; …' : '') +
+              '<br><button type="button" class="btn btn-kecil btn-ghost" data-detail="' + i + '">Cek sebelum setujui</button></div>';
+          }
+          h += '<tr data-row="' + i + '"><td>' + Kom.tgl(r.tanggal) + '</td><td><strong>' + esc(r.nama || '-') + '</strong><br/><span class="meta">' + esc(r.telepon || '') + '</span><br>' + diMaster + barisMirip + '</td>' +
             '<td>' + esc(r.email || '-') + '</td><td>' + esc(r.jabatan || '-') + '</td><td>' + Kom.badge(r.label_role_usulan || r.role_usulan || '-', Kom.warnaRole(r.role_usulan)) + '</td>' +
             '<td><span class="meta">' + esc(r.nama_unit || r.id_unit || '-') + '</span></td><td>' + badgeStatus(r.status) + '</td><td class="kolom-aksi">';
           if (boleh.setuju) h += '<button type="button" class="btn btn-kecil btn-hijau" data-setuju="' + i + '">✓ Setujui</button> ';
@@ -356,8 +365,11 @@
           var r = rows[Number(t.getAttribute('data-setuju'))];
           if (!confirm('Setujui pendaftaran ' + r.nama + ' sebagai ' + (r.jabatan || '') + '?')) return;
           t.disabled = true;
-          T('daftar.verifikasi', { id_daftar: r.id_daftar, setuju: true }, { lengkap: true }).then(function () {
-            Kom.toast('Pendaftaran diverifikasi — menunggu penerimaan Super Admin.'); Kom.segar(); muat(true);
+          T('daftar.verifikasi', { id_daftar: r.id_daftar, setuju: true }, { lengkap: true }).then(function (res) {
+            var d = (res && res.data) || {};
+            if (d.email_terkirim === false && d.email_galat) Kom.toast('Diverifikasi tersimpan, tetapi email gagal: ' + d.email_galat, 'galat');
+            else Kom.toast('Pendaftaran diverifikasi — menunggu penerimaan Super Admin.');
+            Kom.segar(); muat(true);
           }).catch(function (er) { t.disabled = false; Kom.toast(Kom.errMsg(er), 'galat'); });
         });
 
@@ -366,8 +378,13 @@
           Kom.modal({ judul: 'Tolak Pendaftaran', isi: '<p class="sub">Tolak pendaftaran <strong>' + esc(r.nama) + '</strong> (' + esc(r.email) + ')? Pendaftar akan menerima alasan penolakan.</p><label class="bidang lebar"><span>Alasan penolakan *</span><textarea name="alasan" rows="3" required placeholder="Jelaskan alasan…"></textarea></label>', labelOk: 'Tolak', onOk: function (form, mk) {
             var alasan = (new FormData(form)).get('alasan');
             if (!String(alasan || '').trim()) { Kom.toast('Alasan wajib diisi.', 'galat'); return; }
-            T('daftar.verifikasi', { id_daftar: r.id_daftar, setuju: false, status: 'Ditolak', alasan: alasan }, { lengkap: true }).then(function () {
-              mk.tutup(); Kom.toast('Pendaftaran ditolak.'); Kom.segar(); muat(true);
+            T('daftar.verifikasi', { id_daftar: r.id_daftar, setuju: false, status: 'Ditolak', alasan: alasan }, { lengkap: true }).then(function (res) {
+              mk.tutup();
+              var d = (res && res.data) || {};
+              if (d.email_terkirim === false) {
+                Kom.toast('Ditolak di sistem, tetapi email pendaftar gagal: ' + (d.email_galat || 'cek Pengaturan → Lembaga → Notifikasi Email aktif & kuota MailApp GAS.'), 'galat');
+              } else Kom.toast('Pendaftaran ditolak — pemberitahuan email terkirim.');
+              Kom.segar(); muat(true);
             }).catch(function (er) { mk.galat(Kom.errMsg(er)); });
           } });
         });
@@ -377,14 +394,31 @@
           var opsi = ROLE_OPTS.filter(function (o) { return o.v !== 'wali'; });
           var sel = '<label class="bidang lebar"><span>Role akun final</span><select name="role">' +
             opsi.map(function (o) { return '<option value="' + o.v + '"' + (o.v === r.role_usulan ? ' selected' : '') + '>' + esc(o.t) + '</option>'; }).join('') + '</select></label>';
+          var kandidat = r.kandidat_master || [];
+          var pilMaster = '';
+          if (kandidat.length && r.jabatan !== 'Wali Santri') {
+            pilMaster = '<label class="bidang lebar"><span>Data di Master › Ustadz/ah</span><select name="pilih_master">' +
+              (r.sudah_di_master ? '<option value="">Tautkan ke yang sudah tertaut' : '<option value="__baru">Buat data Ustadz/ah BARU</option>') +
+              kandidat.map(function (k, ki) {
+                return '<option value="' + esc(k.id_sdm) + '"' + (!r.sudah_di_master && ki === 0 ? ' selected' : '') + '>Tautkan ke: ' + esc(k.nama) + (k.nomor_induk ? ' (' + esc(k.nomor_induk) + ')' : '') + ' — ' + esc(k.alasan || 'nama mirip') + '</option>';
+              }).join('') + '</select></label>' +
+              '<p class="sub" style="color:#B45309"><strong>⚠ Nama pendaftar mirip data Master.</strong> Bila orangnya sama → tautkan (pilih salah satu di atas). Bila orangnya berbeda → pilih «Buat data Ustadz/ah BARU» agar tidak tertukar.</p>';
+          }
           Kom.modal({ judul: 'Terima sebagai Pengguna', isi: '<p class="sub">Akun Google <strong>' + esc(r.email) + '</strong> akan diaktifkan dengan role yang dipilih.' +
             (r.sudah_di_master
               ? ' Email ini <strong>sudah ada di Master › Ustadz/ah</strong> (' + esc(r.nama_sdm_terkait || r.nama) + (r.nomor_induk_terkait ? ' · ' + esc(r.nomor_induk_terkait) : '') + ') dan akan ditautkan otomatis.'
               : (r.jabatan === 'Wali Santri'
                 ? ' Pendaftar sebagai Wali Santri — akun dibuat tanpa data Ustadz/ah.'
-                : ' Belum ada di Master › Ustadz/ah — data Ustadz/ah akan <strong>dibuat otomatis</strong> dengan nomor induk sesuai kecamatan.')) + '</p>' + sel, labelOk: 'Terima & Aktifkan', onOk: function (form, mk) {
-            var rolePilih = (new FormData(form)).get('role');
-            T('daftar.terima', { id_daftar: r.id_daftar, role: rolePilih }, { lengkap: true }).then(function (res) {
+                : (kandidat.length
+                  ? ' Ada <strong>' + kandidat.length + ' nama mirip</strong> di Master › Ustadz/ah — <strong>pilih</strong> di bawah: tautkan atau buat baru.'
+                  : ' Belum ada di Master › Ustadz/ah — data Ustadz/ah akan <strong>dibuat otomatis</strong> dengan nomor induk sesuai kecamatan.'))) + '</p>' + pilMaster + sel, labelOk: 'Terima & Aktifkan', onOk: function (form, mk) {
+            var fd = new FormData(form);
+            var rolePilih = fd.get('role');
+            var pilihM = String(fd.get('pilih_master') || '');
+            var payTerima = { id_daftar: r.id_daftar, role: rolePilih };
+            if (pilihM === '__baru') payTerima.buat_baru = true;
+            else if (pilihM) payTerima.id_sdm = pilihM;
+            T('daftar.terima', payTerima, { lengkap: true }).then(function (res) {
               mk.tutup();
               var d = res.data || {};
               var infoMaster = d.id_sdm
@@ -464,16 +498,49 @@
         var h = Kom.kepala('Dokumen Lembaga', 'Pilih template dan isi judul dokumen untuk diterbitkan dengan nomor resmi & QR verifikasi.');
         h += tabDokumen('doc-buat');
         h += '<div class="kartu kartu-form"><form id="form-doc"><div class="form-grid">' +
-          '<label class="bidang lebar"><span>Template</span><select name="id_template" required><option value="">— Pilih Template —</option>' + tpl.map(function (t) { return '<option value="' + esc(t.id_template) + '">' + esc(t.nama) + ' (' + esc(t.jenis || '') + ')</option>'; }).join('') + '</select></label>' +
+          '<label class="bidang lebar"><span>Template</span><select name="id_template" required id="doc-pilih-tpl"><option value="">— Pilih Template —</option>' + tpl.map(function (t) { return '<option value="' + esc(t.id_template) + '">' + esc(t.nama) + ' (' + esc(t.jenis || '') + ')</option>'; }).join('') + '</select></label>' +
+          '<div class="bidang lebar"><button type="button" class="btn btn-kecil btn-ghost" id="btn-atur-tpl">⚙ Atur kop, penandatangan, nomor &amp; naskah template ini</button> <span class="meta">Pratinjau dulu sebelum terbit.</span></div>' +
           '<label class="bidang lebar"><span>Judul Dokumen</span><input name="judul" required placeholder="Mis. Laporan Triwulan Unit TPA Al-Falah — Triwulan IV 2026"/></label>' +
           '<label class="bidang"><span>Unit (opsional)</span><select name="id_unit"><option value="">— Semua / Lembaga —</option>' + Kom.opsiUnit(ref).map(function (o) { return '<option value="' + esc(o.v) + '">' + esc(o.t) + '</option>'; }).join('') + '</select></label>' +
           '<label class="bidang"><span>Periode (opsional)</span><input name="periode" placeholder="2026-T4 / 2026-12"/></label>' +
           '<label class="bidang"><span>Penandatangan (opsional)</span><input name="nama_ttd" placeholder="Mis. Ketua LPPTKA Kota Tarakan"/></label>' +
           '<label class="bidang"><span>Nama penandatangan (opsional)</span><input name="penandatangan" placeholder="Nama lengkap"/></label>' +
           '<label class="bidang lebar"><span>Isi surat (opsional — untuk Surat Keluar)</span><textarea name="isi" rows="4" placeholder="Tulis isi surat; pisahkan paragraf dengan baris kosong."></textarea></label>' +
-          '</div><div class="modal-aksi"><button type="button" class="btn btn-ghost" id="btn-kembali-doc">← Arsip</button><button type="submit" class="btn btn-hijau">Terbitkan Dokumen</button></div></form></div>';
+          '</div><div class="modal-aksi"><button type="button" class="btn btn-ghost" id="btn-kembali-doc">← Arsip</button>' +
+          '<button type="button" class="btn btn-ghost" id="btn-pratinjau-doc">👁 Pratinjau sebelum terbit</button><button type="submit" class="btn btn-hijau">Terbitkan Dokumen</button></div></form>' +
+          '<div id="doc-pratinjau-zona" class="doc-zona" hidden></div></div>';
         ctx.el.innerHTML = h;
+        /* Pratinjau surat sebelum terbit: pakai naskah + pengaturan template terpilih (data isian form). */
+        ctx.on('#btn-pratinjau-doc', 'click', function () {
+          var sel = ctx.el.querySelector('#doc-pilih-tpl');
+          var formEl = ctx.el.querySelector('#form-doc');
+          if (!sel || !sel.value) { Kom.toast('Pilih template terlebih dahulu.', 'info'); if (sel) sel.focus(); return; }
+          var fd = formEl ? new FormData(formEl) : new FormData();
+          var judul = String(fd.get('judul') || '');
+          if (!judul.trim()) { Kom.toast('Isi judul dokumen terlebih dahulu.', 'info'); return; }
+          var zona = ctx.el.querySelector('#doc-pratinjau-zona');
+          T('doc.template.baca', { id_template: sel.value }, { lengkap: true }).then(function (r) {
+            var paket = (r && r.data) || r || {};
+            var d = {
+              dokumen: { nomor: '(nomor dibuat otomatis saat terbit)', judul: judul, dibuat: new Date().toISOString().slice(0, 10), token_qr: 'PRATINJAU-SEBELUM-TERBIT' },
+              template: { id_template: sel.value, naskah: paket.naskah || {} },
+              pengaturan: paket.pengaturan || {},
+              data: { nama: 'Nama Peserta (contoh)', nomor_induk: 'NIU (contoh)', nama_unit: 'Nama Unit (contoh)', nomor_unit: '00', nama_kecamatan: 'Kecamatan (contoh)', level_syahadah: 1, nilai_akhir: '', predikat: '', kategori_gagal: '', periode: fd.get('periode') || '', isi: fd.get('isi') || '', nama_ttd: fd.get('nama_ttd') || '', penandatangan: fd.get('penandatangan') || '' },
+              lembaga: { nama: (window.CONFIG && CONFIG.APP_NAMA) || 'LPPTKA-BKPRMI Kota Tarakan', tagline: 'Pratinjau sebelum terbit' }
+            };
+            zona.innerHTML = '<div class="kartu-verif" style="margin-bottom:12px"><strong>Pratinjau</strong> — belum diterbitkan. Nomor &amp; QR asli baru dibuat saat klik «Terbitkan Dokumen».</div>' + docHtmlSurat(d);
+            zona.hidden = false;
+            zona.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            zona.querySelectorAll('[data-doc-qr]').forEach(function (el) { docMuatQr(el, el.getAttribute('data-doc-qr')); });
+          }).catch(function (er) { Kom.toast(Kom.errMsg(er), 'galat'); });
+        });
         ctx.on('#btn-kembali-doc', 'click', function () { location.hash = '#/doc-arsip'; });
+        ctx.on('#btn-atur-tpl', 'click', function () {
+          var sel = ctx.el.querySelector('#doc-pilih-tpl');
+          var tplId = sel ? sel.value : '';
+          if (!tplId) { Kom.toast('Pilih template dulu untuk mengatur kop, penandatangan, dan naskahnya.', 'info'); if (sel) sel.focus(); return; }
+          location.hash = '#/doc-naskah?tpl=' + encodeURIComponent(tplId);
+        });
         ctx.on('#form-doc', 'submit', function (e, f) {
           e.preventDefault();
           var fd = new FormData(f);
@@ -535,6 +602,22 @@
     return docParagraf(docGantiVariabel(teks, data, doc));
   }
 
+  function docTanggalSurat(iso, format) {
+    var s = String(iso || '');
+    var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s);
+    if (!m) return s;
+    if (format === 'pendek' || format === 'dd/mm/yyyy') return m[3] + '/' + m[2] + '/' + m[1];
+    if (format === 'iso' || format === 'yyyy-mm-dd') return m[1] + '-' + m[2] + '-' + m[3];
+    return docTanggalPanjang(s);
+  }
+
+  /** Ambil pengaturan surat (kop/penandatangan/verifikasi/nomor/tanggal) yang berlaku untuk dokumen ini. */
+  function docPengaturanDari(d) {
+    var p = (d && d.pengaturan) || (d && d.data && d.data.__pengaturan) || {};
+    var k = p.kop || {}, t = p.penandatangan || {}, v = p.verifikasi || {}, n = p.nomor || {}, g = p.tanggal || {};
+    return { kop: k, ttd: t, verif: v, nomor: n, tanggal: g };
+  }
+
   function docHtmlSurat(d) {
     d = d || {};
     var doc = d.dokumen || {};
@@ -542,15 +625,26 @@
     var lem = d.lembaga || {};
     var tpl = (d.template && d.template.id_template) || doc.id_template || '';
     var naskah = (d.template && d.template.naskah) || {};
-    var logo = (window.CONFIG && CONFIG.APP_LOGO_URL) || '';
+    var peng = docPengaturanDari(d);
+    var logo = peng.kop.logo_url || (window.CONFIG && CONFIG.APP_LOGO_URL) || '';
     var verif = doc.token_qr || '';
+    var verifTampil = peng.verif.tampil !== false && peng.verif.tampil !== 'Tidak';
     var kop = '<header class="doc-kop">' + (logo ? '<img class="doc-logo" src="' + esc(logo) + '" alt=""/>' : '') +
-      '<div><h1 class="doc-lembaga">' + esc(lem.nama || 'LPPTKA-BKPRMI Kota Tarakan') + '</h1><p class="doc-tag">' + esc(lem.tagline || '') + '</p></div></header>';
-    var qr = '<div class="doc-qr"><div class="doc-qr-box" data-doc-qr="' + esc(verif) + '"></div><p class="meta">Verifikasi: ' + esc(verif) + '</p></div>';
-    var tanggal = docTanggalPanjang(doc.dibuat ? String(doc.dibuat).slice(0, 10) : '');
-    var penutup = 'Tarakan, ' + esc(tanggal) + '<br/>' +
-      (data.nama_ttd ? '<span>' + esc(data.nama_ttd) + '</span><br/>' : '') +
-      '<strong>' + esc(data.penandatangan || lem.nama || '') + '</strong>';
+      '<div><h1 class="doc-lembaga">' + esc(peng.kop.nama || lem.nama || 'LPPTKA-BKPRMI Kota Tarakan') + '</h1>' +
+      (peng.kop.alamat ? '<p class="doc-tag">' + esc(peng.kop.alamat) + '</p>' : (lem.tagline ? '<p class="doc-tag">' + esc(lem.tagline) + '</p>' : '')) +
+      (peng.kop.kontak ? '<p class="doc-tag">' + esc(peng.kop.kontak) + '</p>' : '') + '</div></header>';
+    var qr = verifTampil
+      ? '<div class="doc-qr"><div class="doc-qr-box" data-doc-qr="' + esc(verif) + '"></div><p class="meta">' + esc(peng.verif.teks || 'Verifikasi keaslian dokumen ini melalui QR / tautan resmi.') +
+        '<br/>' + esc(verif) + '</p></div>' : '';
+    var tanggal = docTanggalSurat(data.tanggal_surat || (doc.dibuat ? String(doc.dibuat).slice(0, 10) : ''), peng.tanggal.format || 'panjang');
+    var tempat = peng.ttd.label_tempat || 'Tarakan';
+    var jabatan = data.nama_ttd ? '' : (peng.ttd.jabatan || '');
+    var namaTtd = data.penandatangan || peng.ttd.nama || '';
+    var nip = peng.ttd.nip ? ('NIP. ' + peng.ttd.nip) : '';
+    var penutup = esc(tempat) + ', ' + esc(tanggal) +
+      (jabatan ? '<br/><span>' + esc(jabatan) + '</span>' : '') +
+      '<br/><br/><strong>' + esc(namaTtd || lem.nama || '') + '</strong>' +
+      (nip ? '<br/><span>' + esc(nip) + '</span>' : '');
     if (tpl === 'TPL-SH-REMEDIAL') {
       var judulRm = naskah.judul || 'Surat Pemanggilan Remedial Syahadah';
       var labelTujuan = naskah.label_tujuan || 'Kepada Yth.';
@@ -578,7 +672,7 @@
       '<p class="doc-penutup">' + penutup + '</p>' + qr + '</article>';
   }
 
-  /** Editor naskah template surat (gas-doc-engine ringkas) */
+  /** Editor template surat — gas-doc-engine ringkas: naskah + kop + penandatangan + verifikasi + nomor/tanggal. */
   Halaman['doc-naskah'] = {
     muat: function (q) {
       var tpl = (q && q.tpl) || (q && q.id_template) || 'TPL-SH-REMEDIAL';
@@ -587,83 +681,151 @@
     render: function (ctx) {
       document.body.classList.add('halaman-app');
       document.body.classList.remove('halaman-masuk');
+      if (window.innerWidth < 900) document.body.classList.add('sidebar-tutup');
       var tpl = (ctx.q && ctx.q.tpl) || (ctx.q && ctx.q.id_template) || 'TPL-SH-REMEDIAL';
       var me = Sesi.me() || {};
       var boleh = ['super_admin', 'pengurus_kota', 'supervisi_kec'].indexOf(me.role) >= 0;
       if (!boleh) {
-        ctx.el.innerHTML = '<div class="kartu"><p class="galat">Hanya pengurus kota / supervisi kecamatan yang boleh mengubah naskah template.</p></div>';
+        ctx.el.innerHTML = '<div class="kartu"><p class="galat">Hanya pengurus kota / supervisi kecamatan yang boleh mengubah template surat.</p></div>';
         return;
       }
       return Q('doc.template.baca', { id_template: tpl }, { paksa: true }).then(function (paket) {
         if (ctx.basi()) return;
         paket = paket || {};
         var n = paket.naskah || {};
+        var peng = paket.pengaturan || {};
+        var kop0 = peng.kop || {}, ttd0 = peng.penandatangan || {}, ver0 = peng.verifikasi || {}, nom0 = peng.nomor || {}, tgl0 = peng.tanggal || {};
+        var g0 = paket.sumber_google || { engine: 'docs', file_id: '', url: '' };
         var meta = paket.meta || {};
+        var vars = paket.var_tersedia || ['nama', 'nomor_induk', 'unit_lengkap', 'nama_kecamatan', 'level_romawi', 'nilai_akhir', 'predikat', 'kategori_gagal'];
         var kembali = tpl === 'TPL-SH-REMEDIAL' ? '#/sh-remedial' : '#/doc-arsip';
         var contohData = {
-          nama: 'Ahmad Contoh, S.Pd.',
-          nomor_induk: 'UST-2026-001',
-          nama_unit: 'LPQ Al-Ikhlas',
-          nomor_unit: '12',
-          nama_kecamatan: 'Tarakan Barat',
-          level_syahadah: 1,
-          nilai_akhir: 68,
-          predikat: 'Remedial',
-          kategori_gagal: 'Tajwid, Qiroah'
+          nama: 'Ahmad Contoh, S.Pd.', nomor_induk: 'UST-2026-001', nama_unit: 'LPQ Al-Ikhlas', nomor_unit: '12',
+          nama_kecamatan: 'Tarakan Barat', level_syahadah: 1, nilai_akhir: 68, predikat: 'Remedial',
+          kategori_gagal: 'Tajwid, Qiroah', isi: 'Contoh isi surat resmi. Paragraf baru dipisahkan baris kosong.',
+          tanggal_surat: new Date().toISOString().slice(0, 10)
         };
-        var contohDoc = { nomor: 'DOC/202612/ABCD', dibuat: new Date().toISOString().slice(0, 10) };
+        var contohDoc = { nomor: 'DOC/2026/12/0001', dibuat: new Date().toISOString().slice(0, 10), judul: 'Contoh Judul Surat', token_qr: 'CONTOH-PRATINJAU-TOKEN' };
+
+        function nilai(sel, dflt) { var el = ctx.el.querySelector(sel); return el ? (el.type === 'checkbox' ? el.checked : el.value) : (dflt === undefined ? '' : dflt); }
+        function pengLokal() {
+          return {
+            kop: { logo_url: nilai('[name="kop_logo_url"]'), nama: nilai('[name="kop_nama"]'), alamat: nilai('[name="kop_alamat"]'), kontak: nilai('[name="kop_kontak"]') },
+            penandatangan: { label_tempat: nilai('[name="ttd_tempat"]'), jabatan: nilai('[name="ttd_jabatan"]'), nama: nilai('[name="ttd_nama"]'), nip: nilai('[name="ttd_nip"]') },
+            verifikasi: { tampil: !!nilai('#doc-ver-tampil', true), teks: nilai('[name="ver_teks"]') },
+            nomor: { format: nilai('[name="nom_format"]'), prefix: nilai('[name="nom_prefix"]') },
+            tanggal: { format: nilai('[name="tgl_format"]') }
+          };
+        }
+        function naskahLokal() {
+          return {
+            judul: nilai('[name="judul"]', n.judul), label_tujuan: nilai('[name="label_tujuan"]'),
+            salam: nilai('[name="salam"]'), isi_utama: nilai('[name="isi_utama"]'), isi_penutup: nilai('[name="isi_penutup"]'),
+            tampil_tabel: !nilai('#doc-naskah-no-tabel', false)
+          };
+        }
+        function sumberGoogleLokal() {
+          return {
+            engine: nilai('[name="g_engine"]', g0.engine || 'docs'),
+            file_id: nilai('[name="g_file_id"]', g0.file_id || ''),
+            url: nilai('[name="g_url"]', g0.url || '')
+          };
+        }
         function pratinjau() {
           var zona = ctx.el.querySelector('#doc-naskah-preview');
           if (!zona) return;
-          var nLokal = {
-            judul: (ctx.el.querySelector('[name="judul"]') || {}).value || n.judul,
-            label_tujuan: (ctx.el.querySelector('[name="label_tujuan"]') || {}).value,
-            salam: (ctx.el.querySelector('[name="salam"]') || {}).value,
-            isi_utama: (ctx.el.querySelector('[name="isi_utama"]') || {}).value,
-            isi_penutup: (ctx.el.querySelector('[name="isi_penutup"]') || {}).value,
-            tampil_tabel: !(ctx.el.querySelector('#doc-naskah-no-tabel') && ctx.el.querySelector('#doc-naskah-no-tabel').checked)
-          };
+          var pL = pengLokal();
           zona.innerHTML = docHtmlSurat({
-            dokumen: contohDoc,
-            data: contohData,
+            dokumen: contohDoc, data: contohData,
             lembaga: { nama: (window.CONFIG && CONFIG.APP_NAMA) || 'LPPTKA-BKPRMI Kota Tarakan', tagline: 'Pratinjau naskah' },
-            template: { id_template: tpl, naskah: nLokal }
+            template: { id_template: tpl, naskah: naskahLokal() },
+            pengaturan: pL
           });
           zona.querySelectorAll('[data-doc-qr]').forEach(function (el) { docMuatQr(el, el.getAttribute('data-doc-qr')); });
         }
-        var hint = '<p class="meta">Variabel: {{nama}}, {{nomor_induk}}, {{unit_lengkap}}, {{nama_kecamatan}}, {{level_romawi}}, {{nilai_akhir}}, {{predikat}}, {{kategori_gagal}}. Paragraf baru = baris kosong.</p>';
+        var chipsVar = vars.map(function (v) {
+          return '<button type="button" class="btn btn-kecil btn-ghost" data-sisip="' + esc(v) + '" title="Sisipkan ke kolom yang sedang diketik">{{' + esc(v) + '}}</button>';
+        }).join(' ');
         var form = '<div class="grid-dua" style="gap:16px;align-items:start">' +
-          '<div class="kartu"><h3>Naskah · ' + esc(meta.nama || tpl) + '</h3>' + hint +
+          '<div class="kartu"><h3>Naskah · ' + esc(meta.nama || tpl) + '</h3>' +
+          '<p class="meta">Variabel: ' + chipsVar + '</p>' +
           '<label>Judul surat<input name="judul" class="input-penuh" value="' + esc(n.judul || '') + '"/></label>' +
           '<label>Label penerima<input name="label_tujuan" class="input-penuh" value="' + esc(n.label_tujuan || 'Kepada Yth.') + '"/></label>' +
           '<label>Salam pembuka<textarea name="salam" rows="2" class="input-penuh">' + esc(n.salam || '') + '</textarea></label>' +
           '<label>Isi utama<textarea name="isi_utama" rows="4" class="input-penuh">' + esc(n.isi_utama || '') + '</textarea></label>' +
           '<label>Isi penutup<textarea name="isi_penutup" rows="4" class="input-penuh">' + esc(n.isi_penutup || '') + '</textarea></label>' +
           '<label class="baris-check"><input type="checkbox" id="doc-naskah-no-tabel"' + (n.tampil_tabel === false || n.tampil_tabel === 'Tidak' ? ' checked' : '') + '/> Sembunyikan tabel nilai</label>' +
-          '<div class="toolbar" style="margin-top:12px"><button type="button" class="btn btn-hijau" id="doc-naskah-simpan">Simpan naskah</button>' +
+          '<h3 style="margin-top:16px">Template Google (opsional)</h3>' +
+          '<p class="meta">Desain di Google Docs / Sheets / Slides dengan placeholder <code>{{nama}}</code>. Tempel tautan atau ID file (akun GAS punya akses baca). Hasil cetak tetap lewat pratinjau HTML aplikasi.</p>' +
+          '<label>Jenis file<select name="g_engine" class="input-penuh">' +
+          [['docs', 'Google Docs'], ['sheets', 'Google Sheets'], ['slides', 'Google Slides']].map(function (o) {
+            return '<option value="' + o[0] + '"' + ((g0.engine || 'docs') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
+          }).join('') + '</select></label>' +
+          '<label>ID file Google<input name="g_file_id" class="input-penuh" value="' + esc(g0.file_id || '') + '" placeholder="1abc…"/></label>' +
+          '<label>atau tautan lengkap<input name="g_url" class="input-penuh" value="' + esc(g0.url || '') + '" placeholder="https://docs.google.com/document/d/…/edit"/></label>' +
+          '<div class="toolbar"><button type="button" class="btn btn-ghost btn-kecil" id="doc-naskah-pindai-g">↻ Pindai placeholder dari Google</button></div>' +
+          '<div id="doc-g-hasil" class="meta"></div>' +
+          '<h3 style="margin-top:16px">Kop Surat</h3>' +
+          '<label>URL logo (opsional)<input name="kop_logo_url" class="input-penuh" value="' + esc(kop0.logo_url || '') + '" placeholder="https://…"/></label>' +
+          '<label>Nama lembaga pada kop<input name="kop_nama" class="input-penuh" value="' + esc(kop0.nama || '') + '"/></label>' +
+          '<label>Alamat<input name="kop_alamat" class="input-penuh" value="' + esc(kop0.alamat || '') + '"/></label>' +
+          '<label>Kontak / telepon / email<input name="kop_kontak" class="input-penuh" value="' + esc(kop0.kontak || '') + '"/></label>' +
+          '<h3 style="margin-top:16px">Penandatangan</h3>' +
+          '<label>Tempat (kota)<input name="ttd_tempat" class="input-penuh" value="' + esc(ttd0.label_tempat || 'Tarakan') + '"/></label>' +
+          '<label>Jabatan<input name="ttd_jabatan" class="input-penuh" value="' + esc(ttd0.jabatan || '') + '"/></label>' +
+          '<label>Nama penandatangan<input name="ttd_nama" class="input-penuh" value="' + esc(ttd0.nama || '') + '"/></label>' +
+          '<label>NIP (opsional)<input name="ttd_nip" class="input-penuh" value="' + esc(ttd0.nip || '') + '"/></label>' +
+          '<h3 style="margin-top:16px">Verifikasi QR</h3>' +
+          '<label class="baris-check"><input type="checkbox" id="doc-ver-tampil"' + (ver0.tampil === false || ver0.tampil === 'Tidak' ? '' : ' checked') + '/> Tampilkan QR verifikasi pada surat</label>' +
+          '<label>Teks verifikasi<input name="ver_teks" class="input-penuh" value="' + esc(ver0.teks || 'Verifikasi keaslian dokumen ini melalui QR / tautan resmi.') + '"/></label>' +
+          '<h3 style="margin-top:16px">Nomor &amp; Tanggal</h3>' +
+          '<label>Format nomor<input name="nom_format" class="input-penuh" value="' + esc(nom0.format || 'DOC/{tahun}/{bulan}/{urut}') + '"/></label>' +
+          '<p class="meta">Pilihan: {prefix}, {tahun}, {bulan}, {romawi}, {urut}. Nomor selalu dibuat server saat terbit.</p>' +
+          '<label>Prefix<input name="nom_prefix" class="input-penuh" value="' + esc(nom0.prefix || 'DOC') + '"/></label>' +
+          '<label>Format tanggal<select name="tgl_format" class="input-penuh">' +
+            [['panjang', '24 Desember 2026'], ['pendek', '24/12/2026'], ['iso', '2026-12-24']].map(function (o) { return '<option value="' + o[0] + '"' + ((tgl0.format || 'panjang') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') +
+          '</select></label>' +
+          '<div class="toolbar" style="margin-top:12px"><button type="button" class="btn btn-hijau" id="doc-naskah-simpan">Simpan template</button>' +
           '<button type="button" class="btn btn-ghost" id="doc-naskah-pratinjau">Perbarui pratinjau</button>' +
           '<button type="button" class="btn btn-ghost" id="doc-naskah-kembali">← Kembali</button></div></div>' +
-          '<div class="kartu"><h3>Pratinjau (data contoh)</h3><div id="doc-naskah-preview" class="doc-zona"></div></div></div>';
-        ctx.el.innerHTML = Kom.kepala('Atur Naskah Template', 'Susun kata-kata surat sebelum diterbitkan ke arsip dokumen.', '') + form;
+          '<div class="kartu"><h3>Pratinjau sebelum terbit (data contoh)</h3><div id="doc-naskah-preview" class="doc-zona"></div></div></div>';
+        ctx.el.innerHTML = Kom.kepala('Atur Template Surat', 'Naskah, kop, penandatangan, verifikasi QR, nomor, dan tanggal surat. Periksa pratinjau lalu simpan — perubahan berlaku untuk surat yang diterbitkan berikutnya.', '') + form;
         pratinjau();
         ctx.on('#doc-naskah-pratinjau', 'click', pratinjau);
-        ctx.on('textarea,input', 'input', debounce(pratinjau, 400));
+        ctx.on('textarea,input,select', 'input', debounce(pratinjau, 400));
+        ctx.on('[data-sisip]', 'click', function (e, t) {
+          var el = document.activeElement;
+          if (el && (el.tagName === 'TEXTAREA' || el.tagName === 'INPUT')) {
+            var ins = '{{' + t.getAttribute('data-sisip') + '}}';
+            var a = el.selectionStart || 0, b = el.selectionEnd || 0;
+            el.value = el.value.slice(0, a) + ins + el.value.slice(b);
+            el.focus(); el.selectionStart = el.selectionEnd = a + ins.length;
+            pratinjau();
+          } else {
+            Kom.toast('Klik dulu kolom naskah yang ingin diisi variabel.', 'info');
+          }
+        });
         ctx.on('#doc-naskah-kembali', 'click', function () { location.hash = kembali; });
+        ctx.on('#doc-naskah-pindai-g', 'click', function (e, btn) {
+          btn.disabled = true;
+          var box = ctx.el.querySelector('#doc-g-hasil');
+          if (box) box.textContent = 'Memindai…';
+          T('doc.template.pindai_google', { id_template: tpl, sumber_google: sumberGoogleLokal() }, { lengkap: true, batasMs: 90000 }).then(function (res) {
+            btn.disabled = false;
+            var d = (res && res.data) || {};
+            var ph = (d.placeholder || []).join(', ') || '(belum ada {{…}})';
+            if (box) box.innerHTML = 'File <strong>' + esc(d.file_id || '-') + '</strong> · ' + (d.panjang_teks || 0) + ' karakter.<br/>Placeholder: ' + esc(ph);
+            Kom.toast('Pindai Google selesai.', 'sukses');
+          }).catch(function (er) {
+            btn.disabled = false;
+            if (box) box.textContent = '';
+            Kom.toast(Kom.errMsg(er), 'galat');
+          });
+        });
         ctx.on('#doc-naskah-simpan', 'click', function (e, btn) {
           btn.disabled = true;
-          var tampil = !(ctx.el.querySelector('#doc-naskah-no-tabel') && ctx.el.querySelector('#doc-naskah-no-tabel').checked);
-          T('doc.template.simpan', {
-            id_template: tpl,
-            naskah: {
-              judul: (ctx.el.querySelector('[name="judul"]') || {}).value,
-              label_tujuan: (ctx.el.querySelector('[name="label_tujuan"]') || {}).value,
-              salam: (ctx.el.querySelector('[name="salam"]') || {}).value,
-              isi_utama: (ctx.el.querySelector('[name="isi_utama"]') || {}).value,
-              isi_penutup: (ctx.el.querySelector('[name="isi_penutup"]') || {}).value,
-              tampil_tabel: tampil
-            }
-          }, { lengkap: true }).then(function () {
-            Kom.toast('Naskah template disimpan.', 'sukses');
+          T('doc.template.simpan', { id_template: tpl, naskah: naskahLokal(), pengaturan: pengLokal(), sumber_google: sumberGoogleLokal() }, { lengkap: true }).then(function () {
+            Kom.toast('Template surat disimpan.', 'sukses');
             Kom.segar();
             btn.disabled = false;
           }).catch(function (er) {

@@ -913,3 +913,34 @@ tr.sh-rekap-total td{background:#F0FDF4;border-top:2px solid var(--emerald)}
 .sh-pub-sert{margin-bottom:18px}
 .sh-pub-sert .mono{font-family:var(--f-mono,monospace);font-size:.9em}
 .sh-form-sub{margin:16px 0 8px;font-size:15px;font-weight:600;color:var(--ink)}
+
+/* ——— Beranda publik + Studio Konten ——— */
+.pub-wrap{max-width:960px;margin:0 auto;padding:20px 16px 48px;display:grid;gap:16px}
+.pub-kop{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:16px 18px;border-radius:20px;background:linear-gradient(135deg,#0F3D2E,#0B1220);color:#fff}
+.pub-logo{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;background:rgba(212,160,23,.15);border:2px solid var(--gold,#D4A017);font-size:1.4rem;flex:0 0 auto}
+.pub-judul{font-family:Poppins,sans-serif;font-size:1.25rem;margin:0;color:#fff;line-height:1.2}
+.pub-sub{margin:3px 0 0;font-size:.8rem;color:#CBD5E1}
+.pub-masuk{margin-left:auto}
+.pub-tabs{display:flex;gap:8px;flex-wrap:wrap}
+.pub-tab{padding:7px 14px;border-radius:999px;border:1px solid var(--border,#E2DDD2);background:var(--card,#fff);font-size:.82rem;font-weight:600;text-decoration:none;color:var(--text,#1F1F1F)}
+.pub-tab.aktif{background:var(--emerald,#0F6B4F);border-color:var(--emerald,#0F6B4F);color:#fff}
+.pub-daftar{display:grid;gap:12px}
+.pub-kartu{display:block;padding:16px 18px;border-radius:16px;background:var(--card,#fff);border:1px solid var(--border,#E2DDD2);text-decoration:none;color:inherit}
+.pub-kartu:hover{border-color:var(--emerald,#0F6B4F);box-shadow:0 6px 18px rgba(15,23,42,.08)}
+.pub-kartu h3{margin:8px 0 4px;font-family:Poppins,sans-serif;font-size:1.05rem}
+.pub-kartu p{margin:0;font-size:.86rem;color:var(--muted,#6B7280);line-height:1.5}
+.pub-atas{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.pub-artikel{padding:18px;border-radius:16px;background:var(--card,#fff);border:1px solid var(--border,#E2DDD2)}
+.pub-artikel h2{font-family:Poppins,sans-serif;font-size:1.3rem;margin:10px 0}
+.pub-gambar{width:100%;max-height:300px;object-fit:cover;border-radius:12px;margin:6px 0 12px}
+.pub-kutipan{font-size:.95rem;color:var(--muted,#6B7280);font-style:italic;margin:0 0 12px}
+.pub-isi-teks p{margin:0 0 12px;line-height:1.65;font-size:.92rem}
+.pub-lampiran{margin-top:14px}
+.pub-err{padding:14px 16px;border-radius:12px;background:#FDE8E8;color:#9B1C1C;font-size:.88rem}
+
+/* ——— OCR dokumen identitas ——— */
+.ocr-kotak{max-width:720px}
+.ocr-pratinjau{margin:12px 0;text-align:center}
+.ocr-pratinjau img{max-width:100%;max-height:260px;border-radius:12px;border:1px solid var(--border,#E2DDD2);object-fit:contain}
+.ocr-hasil{margin-top:12px}
+.ocr-hasil .kartu-verif{margin-top:8px}

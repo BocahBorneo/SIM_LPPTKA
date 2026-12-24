@@ -25,8 +25,19 @@ Halaman.verifikasi = {
     return Q('verifikasi.syahadah', { token: token }).then(function (r) {
       if (ctx.basi() || !box) return;
       if (!r.valid) {
-        box.innerHTML = '<p class="galat">' + (r.pesan || 'Dokumen tidak valid atau tidak ditemukan.') + '</p>';
-        return;
+        /* Coba token dokumen resmi (surat remedial / dokumen lembaga ber-QR). */
+        return Q('verifikasi.dokumen', { token: token }).then(function (rd) {
+          if (ctx.basi() || !box) return;
+          if (rd && rd.valid) {
+            box.innerHTML = '<p style="color:#059669;font-weight:600">✓ Dokumen Resmi Sah</p>' +
+              '<table class="tabel"><tr><th>Nomor</th><td>' + (rd.nomor || '') + '</td></tr>' +
+              '<tr><th>Judul</th><td>' + (rd.judul || '') + '</td></tr>' +
+              '<tr><th>Tanggal Terbit</th><td>' + (rd.tanggal_terbit || '') + '</td></tr>' +
+              '<tr><th>Instansi</th><td>' + (rd.instansi || '') + '</td></tr></table>';
+            return;
+          }
+          box.innerHTML = '<p class="galat">' + (r.pesan || 'Dokumen tidak valid atau tidak ditemukan.') + '</p>';
+        });
       }
       box.innerHTML =
         '<p style="color:#059669;font-weight:600">✓ Dokumen sah</p>' +
