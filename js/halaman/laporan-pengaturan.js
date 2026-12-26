@@ -746,16 +746,17 @@
         var chipsVar = vars.map(function (v) {
           return '<button type="button" class="btn btn-kecil btn-ghost" data-sisip="' + esc(v) + '" title="Sisipkan ke kolom yang sedang diketik">{{' + esc(v) + '}}</button>';
         }).join(' ');
-        var form = '<div class="grid-dua" style="gap:16px;align-items:start">' +
+        var form = '<div class="grid-dua">' +
           '<div class="kartu"><h3>Naskah · ' + esc(meta.nama || tpl) + '</h3>' +
           '<p class="meta">Variabel: ' + chipsVar + '</p>' +
+          '<div class="doc-naskah-form">' +
           '<label>Judul surat<input name="judul" class="input-penuh" value="' + esc(n.judul || '') + '"/></label>' +
           '<label>Label penerima<input name="label_tujuan" class="input-penuh" value="' + esc(n.label_tujuan || 'Kepada Yth.') + '"/></label>' +
           '<label>Salam pembuka<textarea name="salam" rows="2" class="input-penuh">' + esc(n.salam || '') + '</textarea></label>' +
           '<label>Isi utama<textarea name="isi_utama" rows="4" class="input-penuh">' + esc(n.isi_utama || '') + '</textarea></label>' +
           '<label>Isi penutup<textarea name="isi_penutup" rows="4" class="input-penuh">' + esc(n.isi_penutup || '') + '</textarea></label>' +
           '<label class="baris-check"><input type="checkbox" id="doc-naskah-no-tabel"' + (n.tampil_tabel === false || n.tampil_tabel === 'Tidak' ? ' checked' : '') + '/> Sembunyikan tabel nilai</label>' +
-          '<h3 style="margin-top:16px">Template Google (opsional)</h3>' +
+          '<h3>Template Google (opsional)</h3>' +
           '<p class="meta">Desain di Google Docs / Sheets / Slides dengan placeholder <code>{{nama}}</code>. Tempel tautan atau ID file (akun GAS punya akses baca). Hasil cetak tetap lewat pratinjau HTML aplikasi.</p>' +
           '<label>Jenis file<select name="g_engine" class="input-penuh">' +
           [['docs', 'Google Docs'], ['sheets', 'Google Sheets'], ['slides', 'Google Slides']].map(function (o) {
@@ -765,29 +766,35 @@
           '<label>atau tautan lengkap<input name="g_url" class="input-penuh" value="' + esc(g0.url || '') + '" placeholder="https://docs.google.com/document/d/…/edit"/></label>' +
           '<div class="toolbar"><button type="button" class="btn btn-ghost btn-kecil" id="doc-naskah-pindai-g">↻ Pindai placeholder dari Google</button></div>' +
           '<div id="doc-g-hasil" class="meta"></div>' +
-          '<h3 style="margin-top:16px">Kop Surat</h3>' +
-          '<label>URL logo (opsional)<input name="kop_logo_url" class="input-penuh" value="' + esc(kop0.logo_url || '') + '" placeholder="https://…"/></label>' +
-          '<label>Nama lembaga pada kop<input name="kop_nama" class="input-penuh" value="' + esc(kop0.nama || '') + '"/></label>' +
-          '<label>Alamat<input name="kop_alamat" class="input-penuh" value="' + esc(kop0.alamat || '') + '"/></label>' +
-          '<label>Kontak / telepon / email<input name="kop_kontak" class="input-penuh" value="' + esc(kop0.kontak || '') + '"/></label>' +
-          '<h3 style="margin-top:16px">Penandatangan</h3>' +
-          '<label>Tempat (kota)<input name="ttd_tempat" class="input-penuh" value="' + esc(ttd0.label_tempat || 'Tarakan') + '"/></label>' +
-          '<label>Jabatan<input name="ttd_jabatan" class="input-penuh" value="' + esc(ttd0.jabatan || '') + '"/></label>' +
-          '<label>Nama penandatangan<input name="ttd_nama" class="input-penuh" value="' + esc(ttd0.nama || '') + '"/></label>' +
-          '<label>NIP (opsional)<input name="ttd_nip" class="input-penuh" value="' + esc(ttd0.nip || '') + '"/></label>' +
-          '<h3 style="margin-top:16px">Verifikasi QR</h3>' +
+          '<h3>Kop Surat</h3>' +
+          '<div class="form-grid">' +
+          '<label class="bidang lebar">URL logo (opsional)<input name="kop_logo_url" value="' + esc(kop0.logo_url || '') + '" placeholder="https://…"/></label>' +
+          '<label class="bidang lebar">Nama lembaga pada kop<input name="kop_nama" value="' + esc(kop0.nama || '') + '"/></label>' +
+          '<label class="bidang lebar">Alamat<input name="kop_alamat" value="' + esc(kop0.alamat || '') + '"/></label>' +
+          '<label class="bidang lebar">Kontak / telepon / email<input name="kop_kontak" value="' + esc(kop0.kontak || '') + '"/></label>' +
+          '</div>' +
+          '<h3>Penandatangan</h3>' +
+          '<div class="form-grid">' +
+          '<label class="bidang">Tempat (kota)<input name="ttd_tempat" value="' + esc(ttd0.label_tempat || 'Tarakan') + '"/></label>' +
+          '<label class="bidang">Jabatan<input name="ttd_jabatan" value="' + esc(ttd0.jabatan || '') + '"/></label>' +
+          '<label class="bidang">Nama penandatangan<input name="ttd_nama" value="' + esc(ttd0.nama || '') + '"/></label>' +
+          '<label class="bidang">NIP (opsional)<input name="ttd_nip" value="' + esc(ttd0.nip || '') + '"/></label>' +
+          '</div>' +
+          '<h3>Verifikasi QR</h3>' +
           '<label class="baris-check"><input type="checkbox" id="doc-ver-tampil"' + (ver0.tampil === false || ver0.tampil === 'Tidak' ? '' : ' checked') + '/> Tampilkan QR verifikasi pada surat</label>' +
           '<label>Teks verifikasi<input name="ver_teks" class="input-penuh" value="' + esc(ver0.teks || 'Verifikasi keaslian dokumen ini melalui QR / tautan resmi.') + '"/></label>' +
-          '<h3 style="margin-top:16px">Nomor &amp; Tanggal</h3>' +
-          '<label>Format nomor<input name="nom_format" class="input-penuh" value="' + esc(nom0.format || 'DOC/{tahun}/{bulan}/{urut}') + '"/></label>' +
-          '<p class="meta">Pilihan: {prefix}, {tahun}, {bulan}, {romawi}, {urut}. Nomor selalu dibuat server saat terbit.</p>' +
-          '<label>Prefix<input name="nom_prefix" class="input-penuh" value="' + esc(nom0.prefix || 'DOC') + '"/></label>' +
-          '<label>Format tanggal<select name="tgl_format" class="input-penuh">' +
+          '<h3>Nomor &amp; Tanggal</h3>' +
+          '<div class="form-grid">' +
+          '<label class="bidang lebar">Format nomor<input name="nom_format" value="' + esc(nom0.format || 'DOC/{tahun}/{bulan}/{urut}') + '"/></label>' +
+          '<p class="meta lebar" style="grid-column:1/-1">Pilihan: {prefix}, {tahun}, {bulan}, {romawi}, {urut}. Nomor selalu dibuat server saat terbit.</p>' +
+          '<label class="bidang">Prefix<input name="nom_prefix" value="' + esc(nom0.prefix || 'DOC') + '"/></label>' +
+          '<label class="bidang">Format tanggal<select name="tgl_format">' +
             [['panjang', '24 Desember 2026'], ['pendek', '24/12/2026'], ['iso', '2026-12-24']].map(function (o) { return '<option value="' + o[0] + '"' + ((tgl0.format || 'panjang') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') +
           '</select></label>' +
-          '<div class="toolbar" style="margin-top:12px"><button type="button" class="btn btn-hijau" id="doc-naskah-simpan">Simpan template</button>' +
+          '</div>' +
+          '<div class="toolbar"><button type="button" class="btn btn-hijau" id="doc-naskah-simpan">Simpan template</button>' +
           '<button type="button" class="btn btn-ghost" id="doc-naskah-pratinjau">Perbarui pratinjau</button>' +
-          '<button type="button" class="btn btn-ghost" id="doc-naskah-kembali">← Kembali</button></div></div>' +
+          '<button type="button" class="btn btn-ghost" id="doc-naskah-kembali">← Kembali</button></div></div></div>' +
           '<div class="kartu"><h3>Pratinjau sebelum terbit (data contoh)</h3><div id="doc-naskah-preview" class="doc-zona"></div></div></div>';
         ctx.el.innerHTML = Kom.kepala('Atur Template Surat', 'Naskah, kop, penandatangan, verifikasi QR, nomor, dan tanggal surat. Periksa pratinjau lalu simpan — perubahan berlaku untuk surat yang diterbitkan berikutnya.', '') + form;
         pratinjau();

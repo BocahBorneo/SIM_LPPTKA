@@ -854,6 +854,27 @@ tr.sh-rekap-total td{background:#F0FDF4;border-top:2px solid var(--emerald)}
 @media(max-width:520px){
   .sert-overlay{padding:10px 6px 30px}
 }
+/* Editor template surat (#/doc-naskah) */
+.grid-dua{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start;margin-bottom:16px}
+@media(max-width:1100px){.grid-dua{grid-template-columns:1fr}}
+.doc-naskah-form{display:flex;flex-direction:column;gap:10px}
+.doc-naskah-form > h3{margin:14px 0 4px;font-family:Poppins,sans-serif;font-size:.92rem;color:var(--text)}
+.doc-naskah-form > h3:first-of-type{margin-top:4px}
+.doc-naskah-form > .form-grid{margin-top:4px}
+.doc-naskah-form label:not(.baris-check){display:flex;flex-direction:column;gap:5px;font-size:.78rem;font-weight:600;color:var(--muted)}
+.doc-naskah-form label:not(.baris-check) input,
+.doc-naskah-form label:not(.baris-check) textarea,
+.doc-naskah-form label:not(.baris-check) select{font-weight:400;color:var(--text);padding:9px 12px;border:1px solid var(--border);border-radius:10px;font-size:.86rem;font-family:inherit;background:#fff;width:100%;box-sizing:border-box}
+.doc-naskah-form label:not(.baris-check) input:focus,
+.doc-naskah-form label:not(.baris-check) textarea:focus,
+.doc-naskah-form label:not(.baris-check) select:focus{outline:2px solid #BFDBFE;border-color:#2563EB}
+.doc-naskah-form .input-penuh{width:100%;box-sizing:border-box}
+.doc-naskah-form .meta{margin:0 0 4px;line-height:1.45}
+.doc-naskah-form .meta .btn{margin:2px 4px 2px 0}
+.doc-naskah-form .toolbar{margin-top:8px;flex-wrap:wrap}
+.baris-check{display:flex!important;flex-direction:row!important;align-items:center;gap:8px;font-size:.86rem!important;font-weight:500!important;color:var(--text)!important;cursor:pointer;margin:4px 0}
+.baris-check input[type=checkbox]{width:auto;margin:0;flex:0 0 auto}
+
 /* =====================================================================
    DOKUMEN RESMI (halaman doc-cetak) — kop surat, lembar A4, QR verifikasi
    ===================================================================== */
