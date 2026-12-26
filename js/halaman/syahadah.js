@@ -745,7 +745,7 @@
     }
   };
   Halaman['sh-absensi'] = {
-    muat: function () { return [['sh.agenda', { hal: 1, ukuran: 30 }]]; },
+    muat: function () { return [['sh.agenda', { hal: 1, ukuran: 30 }], ['ref.data', {}]]; },
     render: function (ctx) {
       siapkan(ctx);
       var me = Sesi.me() || {};

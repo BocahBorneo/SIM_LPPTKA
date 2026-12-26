@@ -377,7 +377,7 @@
 
   /* ============== ABSENSI ============== */
   Halaman['mq-absensi'] = {
-    muat: function () { return [['mq.agenda', { hal: 1, ukuran: 30 }]]; },
+    muat: function () { return [['mq.agenda', { hal: 1, ukuran: 30 }], ['ref.data', {}]]; },
     render: function (ctx) {
       siapkan(ctx);
       var me = Sesi.me() || {};

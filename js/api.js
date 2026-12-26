@@ -10,6 +10,9 @@ ApiError.prototype=Object.create(Error.prototype);
 function jeda(ms){return new Promise(function(ok){setTimeout(ok,ms);});}
 aksiBaca("auth.boot auth.config dash.data master.wilayah.list master.unit.list master.sdm.list master.santri.list modul.list doc.template.list doc.arsip.list verifikasi.syahadah ref.data ref.santri akademik.presensi akademik.jurnal akademik.kenaikan keuangan.iuran keuangan.iuran.ringkasan keuangan.setoran keuangan.bku keuangan.bku.ringkasan keuangan.ibu.kartu keuangan.program keuangan.program.tarif keuangan.spu.hitung kelengkapan.panel kelengkapan.daftar kelengkapan.jenis keaktifan.rekap keaktifan.indikator kalender.kegiatan mq.daftar mq.jadwal mq.agenda mq.agenda.opsi mq.nilai.bootstrap mq.rekap mq.nilai sh.peserta sh.agenda sh.agenda.opsi sh.bayar sh.absensi sh.bank sh.kategori sh.soal sh.pedoman sh.nilai sh.rekap sh.sertifikat pembinaan.agenda pembinaan.absensi pembinaan.pelatihan pembinaan.peserta pembinaan.statusguru event.daftar event.peserta event.pertandingan laporan.data laporan.rekap pengaturan.pengguna pengaturan.pengguna.sumber pengaturan.lembaga.info pengaturan.pintasan.info pengaturan.rahasia.info pengaturan.log crm.kontak.list daftar.form daftar.list impor.template sh.impor.template asisten.status konten.publik.list konten.list pengetahuan.list");
 aksiBacaPay("sh.peserta.impor sh.nilai.impor keuangan.program keuangan.ibu.kartu kelengkapan.panel keaktifan.rekap kalender.kegiatan");
+/* Bootstrap nilai/rekap & absensi munaqosah — payload bergantung agenda (wajib boleh di-batch). */
+aksiBaca("sh.nilai.bootstrap sh.rekap.bootstrap mq.rekap.bootstrap mq.absensi");
+aksiBacaPay("sh.nilai.bootstrap sh.rekap.bootstrap mq.nilai.bootstrap mq.rekap.bootstrap mq.absensi");
 function apiSiap(){
   var u=(CFG.GAS_API_URL||"");
   if(!u||u.indexOf("GANTI_")>=0)return false;
