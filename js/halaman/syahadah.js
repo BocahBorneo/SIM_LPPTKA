@@ -2610,16 +2610,38 @@
       var st = { q: '', kec: '' }, rows = [];
       if (me.role === 'supervisi_kec' && me.id_kecamatan) st.kec = String(me.id_kecamatan);
 
+      function paySert() {
+        var p = { q: st.q };
+        if (st.kec) p.id_kecamatan = st.kec;
+        return Kom.payKecAwal(p);
+      }
+
+      function terapkanData(r0, r1) {
+        rows = (r0 && r0.baris) || [];
+        if (r1 !== undefined) Kom.ref = r1 || Kom.ref;
+        gambar();
+      }
+
       function muat(refresh) {
         var opt = refresh ? { paksa: true } : undefined;
+        if (!refresh) {
+          var dariMuat0 = Data.cocokMuat(ctx, 'sh.sertifikat', paySert());
+          var dariMuatRef = Data.cocokMuat(ctx, 'ref.data', {});
+          if (dariMuat0 !== undefined) {
+            if (dariMuatRef !== undefined) { terapkanData(dariMuat0, dariMuatRef); return Promise.resolve(); }
+            terapkanData(dariMuat0, undefined);
+            return Q('ref.data', {}, opt).then(function (ref) {
+              if (ctx.basi()) return;
+              terapkanData(dariMuat0, ref);
+            });
+          }
+        }
         return Promise.all([
-          Q('sh.sertifikat', { q: st.q, id_kecamatan: st.kec }, opt),
+          Q('sh.sertifikat', paySert(), opt),
           Q('ref.data', {}, opt)
         ]).then(function (r) {
           if (ctx.basi()) return;
-          rows = (r[0] && r[0].baris) || [];
-          Kom.ref = r[1] || Kom.ref;
-          gambar();
+          terapkanData(r[0], r[1]);
         }).catch(function (er) { if (!ctx.basi()) galatKartu(ctx, 'Sertifikat Syahadah', '', 'sh-sertifikat', er); });
       }
 
@@ -2842,7 +2864,7 @@
   };
 
   Halaman['sh-remedial'] = {
-    muat: function () { return [['sh.rekap', {}], ['ref.data', {}]]; },
+    muat: function () { return [['sh.rekap', { mode: 'remedial' }], ['ref.data', {}]]; },
     render: function (ctx) {
       siapkan(ctx);
       var me = Sesi.me() || {};
@@ -2850,6 +2872,7 @@
       var st = { q: '', kec: '' };
       if (me.role === 'supervisi_kec' && me.id_kecamatan) st.kec = String(me.id_kecamatan);
       var rows = [];
+      var PAY_REMEDIAL = { mode: 'remedial' };
 
       function saring() {
         return rows.filter(function (x) {
@@ -2863,15 +2886,29 @@
         });
       }
 
+      function terapkanRemedial(r0, r1) {
+        rows = (r0 && r0.baris) || [];
+        if (r1 !== undefined) Kom.ref = r1 || Kom.ref;
+        gambar();
+      }
+
       function muat(refresh) {
         var opt = refresh ? { paksa: true } : undefined;
-        return Promise.all([Q('sh.rekap', {}, opt), Q('ref.data', {}, opt)]).then(function (r) {
+        if (!refresh) {
+          var dariMuat0 = Data.cocokMuat(ctx, 'sh.rekap', PAY_REMEDIAL);
+          var dariMuatRef = Data.cocokMuat(ctx, 'ref.data', {});
+          if (dariMuat0 !== undefined) {
+            if (dariMuatRef !== undefined) { terapkanRemedial(dariMuat0, dariMuatRef); return Promise.resolve(); }
+            terapkanRemedial(dariMuat0, undefined);
+            return Q('ref.data', {}, opt).then(function (ref) {
+              if (ctx.basi()) return;
+              terapkanRemedial(dariMuat0, ref);
+            });
+          }
+        }
+        return Promise.all([Q('sh.rekap', PAY_REMEDIAL, opt), Q('ref.data', {}, opt)]).then(function (r) {
           if (ctx.basi()) return;
-          rows = ((r[0] && r[0].baris) || []).filter(function (x) {
-            return x.status_kelulusan === 'Remedial' || x.status === 'Remedial' || x.status === 'Tidak Lulus' || x.predikat === 'Remedial';
-          });
-          Kom.ref = r[1] || Kom.ref;
-          gambar();
+          terapkanRemedial(r[0], r[1]);
         }).catch(function (er) { if (!ctx.basi()) galatKartu(ctx, 'Surat Remedial', '', 'sh-remedial', er); });
       }
 
