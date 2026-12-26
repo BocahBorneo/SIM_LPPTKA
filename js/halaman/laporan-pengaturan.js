@@ -296,6 +296,18 @@
         });
       }
 
+      /** Muat ulang daftar + perbarui badge header tanpa kosongkan layar (hindari race segarkanDiam). */
+      function segarAntre() {
+        return muat(true).then(function () {
+          return Q('auth.boot', {}, { paksa: true, diam: true }).then(function (b) {
+            if (b && window.Sesi) {
+              Sesi.boot = b;
+              if (window.Shell && Shell.gambar) Shell.gambar(b);
+            }
+          });
+        });
+      }
+
       function badgeStatus(s) {
         var m = { Diajukan: 'amber', Diverifikasi: 'biru', Diterima: 'hijau', Ditolak: 'merah' };
         return Kom.badge(s || '-', m[s] || 'biru');
@@ -380,7 +392,7 @@
             var d = (res && res.data) || {};
             if (d.email_terkirim === false && d.email_galat) Kom.toast('Diverifikasi tersimpan, tetapi email gagal: ' + d.email_galat, 'galat');
             else Kom.toast('Pendaftaran diverifikasi — menunggu penerimaan Super Admin.');
-            Kom.segar(); muat(true);
+            segarAntre();
           }).catch(function (er) { t.disabled = false; Kom.toast(Kom.errMsg(er), 'galat'); });
         });
 
@@ -395,7 +407,7 @@
               if (d.email_terkirim === false) {
                 Kom.toast('Ditolak di sistem, tetapi email pendaftar gagal: ' + (d.email_galat || 'cek Pengaturan → Lembaga → Notifikasi Email aktif & kuota MailApp GAS.'), 'galat');
               } else Kom.toast('Pendaftaran ditolak — pemberitahuan email terkirim.');
-              Kom.segar(); muat(true);
+              segarAntre();
             }).catch(function (er) { mk.galat(Kom.errMsg(er)); });
           } });
         });
@@ -436,7 +448,7 @@
                 ? (d.nomor_induk ? ' · Master Ustadz/ah: ' + d.nomor_induk : ' · tertaut ke Master Ustadz/ah')
                 : '';
               Kom.toast('Akun diterima — ' + (r.nama || 'pengguna') + ' kini berperan ' + (d.label_role || res.label_role || 'Pengguna') + infoMaster + '.');
-              Kom.segar(); muat(true);
+              segarAntre();
             }).catch(function (er) { mk.galat(Kom.errMsg(er)); });
           } });
         });
