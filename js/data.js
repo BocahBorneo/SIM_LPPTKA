@@ -17,7 +17,7 @@ navigasiBaru:function(){this.navSeq=(this.navSeq||0)+1;var self=this,antre=this.
 	if(!antre||!antre.length)return;
 	antre.forEach(function(it){var e=self.c[self.kunci(it.a,it.p||{})];if(e)it.ok(e.d);else it.gagal(new ApiError("BATAL","Dibatalkan"));});},
 _antre:function(a,p,diam){var self=this;return new Promise(function(ok,gagal){
-	var it={a:a,p:p,ok:ok,gagal:gagal,diam:!!diam,navSeq:self.navSeq};
+	var it={a:a,p:p,ok:ok,gagal:gagal,diam:!!diam,navSeq:diam?0:self.navSeq};
 	if(diam){
 		if(!self.antre)self.antre=[];self.antre.push(it);
 		setTimeout(function(){self._kirimAntre(false);},0);
@@ -42,7 +42,7 @@ _kirimAntre:function(prioritas){var self=this,urgensi=!!prioritas;
 	var paket=[];
 	while(antre.length&&paket.length<1){
 	var potong=antre.splice(0,self._MAX_BATCH);
-	potong=potong.filter(function(j){if(j.navSeq!==self.navSeq){j.gagal(new ApiError("BATAL","Dibatalkan"));return false;}
+	potong=potong.filter(function(j){if(!j.diam&&j.navSeq!==self.navSeq){j.gagal(new ApiError("BATAL","Dibatalkan"));return false;}
 	if(BACA[j.a])return true;j.gagal(new ApiError("VALIDATION","Aksi tidak boleh di-batch: "+j.a));return false;});
 	if(potong.length)paket.push(potong);}
 	if(!paket.length){if(urgensi)self._antreUserJalan--;else self._antreJalan=0;
