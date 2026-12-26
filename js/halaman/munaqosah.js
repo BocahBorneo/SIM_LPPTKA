@@ -1,69 +1,140 @@
-/** Munaqosah santri — ujian kelulusan tahunan tim munaqish tingkat kota */
+/** Munaqosah Santri — alur menyamai modul Syahadah Guru */
 (function () {
-  function tab(aktif) {
-    return Kom.tabsMenu(aktif, [['mq-daftar', 'Pendaftaran'], ['mq-plot', 'Plot Peserta'], ['mq-jadwal', 'Jadwal & Penguji'], ['mq-nilai', 'Input Nilai']]);
+  var NAV = [
+    ['mq-agenda', 'Agenda'], ['mq-daftar', 'Pendaftaran'], ['mq-plot', 'Plot Peserta'],
+    ['mq-jadwal', 'Jadwal & Penguji'], ['mq-absensi', 'Absensi'], ['mq-nilai', 'Input Nilai'],
+    ['mq-rekap', 'Rekap Nilai'], ['mq-kelulusan', 'Kelulusan & Wisuda'], ['mq-verifikasi', 'Verifikasi']
+  ];
+  var ROLE_KELOLA = ['super_admin', 'pengurus_kota', 'supervisi_kec'];
+  var ROLE_UNIT = ROLE_KELOLA.concat(['kepala_unit', 'admin_unit']);
+  var STATUS_OPSI = ['Diajukan', 'Divalidasi', 'Dijadwalkan', 'Dinilai', 'Lulus', 'Wisuda', 'Ditolak'];
+  var TAHAP_ALUR = ['Diajukan', 'Divalidasi', 'Dijadwalkan', 'Dinilai', 'Lulus', 'Wisuda'];
+
+  function tab(aktif) { return Kom.tabsMenu(aktif, NAV); }
+  function kepala(judul, sub, aktif, kanan) { return Kom.kepala(judul, sub, kanan || '') + tab(aktif); }
+  function bolehKelola(me) { return ROLE_KELOLA.indexOf(me && me.role) >= 0; }
+  function bolehUnit(me) { return ROLE_UNIT.indexOf(me && me.role) >= 0; }
+  function tanggalHariIni() {
+    if (window.hariIni) return window.hariIni();
+    var d = new Date();
+    return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
   }
+  function siapkan(ctx) {
+    document.body.classList.add('halaman-app'); document.body.classList.remove('halaman-masuk');
+    if (window.innerWidth < 900) document.body.classList.add('sidebar-tutup');
+  }
+  function galatKartu(ctx, judul, sub, aktif, er) {
+    ctx.el.innerHTML = kepala(judul, sub, aktif) + '<div class="kartu"><p class="galat">' + esc(Kom.errMsg(er)) + '</p></div>';
+  }
+  function kosongKartu(judul, pesan) {
+    return '<div class="kosong-kartu"><div style="text-align:center"><div class="kosong-ikon">⌕</div><strong>' + esc(judul) + '</strong><p class="meta">' + esc(pesan) + '</p></div></div>';
+  }
+  function selKosong(kolom, judul, pesan) {
+    return '<tr><td colspan="' + kolom + '" class="kosong"><div class="kosong-ikon">⌕</div><strong>' + esc(judul) + '</strong><p>' + esc(pesan) + '</p></td></tr>';
+  }
+  function metaUnitSantri(r) {
+    if (!r) return '';
+    var u = String(r.nama_unit || '').trim();
+    var k = String(r.nama_kecamatan || '').trim();
+    return u && k ? u + ' • ' + k : (u || k);
+  }
+  function selAgendaOpsi(res) { return res ? (res.opsi || (res.data && res.data.opsi) || []) : []; }
   function alur(status) {
-    var tahap = ['Diajukan', 'Divalidasi', 'Dijadwalkan', 'Dinilai', 'Lulus', 'Wisuda'];
-    var i = tahap.indexOf(status);
+    var i = TAHAP_ALUR.indexOf(status);
     if (i < 0) i = 0;
     var h = '<div class="alur-status">';
-    tahap.forEach(function (t, k) {
+    TAHAP_ALUR.forEach(function (t, k) {
       h += '<div class="alur-tahap' + (k <= i ? ' selesai' : '') + (k === i ? ' aktif' : '') + '"><span class="alur-lingkaran">' + (k < i ? '✓' : (k + 1)) + '</span><small>' + t + '</small></div>';
     });
     return h + '</div>';
   }
 
+  Kom.crud({
+    id: 'mq-agenda', judul: 'Agenda Munaqosah', sub: 'Periode pelaksanaan ujian munaqosah santri tingkat kota.',
+    aksi: 'mq.agenda', simpan: 'mq.agenda.simpan', idField: 'id_agenda_mq', cari: 'Cari judul…', tambah: 'Agenda Baru',
+    bolehTambah: bolehKelola, namaItem: 'Agenda', pesanSimpan: 'Agenda munaqosah tersimpan.',
+    kolom: [
+      { key: 'judul', label: 'Kegiatan', render: function (r) {
+        return '<strong>' + esc(r.judul) + '</strong><br><small class="meta">Periode ' + esc(r.periode || '') + ' • ' + esc(String(r.jumlah_peserta || 0)) + ' santri</small>';
+      } },
+      { key: 'tanggal_mulai', label: 'Jadwal', render: function (r) {
+        var a = esc(Kom.tgl(r.tanggal_mulai));
+        return (r.tanggal_selesai && r.tanggal_selesai !== r.tanggal_mulai) ? a + ' – ' + esc(Kom.tgl(r.tanggal_selesai)) : a;
+      } },
+      { key: 'status', label: 'Status', render: function (r) { return Kom.status(r.status || 'Terbuka'); } }
+    ],
+    form: [
+      { name: 'judul', label: 'Judul', lebar: true, wajib: true },
+      { name: 'periode', label: 'Periode', def: String(new Date().getFullYear()), wajib: true },
+      { name: 'tanggal_mulai', label: 'Mulai', type: 'date', wajib: true, def: tanggalHariIni() },
+      { name: 'tanggal_selesai', label: 'Selesai', type: 'date' },
+      { name: 'lokasi', label: 'Lokasi', lebar: true },
+      { name: 'status', label: 'Status', type: 'select', opsi: [{ v: 'Terbuka', t: 'Terbuka' }, { v: 'Berjalan', t: 'Berjalan' }, { v: 'Selesai', t: 'Selesai' }], def: 'Terbuka' }
+    ],
+    atas: function () { return tab('mq-agenda'); }
+  });
+
   /* ============== PENDAFTARAN ============== */
-  var FIELDS = [
+  var FORM_PENDAFTARAN = [
+    { name: 'id_agenda_mq', label: 'Agenda Munaqosah', type: 'select', opsi: function (ref) { return (ref && ref.agendaOpsi) || []; }, wajib: true, lebar: true },
     { name: 'id_santri', label: 'Santri', type: 'select', opsi: function (ref) { return (ref.santri || []).map(function (s) { return { v: s.id_santri, t: s.nama + ' — ' + (s.level || '') }; }); }, wajib: true, lebar: true },
     { name: 'level_diujikan', label: 'Level Diujikan', type: 'select', opsi: function (ref) { return Kom.opsiLevel(ref); }, wajib: true },
     { name: 'tingkat', label: 'Tingkat', type: 'select', opsi: [{ v: 'Kota', t: 'Kota (munaqish LPPTKA)' }, { v: 'Unit', t: 'Unit' }], def: 'Kota', wajib: true },
-    { name: 'tanggal', label: 'Tanggal Pengajuan', type: 'date', def: window.hariIni ? hariIni() : '' },
-    { name: 'status', label: 'Status', type: 'select', opsi: ['Diajukan', 'Divalidasi', 'Dijadwalkan', 'Dinilai', 'Lulus', 'Wisuda'].map(function (x) { return { v: x, t: x }; }), def: 'Diajukan' },
+    { name: 'tanggal', label: 'Tanggal Pengajuan', type: 'date', def: tanggalHariIni() },
     { name: 'catatan', label: 'Catatan', type: 'textarea', lebar: true }
   ];
 
   Halaman['mq-daftar'] = {
     muat: function () {
-      return [['mq.daftar', Kom.payKecAwal({ q: '', hal: 1, ukuran: 25 })], ['ref.data', {}]];
+      return [['mq.daftar', Kom.payKecAwal({ q: '', hal: 1, ukuran: 25 })], ['mq.agenda.opsi', {}], ['ref.data', {}]];
     },
     render: function (ctx) {
-      document.body.classList.add('halaman-app'); document.body.classList.remove('halaman-masuk');
-      if (window.innerWidth < 900) document.body.classList.add('sidebar-tutup');
+      siapkan(ctx);
       var me = Sesi.me() || {};
-      var st = { q: '', hal: 1, kec: '' };
+      var kelola = bolehKelola(me);
+      var bolehTambah = bolehUnit(me);
+      var st = { q: '', hal: 1, ukuran: 25, kec: '', agenda: '' };
+      var rows = [], total = 0, alurTampil = 'Diajukan';
       if (me.role === 'supervisi_kec' && me.id_kecamatan) st.kec = String(me.id_kecamatan);
-      var bolehTambah = ['super_admin', 'pengurus_kota', 'supervisi_kec', 'kepala_unit', 'admin_unit', 'munaqish'].indexOf(me.role) >= 0;
-      var bolehValidasi = ['super_admin', 'pengurus_kota', 'supervisi_kec'].indexOf(me.role) >= 0;
       function muat(paksa) {
-        var pay = { q: st.q, hal: st.hal, ukuran: 25, id_kecamatan: st.kec };
-        return Promise.all([Q('mq.daftar', pay, paksa ? { paksa: true } : undefined), Q('ref.data', {})]).then(function (r) {
+        var opt = paksa ? { paksa: true } : undefined;
+        var pay = { q: st.q, hal: st.hal, ukuran: st.ukuran, id_kecamatan: st.kec, id_agenda_mq: st.agenda };
+        return Promise.all([
+          Q('mq.daftar', pay, opt),
+          Q('mq.agenda.opsi', {}, opt),
+          Q('ref.data', {}, opt)
+        ]).then(function (r) {
           if (ctx.basi()) return;
-          Kom.ref = Object.assign({}, r[1] || {}, { santri: (r[1] || {}).santri || [] });
-          gambar(r[0], r[1]);
-        }).catch(function (er) { if (!ctx.basi()) Kom.toast(Kom.errMsg(er), 'galat'); });
+          rows = (r[0] && r[0].baris) || [];
+          total = (r[0] && r[0].total != null) ? r[0].total : rows.length;
+          Kom.ref = Object.assign({}, r[2] || {}, { santri: (r[2] || {}).santri || [], agendaOpsi: selAgendaOpsi(r[1]) });
+          alurTampil = rows[0] ? (rows[0].status || 'Diajukan') : 'Diajukan';
+          gambar();
+        }).catch(function (er) {
+          if (!ctx.basi()) galatKartu(ctx, 'Pendaftaran Munaqosah', 'Alur: diajukan → divalidasi → dijadwalkan → dinilai → lulus → wisuda.', 'mq-daftar', er);
+        });
       }
       function opsiKec() {
         return Kom.opsiFilterKec(Kom.ref, me).map(function (o) {
           return '<option value="' + esc(o.v) + '"' + (String(o.v) === String(st.kec) ? ' selected' : '') + '>' + esc(o.t) + '</option>';
         }).join('');
       }
-      function gambar(d, refData, santri) {
-        var rows = d.baris || [];
-        var bolehNilaiMq = Kom.menuAda('mq-nilai');
-        var h = Kom.kepala('Munaqosah Santri', 'Pendaftaran, penjadwalan penguji, dan penilaian kelulusan/wisuda akhir tahun oleh tim munaqish tingkat kota.', '',
+      function gambar() {
+        var h = kepala('Pendaftaran Munaqosah', 'Alur sama seperti Syahadah: agenda → daftar → validasi → plot → nilai → lulus → wisuda.', 'mq-daftar',
           bolehTambah ? '<button type="button" class="btn btn-hijau" id="btn-ajukan">+ Ajukan Munaqosah</button>' : '');
-        h += tab('mq-daftar');
-        h += '<div class="kartu"><div class="kartu-kepala"><h3>Alur Status Munaqosah</h3><span class="badge-pill hijau">Periode ' + new Date().getFullYear() + '</span></div>' + alur('Dijadwalkan') + '</div>';
-        h += '<div class="kartu"><div class="kartu-kepala"><div><h3>Daftar Pengajuan Munaqosah</h3><p class="meta">Data peserta munaqosah TPA/TPQ se-Kota Tarakan</p></div><span class="badge-pill biru">Total: ' + (d.total || rows.length) + ' Santri</span></div>';
+        h += '<div class="kartu"><div class="kartu-kepala"><h3>Alur Status Munaqosah</h3><span class="badge-pill hijau">Periode ' + new Date().getFullYear() + '</span></div>' + alur(alurTampil) + '</div>';
+        h += '<div class="kartu"><div class="kartu-kepala"><div><h3>Daftar Pengajuan</h3><p class="meta">TPA/TPQ se-Kota Tarakan</p></div><span class="badge-pill biru">Total: ' + Kom.angka(total) + '</span></div>';
         h += '<div class="toolbar"><div class="toolbar-cari"><span>⌕</span><input id="mq-cari" type="search" placeholder="Cari santri / NIS / unit / no. registrasi…" value="' + esc(st.q) + '"/></div>' +
-          '<select id="mq-kec" class="filter-pilih"' + (me.role === 'supervisi_kec' ? ' disabled title="Cakupan kecamatan Anda"' : '') + '>' + opsiKec() + '</select></div>';
+          '<select id="mq-agenda-f" class="filter-pilih"><option value="">Semua agenda</option>' + (Kom.ref.agendaOpsi || []).map(function (o) {
+            return '<option value="' + esc(o.v) + '"' + (String(o.v) === String(st.agenda) ? ' selected' : '') + '>' + esc(o.t) + '</option>';
+          }).join('') + '</select>' +
+          '<select id="mq-kec" class="filter-pilih"' + (me.role === 'supervisi_kec' ? ' disabled title="Cakupan kecamatan Anda"' : '') + '>' +
+          '<option value="">Semua kecamatan</option>' + opsiKec() + '</select></div>';
         function aksiBaris(r, i) {
-          return (bolehValidasi && r.status === 'Diajukan' ? '<button type="button" class="btn btn-kecil btn-hijau" data-validasi="' + i + '">Validasi</button> <button type="button" class="btn btn-kecil btn-merah" data-tolak="' + i + '">Tolak</button> ' : '') +
-            (bolehNilaiMq && (r.status === 'Dinilai' || r.status === 'Divalidasi') ? '<button type="button" class="btn btn-kecil btn-hijau" data-nilai="' + i + '">Nilai</button> ' : '') +
-            (bolehNilaiMq && r.status === 'Dinilai' ? '<button type="button" class="btn btn-kecil btn-hijau" data-lulus="' + i + '">Lulus</button> ' : '') +
-            (r.status === 'Lulus' ? '<button type="button" class="btn btn-kecil btn-ghost" data-wisuda="' + i + '">Wisuda</button> ' : '') +
+          var bisaNilai = Kom.menuAda('mq-nilai');
+          return (kelola ? '<button type="button" class="btn btn-kecil btn-ghost" data-st="' + i + '">Status</button> ' : '') +
+            (kelola && r.status === 'Diajukan' ? '<button type="button" class="btn btn-kecil btn-hijau" data-validasi="' + i + '">Validasi</button> ' : '') +
+            (bisaNilai && (r.status === 'Divalidasi' || r.status === 'Dijadwalkan') ? '<button type="button" class="btn btn-kecil btn-hijau" data-nilai="' + i + '">Nilai</button> ' : '') +
             '<button type="button" class="btn btn-kecil btn-ghost" data-detail="' + i + '">Detail</button>';
         }
         if (!rows.length) {
@@ -77,20 +148,19 @@
               '<div class="mq-kartu-aksi">' + aksiBaris(r, i) + '</div></article>';
           });
           h += '</div>';
-          h += '<div class="table-wrap mq-daftar-desktop"><table class="tabel"><thead><tr><th>No. Registrasi</th><th>Santri</th><th>Unit</th><th>Kecamatan</th><th>Level</th><th>Tingkat</th><th>Status</th><th class="kolom-aksi">AKSI</th></tr></thead><tbody>';
+          h += '<div class="table-wrap mq-daftar-desktop"><table class="tabel"><thead><tr><th>No. Registrasi</th><th>Santri</th><th>Unit</th><th>Kecamatan</th><th>Agenda</th><th>Level</th><th>Status</th><th class="kolom-aksi">AKSI</th></tr></thead><tbody>';
           rows.forEach(function (r, i) {
             h += '<tr><td><strong>' + esc(r.no_registrasi || '-') + '</strong></td>' +
               '<td><strong>' + esc(r.nama_santri || '-') + '</strong><br><small>NIS. ' + esc(r.nis || '-') + '</small></td>' +
-              '<td>' + esc(r.nama_unit || '-') + '</td><td>' + esc(r.nama_kecamatan || '—') + '</td><td>' + esc(r.level_diujikan || '-') + '</td>' +
-              '<td>' + Kom.badge(r.tingkat || 'Unit', r.tingkat === 'Kota' ? 'biru' : 'amber') + '</td>' +
+              '<td>' + esc(r.nama_unit || '-') + '</td><td>' + esc(r.nama_kecamatan || '—') + '</td><td>' + esc(r.judul_agenda || '—') + '</td><td>' + esc(r.level_diujikan || '-') + '</td>' +
               '<td>' + Kom.status(r.status || 'Diajukan') + '</td>' +
               '<td class="kolom-aksi">' + aksiBaris(r, i) + '</td></tr>';
           });
           h += '</tbody></table></div>';
         }
         h +=
-          '<div class="tabel-kaki"><span>Menampilkan ' + ((st.hal - 1) * 25 + (rows.length ? 1 : 0)) + '–' + Math.min(d.total || 0, st.hal * 25) + ' dari ' + Kom.angka(d.total || 0) + ' data</span>' +
-          '<div class="pagina"><button type="button" class="btn btn-kecil btn-ghost" data-hal="' + Math.max(1, st.hal - 1) + '"' + (st.hal <= 1 ? ' disabled' : '') + '>‹</button><span class="pagina-info">Hal ' + st.hal + ' / ' + Math.max(1, Math.ceil((d.total || 0) / 25)) + '</span><button type="button" class="btn btn-kecil btn-ghost" data-hal="' + (st.hal + 1) + '"' + (st.hal * 25 >= (d.total || 0) ? ' disabled' : '') + '>›</button></div></div></div>';
+          '<div class="tabel-kaki"><span>Menampilkan ' + (total ? ((st.hal - 1) * st.ukuran + 1) : 0) + '–' + Math.min(total, st.hal * st.ukuran) + ' dari ' + Kom.angka(total) + ' data</span>' +
+          '<div class="pagina"><button type="button" class="btn btn-kecil btn-ghost" data-hal="' + Math.max(1, st.hal - 1) + '"' + (st.hal <= 1 ? ' disabled' : '') + '>‹</button><span class="pagina-info">Hal ' + st.hal + ' / ' + Math.max(1, Math.ceil(total / st.ukuran)) + '</span><button type="button" class="btn btn-kecil btn-ghost" data-hal="' + (st.hal + 1) + '"' + (st.hal * st.ukuran >= total ? ' disabled' : '') + '>›</button></div></div></div>';
         Kom.gantiIsi(ctx.el, h);
 
         ctx.el.querySelectorAll('[data-hal]').forEach(function (b) { b.addEventListener('click', function () { st.hal = Number(b.getAttribute('data-hal')) || 1; muat(true); }); });
@@ -110,10 +180,6 @@
           var r = rows[Number(t.getAttribute('data-wisuda'))];
           if (!confirm('Tandai ' + r.nama_santri + ' hadir wisuda?')) return;
           setStatus(r, 'Wisuda', 'Status wisuda tercatat.');
-        });
-        ctx.on('[data-nilai]', 'click', function (e, t) {
-          var r = rows[Number(t.getAttribute('data-nilai'))];
-          bukaNilai(r);
         });
         function validasiMq(r, tolak) {
           var pesan = tolak ? 'Tolak pengajuan ' + r.nama_santri + '?' : 'Validasi pengajuan ' + r.nama_santri + ' (siap di-plot ke jadwal)?';
@@ -135,30 +201,42 @@
         });
       }
       function bukaForm(dataRow, mode) {
-        Kom.modal({ judul: mode === 'ubah' ? 'Ubah Pengajuan' : 'Ajukan Munaqosah', isi: Kom.form(FIELDS, dataRow || {}), labelOk: 'Simpan Pengajuan',
+        if (!(Kom.ref && Kom.ref.agendaOpsi && Kom.ref.agendaOpsi.length)) {
+          Kom.toast('Buat agenda aktif di tab Agenda terlebih dahulu.', 'galat');
+          return;
+        }
+        Kom.modal({ judul: mode === 'ubah' ? 'Ubah Pengajuan' : 'Ajukan Munaqosah', isi: Kom.form(FORM_PENDAFTARAN, dataRow || {}), labelOk: 'Simpan Pengajuan',
           onOk: function (form, mk) {
             mk.form = form;
-            Kom.simpanModal({ simpan: 'mq.daftar.simpan', form: FIELDS, idField: 'id_pendaftaran', payloadSimpanLain: {}, pesanSimpan: 'Pengajuan munaqosah tersimpan.' }, mode, dataRow, mk, me, function () { Kom.segar(); muat(true); });
+            Kom.simpanModal({ simpan: 'mq.daftar.simpan', form: FORM_PENDAFTARAN, idField: 'id_pendaftaran', payloadSimpanLain: {}, pesanSimpan: 'Pengajuan munaqosah tersimpan.' }, mode, dataRow, mk, me, function () { Kom.segar(); muat(true); });
           } });
-      }
-      function bukaNilai(r) {
-        var isi = '<div class="form-grid"><label class="bidang"><span>Fashohah</span><input name="fashohah" type="number" min="0" max="100" value="85"/></label>' +
-          '<label class="bidang"><span>Tajwid</span><input name="tajwid" type="number" min="0" max="100" value="82"/></label>' +
-          '<label class="bidang"><span>Hafalan</span><input name="hafalan" type="number" min="0" max="100" value="88"/></label>' +
-          '<label class="bidang"><span>Adab</span><input name="adab" type="number" min="0" max="100" value="85"/></label>' +
-          '<label class="bidang"><span>Kelancaran</span><input name="kelancaran" type="number" min="0" max="100" value="82"/></label></div>' +
-          '<p class="meta">Peserta: <strong>' + esc(r.nama_santri) + '</strong> (' + esc(r.no_registrasi || '') + ')</p>';
-        Kom.modal({ judul: 'Input Nilai Munaqosah', isi: isi, labelOk: 'Simpan Nilai', onOk: function (form, mk) {
-          var fd = new FormData(form), data = { id_pendaftaran: r.id_pendaftaran, id_jadwal: r.id_jadwal || '' };
-          ['fashohah', 'tajwid', 'hafalan', 'adab', 'kelancaran'].forEach(function (k) { data[k] = Number(fd.get(k)) || 0; });
-          T('mq.nilai.simpan', { data: data }, { lengkap: true }).then(function (rr) {
-            var x = rr.data || {};
-            mk.tutup(); Kom.toast('Nilai tersimpan — ' + x.nilai_akhir + ' (' + x.predikat + ')'); Kom.segar(); muat(true);
-          }).catch(function (er) { mk.galat(Kom.errMsg(er)); });
-        } });
       }
       ctx.on('#mq-cari', 'input', debounce(function (e, t) { st.q = t.value; st.hal = 1; muat(true); }, 320));
       ctx.on('#mq-kec', 'change', function (e, t) { st.kec = t.value; st.hal = 1; muat(true); });
+      ctx.on('#mq-agenda-f', 'change', function (e, t) { st.agenda = t.value; st.hal = 1; muat(true); });
+      ctx.on('[data-st]', 'click', function (e, t) {
+        var r = rows[Number(t.getAttribute('data-st'))];
+        if (!r) return;
+        var ops = STATUS_OPSI.map(function (s) {
+          return '<option value="' + s + '"' + (s === r.status ? ' selected' : '') + '>' + s + '</option>';
+        }).join('');
+        Kom.dialog({
+          judul: 'Ubah status — ' + (r.nama_santri || ''),
+          isi: '<label class="bidang lebar"><span>Status</span><select name="status">' + ops + '</select></label>',
+          labelOk: 'Simpan',
+          onOk: function (data, mk) {
+            if (!data.status) { mk.galat('Pilih status.'); return; }
+            if (data.status === 'Lulus' && !confirm('Tandai LULUS?')) { mk.tutup(); return; }
+            return T('mq.daftar.status', { id_pendaftaran: r.id_pendaftaran, status: data.status }, { lengkap: true }).then(function () {
+              mk.tutup(); Kom.toast('Status: ' + data.status); Kom.segar(); muat(true);
+            });
+          }
+        });
+      });
+      ctx.on('[data-nilai]', 'click', function (e, t) {
+        var r = rows[Number(t.getAttribute('data-nilai'))];
+        if (r) location.hash = '#/mq-nilai?reg=' + encodeURIComponent(r.id_pendaftaran);
+      });
       return muat(false);
     }
   };
@@ -174,7 +252,7 @@
       ];
     },
     render: function (ctx) {
-      document.body.classList.add('halaman-app'); document.body.classList.remove('halaman-masuk');
+      siapkan(ctx);
       var me = Sesi.me() || {};
       var bolehPlot = ['super_admin', 'pengurus_kota', 'supervisi_kec'].indexOf(me.role) >= 0;
       var plotRows = [];
@@ -198,9 +276,8 @@
         });
       }
       function gambar() {
-        var h = Kom.kepala('Plot Peserta Munaqosah', 'Petakan peserta yang sudah divalidasi ke jadwal, ruang, dan urutan antrean ujian.', '',
+        var h = kepala('Plot Peserta Munaqosah', 'Petakan peserta yang sudah divalidasi ke jadwal, ruang, dan urutan antrean ujian.', 'mq-plot',
           bolehPlot ? '<button type="button" class="btn btn-hijau" id="btn-plot-baru">+ Plot Peserta</button>' : '');
-        h += tab('mq-plot');
         h += '<div class="kartu"><div class="kartu-kepala"><h3>Daftar plot</h3><p class="meta">Setelah plot, status pengajuan menjadi «Dijadwalkan».</p></div>';
         h += '<div class="table-wrap"><table class="tabel"><thead><tr><th>Santri</th><th>Registrasi</th><th>Jadwal</th><th>Ruang</th><th>Urutan</th><th>Penguji</th><th>Status</th></tr></thead><tbody>';
         if (!plotRows.length) h += '<tr><td colspan="7" class="kosong">Belum ada peserta ter-plot.</td></tr>';
@@ -281,20 +358,410 @@
     idField: 'id_jadwal'
   });
 
-  /* ============== INPUT NILAI (DAFTAR NILAI) ============== */
-  Kom.crud({
-    id: 'mq-nilai', judul: 'Munaqosah Santri', namaItem: 'Nilai Munaqosah', cari: 'Cari santri / unit / kecamatan…', tambah: false,
-    sub: 'Rekap penilaian munaqosah tingkat kota.', aksi: 'mq.nilai', simpan: 'mq.nilai.simpan',
-    filter: Kom.filterKecCrud,
-    kolom: [
-      { key: 'nama_santri', label: 'Santri', render: function (r) { return '<strong>' + esc(r.nama_santri || '-') + '</strong><br><small>' + esc(r.nama_unit || '') + '</small>'; } },
-      { key: 'nama_kecamatan', label: 'Kecamatan', render: function (r) { return esc(r.nama_kecamatan || '—'); } },
-      { key: 'level_diujikan', label: 'Level' },
-      { key: 'fashohah', label: 'Fashohah' }, { key: 'tajwid', label: 'Tajwid' }, { key: 'hafalan', label: 'Hafalan' }, { key: 'adab', label: 'Adab' }, { key: 'kelancaran', label: 'Kelancaran' },
-      { key: 'nilai_akhir', label: 'Nilai Akhir', render: function (r) { return '<strong>' + (r.nilai_akhir || '-') + '</strong>'; } },
-      { key: 'predikat', label: 'Predikat', render: function (r) { return Kom.badge(r.predikat || '-', 'hijau'); } }
-    ],
-    atas: function () { return tab('mq-nilai'); }
-  });
+  var MQ_KOMP_NILAI = [
+    { key: 'fashohah', label: 'Fashohah' }, { key: 'tajwid', label: 'Tajwid' }, { key: 'hafalan', label: 'Hafalan' },
+    { key: 'adab', label: 'Adab' }, { key: 'kelancaran', label: 'Kelancaran' }
+  ];
+  function mqHitungAkhir(d) {
+    var bobot = [0.2, 0.25, 0.25, 0.15, 0.15];
+    var tot = 0;
+    MQ_KOMP_NILAI.forEach(function (k, i) { tot += (Number(d[k.key]) || 0) * bobot[i]; });
+    return Math.round(tot * 10) / 10;
+  }
+  function badgeKelMq(st) {
+    if (st === 'Lulus' || st === 'Wisuda') return Kom.badge(st, 'hijau');
+    if (st === 'Layak lulus') return Kom.badge(st, 'biru');
+    if (st === 'Perlu perbaikan') return Kom.badge(st, 'merah');
+    return Kom.badge(st || 'Belum lengkap', 'abu');
+  }
+
+  /* ============== ABSENSI ============== */
+  Halaman['mq-absensi'] = {
+    muat: function () { return [['mq.agenda', { hal: 1, ukuran: 30 }]]; },
+    render: function (ctx) {
+      siapkan(ctx);
+      var me = Sesi.me() || {};
+      var bisaTandai = bolehUnit(me);
+      var st = { id: '', q: '', kec: '' }, agendas = [], ab = null;
+      if (me.role === 'supervisi_kec' && me.id_kecamatan) st.kec = String(me.id_kecamatan);
+      function muat(refresh) {
+        var opt = refresh ? { paksa: true } : undefined;
+        return Promise.all([Q('mq.agenda', { hal: 1, ukuran: 30 }, opt), Q('ref.data', {}, opt)]).then(function (r) {
+          if (ctx.basi()) return;
+          agendas = (r[0] && r[0].baris) || [];
+          Kom.ref = r[1] || Kom.ref;
+          var ada = agendas.some(function (a) { return a.id_agenda_mq === st.id; });
+          if (!ada) st.id = agendas[0] ? agendas[0].id_agenda_mq : '';
+          if (!st.id) { ab = null; gambar(); return; }
+          return Q('mq.absensi', { id_agenda_mq: st.id, id_kecamatan: st.kec, q: st.q }, opt).then(function (res) {
+            if (ctx.basi()) return; ab = res; gambar();
+          });
+        }).catch(function (er) { if (!ctx.basi()) galatKartu(ctx, 'Absensi Munaqosah', '', 'mq-absensi', er); });
+      }
+      function gambar() {
+        var h = kepala('Absensi Munaqosah', 'Kehadiran santri peserta ujian per agenda (alur sama seperti Syahadah).', 'mq-absensi');
+        if (!agendas.length) {
+          h += '<div class="kartu">' + kosongKartu('Belum ada agenda', 'Buat agenda terlebih dahulu di tab Agenda.') + '</div>';
+          Kom.gantiIsi(ctx.el, h); return;
+        }
+        h += '<div class="kartu"><div class="toolbar"><label class="bidang" style="flex:1;min-width:220px"><span>Agenda</span><select id="mq-ab-ag" class="filter-pilih">' +
+          agendas.map(function (a) {
+            return '<option value="' + esc(a.id_agenda_mq) + '"' + (a.id_agenda_mq === st.id ? ' selected' : '') + '>' + esc((a.judul || '-') + ' — ' + (a.periode || '')) + '</option>';
+          }).join('') + '</select></label>' +
+          '<div class="toolbar-cari"><span>⌕</span><input id="mq-ab-cari" type="search" placeholder="Cari nama / unit…" value="' + esc(st.q) + '"/></div>' +
+          '<select id="mq-ab-kec" class="filter-pilih"' + (me.role === 'supervisi_kec' ? ' disabled title="Cakupan kecamatan Anda"' : '') + '>' +
+          '<option value="">Semua kecamatan</option>' + Kom.opsiFilterKec(Kom.ref || {}, me).map(function (o) {
+            return '<option value="' + esc(o.v) + '"' + (String(o.v) === String(st.kec) ? ' selected' : '') + '>' + esc(o.t) + '</option>';
+          }).join('') + '</select></div>';
+        if (!ab) { h += '<p class="meta">Memuat absensi…</p></div>'; Kom.gantiIsi(ctx.el, h); return; }
+        h += '<div class="kartu-kepala"><div><h3>Token Absensi</h3><p class="meta">Bagikan kepada petugas/santri: <strong>' + esc((ab.agenda && ab.agenda.token_absensi) || '-') + '</strong></p></div>' +
+          '<span class="badge-pill hijau">Hadir ' + esc(String(ab.hadir || 0)) + ' / ' + esc(String(ab.total || 0)) + '</span></div>';
+        var brs = ab.baris || [];
+        h += '<div class="table-wrap"><table class="tabel"><thead><tr><th>Nama</th><th>Unit</th><th>Waktu</th><th>Status</th>' +
+          (bisaTandai ? '<th class="kolom-aksi">AKSI</th>' : '') + '</tr></thead><tbody>';
+        if (!brs.length) h += selKosong(bisaTandai ? 5 : 4, 'Belum ada peserta', 'Daftarkan santri pada agenda ini.');
+        brs.forEach(function (r, i) {
+          h += '<tr><td><strong>' + esc(r.nama || '-') + '</strong><br><small class="meta">NIS ' + esc(r.nis || '-') + '</small></td>' +
+            '<td>' + esc(r.nama_unit || '-') + '<br><small class="meta">' + esc(r.nama_kecamatan || '') + '</small></td>' +
+            '<td>' + esc(r.waktu_scan || '-') + '</td><td>' + Kom.badge(r.hadir ? 'Hadir' : 'Belum', r.hadir ? 'hijau' : 'amber') + '</td>' +
+            (bisaTandai ? '<td class="kolom-aksi"><button type="button" class="btn btn-kecil ' + (r.hadir ? 'btn-ghost' : 'btn-hijau') + '" data-h="' + i + '">' + (r.hadir ? 'Batalkan' : '✓ Hadir') + '</button></td>' : '') +
+            '</tr>';
+        });
+        h += '</tbody></table></div></div>';
+        Kom.gantiIsi(ctx.el, h);
+      }
+      ctx.on('#mq-ab-ag', 'change', function (e, t) { st.id = t.value; ab = null; muat(true); });
+      ctx.on('#mq-ab-cari', 'input', debounce(function (e, t) { st.q = t.value; ab = null; muat(true); }, 350));
+      ctx.on('#mq-ab-kec', 'change', function (e, t) { st.kec = t.value; ab = null; muat(true); });
+      ctx.on('[data-h]', 'click', function (e, t) {
+        if (!ab) return;
+        var r = (ab.baris || [])[Number(t.getAttribute('data-h'))];
+        if (!r) return;
+        t.disabled = true;
+        T('mq.absensi.simpan', {
+          id_agenda_mq: st.id, id_pendaftaran: r.id_pendaftaran, id_santri: r.id_santri,
+          mode: r.hadir ? 'batal' : 'hadir', sumber: 'manual'
+        }, { lengkap: true }).then(function () {
+          Kom.toast(r.hadir ? 'Kehadiran dibatalkan.' : 'Kehadiran ' + (r.nama || '') + ' tercatat.');
+          Kom.segar(); muat(true);
+        }).catch(function (er) { t.disabled = false; Kom.toast(Kom.errMsg(er), 'galat'); });
+      });
+      return muat(false);
+    }
+  };
+
+  /* ============== INPUT NILAI ============== */
+  Halaman['mq-nilai'] = {
+    muat: function (q) {
+      var pay = { hal: 1, ukuran: 50 };
+      if (q && q.ag) pay.id_agenda_mq = q.ag;
+      if (q && q.reg) pay.id_pendaftaran = q.reg;
+      return [['mq.nilai.bootstrap', pay]];
+    },
+    render: function (ctx) {
+      siapkan(ctx);
+      var me = Sesi.me() || {};
+      var bolehNilai = ['super_admin', 'pengurus_kota', 'supervisi_kec', 'munaqish'].indexOf(me.role) >= 0;
+      var semuaPeserta = [], agendas = [];
+      var st = { reg: (ctx.q && ctx.q.reg) || '', ag: (ctx.q && ctx.q.ag) || '', q: '', kec: '', agSiap: false };
+      if (me.role === 'supervisi_kec' && me.id_kecamatan) st.kec = String(me.id_kecamatan);
+      var nilai = null;
+
+      function terapkanBootstrap_(boot) {
+        boot = boot || {};
+        agendas = (boot.agenda && boot.agenda.baris) || [];
+        var ps = boot.peserta || {};
+        semuaPeserta = (ps.baris || []).slice();
+        nilai = boot.nilai || null;
+      }
+      function pesertaById(id) {
+        for (var i = 0; i < semuaPeserta.length; i++) if (String(semuaPeserta[i].id_pendaftaran) === String(id)) return semuaPeserta[i];
+        return null;
+      }
+      function saringPeserta() {
+        return semuaPeserta.filter(function (p) {
+          if (st.ag && String(p.id_agenda_mq) !== String(st.ag)) return false;
+          if (st.kec && String(p.id_kecamatan || '') !== String(st.kec)) return false;
+          if (st.q) {
+            var ql = st.q.toLowerCase();
+            var s = String((p.nama_santri || '') + ' ' + (p.nis || '') + ' ' + (p.nama_unit || '') + ' ' + (p.nama_kecamatan || '')).toLowerCase();
+            if (s.indexOf(ql) < 0) return false;
+          }
+          return ['Ditolak'].indexOf(p.status || '') < 0;
+        });
+      }
+      function sudahDinilai(p) {
+        return ['Dinilai', 'Lulus', 'Wisuda'].indexOf(p.status || '') >= 0 || (p.nilai_akhir && Number(p.nilai_akhir) > 0);
+      }
+      function muat(refresh) {
+        var opt = refresh ? { paksa: true } : undefined;
+        function lanjut(boot) {
+          if (ctx.basi()) return;
+          terapkanBootstrap_(boot);
+          if (!st.agSiap) {
+            if (!st.ag && agendas[0]) st.ag = String(agendas[0].id_agenda_mq);
+            st.agSiap = true;
+          }
+          var daftar = saringPeserta();
+          if (!daftar.some(function (x) { return String(x.id_pendaftaran) === String(st.reg); })) {
+            st.reg = daftar[0] ? daftar[0].id_pendaftaran : '';
+          }
+          gambar();
+        }
+        if (!refresh && ctx.muat && ctx.muat.hasil && ctx.muat.hasil[0]) return lanjut(ctx.muat.hasil[0]);
+        var pay = { hal: 1, ukuran: 80, id_agenda_mq: st.ag || '', id_kecamatan: st.kec || '', id_pendaftaran: st.reg || '', q: st.q || '' };
+        return Q('mq.nilai.bootstrap', pay, opt).then(lanjut)
+          .catch(function (er) { if (!ctx.basi()) galatKartu(ctx, 'Input Nilai Munaqosah', '', 'mq-nilai', er); });
+      }
+      function gambarListPeserta(daftar) {
+        var h = '<div class="sh-split-kepala"><h3 class="sh-split-judul">Daftar Santri</h3><span class="sh-count">' + Kom.angka(daftar.length) + ' peserta</span></div><ul class="sh-list-peserta">';
+        daftar.forEach(function (p) {
+          var aktif = String(p.id_pendaftaran) === String(st.reg);
+          h += '<li><button type="button" class="sh-peserta-btn' + (aktif ? ' aktif' : '') + '" data-reg="' + esc(p.id_pendaftaran) + '">' +
+            '<strong>' + esc(p.nama_santri || '-') + '</strong><span class="meta">' + esc([p.nis || '', p.nama_unit || '', p.nama_kecamatan || ''].filter(Boolean).join(' • ')) + '</span>' +
+            (sudahDinilai(p) ? Kom.badge('Sudah dinilai', 'hijau') : Kom.badge('Belum', 'abu')) + '</button></li>';
+        });
+        h += '</ul>';
+        if (!daftar.length) h += '<p class="meta sh-split-kosong">Tidak ada santri pada filter ini.</p>';
+        return h;
+      }
+      function gambar() {
+        var daftar = saringPeserta();
+        var h = kepala('Input Nilai Munaqosah', 'Pilih santri di kiri, isi komponen penilaian di kanan (alur seperti Syahadah).', 'mq-nilai');
+        h += '<div class="kartu toolbar"><div class="toolbar-cari"><span>⌕</span><input id="mq-nq" type="search" placeholder="Cari santri / NIS / unit…" value="' + esc(st.q) + '"/></div>' +
+          '<select id="mq-n-ag" class="filter-pilih"><option value="">Semua agenda</option>' +
+          agendas.map(function (a) {
+            return '<option value="' + esc(a.id_agenda_mq) + '"' + (String(a.id_agenda_mq) === String(st.ag) ? ' selected' : '') + '>' + esc(a.judul || '') + '</option>';
+          }).join('') + '</select>' +
+          '<select id="mq-n-kec" class="filter-pilih"' + (me.role === 'supervisi_kec' ? ' disabled' : '') + '>' +
+          '<option value="">Semua kecamatan</option>' + Kom.opsiFilterKec(Kom.ref || {}, me).map(function (o) {
+            return '<option value="' + esc(o.v) + '"' + (String(o.v) === String(st.kec) ? ' selected' : '') + '>' + esc(o.t) + '</option>';
+          }).join('') + '</select></div>';
+        if (!semuaPeserta.length) {
+          h += '<div class="kartu">' + kosongKartu('Belum ada peserta', 'Ajukan santri di menu Pendaftaran.') + '</div>';
+          Kom.gantiIsi(ctx.el, h); return;
+        }
+        h += '<div class="sh-split"><aside class="sh-split-kiri" id="mq-nilai-kiri">' + gambarListPeserta(daftar) + '</aside><div class="sh-split-kanan">';
+        var pilih = pesertaById(st.reg);
+        if (pilih) {
+          h += '<div class="sh-peserta-terpilih"><h2 class="sh-peserta-nama">' + esc(pilih.nama_santri || '-') + '</h2>' +
+            '<p class="meta">' + esc(metaUnitSantri(pilih)) + ' · Level ' + esc(pilih.level_diujikan || '-') + '</p></div>';
+        } else h += kosongKartu('Pilih santri', 'Pilih nama dari daftar kiri.');
+        var def = nilai || {};
+        h += '<div class="form-grid" id="mq-form-nilai">';
+        MQ_KOMP_NILAI.forEach(function (k) {
+          var v = def[k.key] !== undefined && def[k.key] !== '' ? def[k.key] : '';
+          h += '<label class="bidang"><span>' + esc(k.label) + '</span><input type="number" min="0" max="100" step="1" class="mq-inp-nilai" data-k="' + esc(k.key) + '" value="' + esc(v === '' ? '' : String(v)) + '"' + (bolehNilai ? '' : ' disabled') + '/></label>';
+        });
+        h += '</div>';
+        var preview = mqHitungAkhir(def);
+        h += '<p class="meta" id="mq-preview-nilai">Nilai akhir sementara: <strong>' + (preview || '—') + '</strong></p>';
+        if (pilih && bolehNilai) {
+          h += '<div class="form-aksi"><button type="button" class="btn btn-hijau" id="mq-n-simpan">Simpan Nilai</button>' +
+            '<button type="button" class="btn" id="mq-n-lanjut">Simpan &amp; Lanjut</button></div>';
+        }
+        h += '</div></div>';
+        Kom.gantiIsi(ctx.el, h);
+      }
+      function kumpulNilai() {
+        var data = { id_pendaftaran: st.reg };
+        var adaIsi = false;
+        ctx.el.querySelectorAll('.mq-inp-nilai').forEach(function (inp) {
+          var k = inp.getAttribute('data-k');
+          if (inp.value !== '') { data[k] = Number(inp.value) || 0; adaIsi = true; }
+        });
+        return adaIsi ? data : null;
+      }
+      function refreshPreview() {
+        var d = kumpulNilai() || {};
+        var el = ctx.el.querySelector('#mq-preview-nilai');
+        if (el) el.innerHTML = 'Nilai akhir sementara: <strong>' + (mqHitungAkhir(d) || '—') + '</strong>';
+      }
+      function simpan(lanjut) {
+        var data = kumpulNilai();
+        if (!data || !data.id_pendaftaran) { Kom.toast('Isi minimal satu komponen nilai.', 'galat'); return; }
+        T('mq.nilai.simpan', { data: data }, { lengkap: true }).then(function (rr) {
+          var x = (rr && rr.data) || rr || {};
+          Kom.toast('Nilai tersimpan — ' + (x.nilai_akhir || '-') + ' (' + (x.predikat || '') + ')');
+          if (window.Data && Data.setelahTulis) Data.setelahTulis(['mq.nilai', 'mq.nilai.bootstrap', 'mq.daftar', 'mq.rekap', 'mq.rekap.bootstrap'], []);
+          if (lanjut) {
+            var daftar = saringPeserta();
+            var idx = daftar.findIndex(function (p) { return String(p.id_pendaftaran) === String(st.reg); });
+            if (idx >= 0 && daftar[idx + 1]) { st.reg = daftar[idx + 1].id_pendaftaran; nilai = null; return muat(true); }
+            Kom.toast('Sudah santri terakhir pada filter ini.', 'info');
+          }
+          return muat(true);
+        }).catch(function (er) { Kom.toast(Kom.errMsg(er), 'galat'); });
+      }
+      ctx.on('#mq-nq', 'input', debounce(function (e, t) { st.q = t.value; muat(true); }, 300));
+      ctx.on('#mq-n-ag', 'change', function (e, t) { st.ag = t.value; st.agSiap = true; st.reg = ''; nilai = null; muat(true); });
+      ctx.on('#mq-n-kec', 'change', function (e, t) { st.kec = t.value; st.reg = ''; nilai = null; muat(true); });
+      ctx.on('.sh-peserta-btn', 'click', function (e, t) {
+        var id = t.getAttribute('data-reg');
+        if (!id || id === st.reg) return;
+        st.reg = id; nilai = null; muat(true);
+      });
+      ctx.on('.mq-inp-nilai', 'input', refreshPreview);
+      ctx.on('#mq-n-simpan', 'click', function () { simpan(false); });
+      ctx.on('#mq-n-lanjut', 'click', function () { simpan(true); });
+      return Q('ref.data', {}).then(function (r) { Kom.ref = r || Kom.ref; return muat(false); });
+    }
+  };
+
+  /* ============== REKAP NILAI ============== */
+  Halaman['mq-rekap'] = {
+    muat: function (q) {
+      var pay = {};
+      if (q && q.ag) pay.id_agenda_mq = q.ag;
+      return [['mq.rekap.bootstrap', pay]];
+    },
+    render: function (ctx) {
+      siapkan(ctx);
+      var st = { q: '', ag: (ctx.q && ctx.q.ag) || '', kec: '', kel: '' };
+      var rows = [], perKec = [], ringkasan = null, agendas = [];
+      function terapkan(boot) {
+        boot = boot || {};
+        agendas = (boot.agenda && boot.agenda.baris) || [];
+        var r = boot.rekap || {};
+        rows = (r.baris || []).slice();
+        perKec = r.per_kecamatan || [];
+        ringkasan = r.ringkasan || null;
+        if (boot.id_agenda_mq && !st.ag) st.ag = boot.id_agenda_mq;
+        if (st.kec) rows = rows.filter(function (x) { return String(x.nama_kecamatan || '') === st.kec; });
+        if (st.kel) rows = rows.filter(function (x) { return String(x.status_kelulusan || '') === st.kel; });
+        if (st.q) {
+          var ql = st.q.toLowerCase();
+          rows = rows.filter(function (x) {
+            return String((x.nama_santri || '') + ' ' + (x.no_registrasi || '') + ' ' + (x.nama_unit || '')).toLowerCase().indexOf(ql) >= 0;
+          });
+        }
+      }
+      function muat(refresh) {
+        var opt = refresh ? { paksa: true } : undefined;
+        function selesai(boot) { if (ctx.basi()) return; terapkan(boot); gambar(); }
+        if (!refresh && ctx.muat && ctx.muat.hasil && ctx.muat.hasil[0]) return selesai(ctx.muat.hasil[0]);
+        var pay = { q: st.q };
+        if (st.ag) pay.id_agenda_mq = st.ag;
+        return Q('mq.rekap.bootstrap', pay, opt).then(selesai)
+          .catch(function (er) { if (!ctx.basi()) galatKartu(ctx, 'Rekap Nilai Munaqosah', '', 'mq-rekap', er); });
+      }
+      function gambar() {
+        var h = kepala('Rekap Nilai Munaqosah', 'Ringkasan nilai & kelulusan per agenda dan kecamatan.', 'mq-rekap');
+        h += '<div class="kartu toolbar"><div class="toolbar-cari"><span>⌕</span><input id="mq-rq" type="search" placeholder="Nama / no. registrasi…" value="' + esc(st.q) + '"/></div>' +
+          '<select id="mq-r-ag" class="filter-pilih"><option value="">Semua agenda</option>' + agendas.map(function (a) {
+            return '<option value="' + esc(a.id_agenda_mq) + '"' + (a.id_agenda_mq === st.ag ? ' selected' : '') + '>' + esc(a.judul || '') + '</option>';
+          }).join('') + '</select>' +
+          '<select id="mq-r-kec" class="filter-pilih"><option value="">Semua kecamatan</option>' +
+          perKec.map(function (k) { return '<option' + (st.kec === k.kecamatan ? ' selected' : '') + '>' + esc(k.kecamatan) + '</option>'; }).join('') + '</select>' +
+          '<select id="mq-r-kel" class="filter-pilih"><option value="">Semua status</option>' +
+          ['Lulus', 'Wisuda', 'Layak lulus', 'Perlu perbaikan', 'Belum lengkap'].map(function (s) {
+            return '<option value="' + s + '"' + (st.kel === s ? ' selected' : '') + '>' + s + '</option>';
+          }).join('') + '</select></div>';
+        if (ringkasan && ringkasan.total_pendaftar) {
+          h += '<div class="kpi-grid">' +
+            '<article class="kpi k1"><small>Terdaftar</small><h3>' + Kom.angka(ringkasan.total_pendaftar) + '</h3></article>' +
+            '<article class="kpi k2"><small>Nilai lengkap</small><h3>' + Kom.angka(ringkasan.nilai_lengkap || 0) + '</h3></article>' +
+            '<article class="kpi k3"><small>Rata-rata</small><h3>' + (ringkasan.rata_rata || '—') + '</h3></article>' +
+            '<article class="kpi k5"><small>Lulus / Wisuda</small><h3>' + Kom.angka(ringkasan.lulus || 0) + ' / ' + Kom.angka(ringkasan.wisuda || 0) + '</h3></article></div>';
+        }
+        if (perKec.length) {
+          h += '<div class="kartu"><h3>Ringkas per kecamatan</h3><div class="table-wrap"><table class="tabel tabel-padat"><thead><tr><th>Kecamatan</th><th>Peserta</th><th>Rata-rata</th></tr></thead><tbody>';
+          perKec.forEach(function (k) {
+            h += '<tr><td><strong>' + esc(k.kecamatan) + '</strong></td><td>' + esc(k.jumlah) + '</td><td><b>' + esc(k.rata_rata ? String(k.rata_rata) : '—') + '</b></td></tr>';
+          });
+          h += '</tbody></table></div></div>';
+        }
+        h += '<div class="kartu"><div class="table-wrap"><table class="tabel tabel-padat"><thead><tr><th>No</th><th>Santri</th><th>Unit</th><th>Kecamatan</th>';
+        MQ_KOMP_NILAI.forEach(function (k) { h += '<th>' + esc(k.label) + '</th>'; });
+        h += '<th>Akhir</th><th>Predikat</th><th>Status</th></tr></thead><tbody>';
+        if (!rows.length) h += selKosong(10, 'Belum ada data', '');
+        rows.forEach(function (x, i) {
+          h += '<tr><td>' + (i + 1) + '</td><td><strong>' + esc(x.nama_santri || '-') + '</strong></td><td>' + esc(x.nama_unit || '-') + '</td><td>' + esc(x.nama_kecamatan || '—') + '</td>';
+          MQ_KOMP_NILAI.forEach(function (k) { h += '<td>' + esc(x[k.key] !== undefined && x[k.key] !== '' ? String(x[k.key]) : '—') + '</td>'; });
+          h += '<td><b>' + esc(x.nilai_akhir ? String(x.nilai_akhir) : '—') + '</b></td><td>' + esc(x.predikat || '—') + '</td><td>' + badgeKelMq(x.status_kelulusan) + '</td></tr>';
+        });
+        h += '</tbody></table></div></div>';
+        Kom.gantiIsi(ctx.el, h);
+      }
+      ctx.on('#mq-rq', 'input', debounce(function (e, t) { st.q = t.value; muat(true); }, 350));
+      ctx.on('#mq-r-ag', 'change', function (e, t) { st.ag = t.value; muat(true); });
+      ctx.on('#mq-r-kec', 'change', function (e, t) { st.kec = t.value; gambar(); });
+      ctx.on('#mq-r-kel', 'change', function (e, t) { st.kel = t.value; gambar(); });
+      return muat(false);
+    }
+  };
+
+  /* ============== KELULUSAN & WISUDA ============== */
+  Halaman['mq-kelulusan'] = {
+    muat: function () { return [['mq.agenda', { hal: 1, ukuran: 30 }], ['ref.data', {}]]; },
+    render: function (ctx) {
+      siapkan(ctx);
+      var me = Sesi.me() || {};
+      var kelola = bolehKelola(me);
+      var st = { ag: '', q: '', kec: '' }, agendas = [], rows = [];
+      if (me.role === 'supervisi_kec' && me.id_kecamatan) st.kec = String(me.id_kecamatan);
+      function muat(refresh) {
+        var opt = refresh ? { paksa: true } : undefined;
+        return Promise.all([
+          Q('mq.agenda', { hal: 1, ukuran: 30 }, opt),
+          Q('mq.rekap', { id_agenda_mq: st.ag, id_kecamatan: st.kec, q: st.q }, opt)
+        ]).then(function (r) {
+          if (ctx.basi()) return;
+          agendas = (r[0] && r[0].baris) || [];
+          if (!st.ag && agendas[0]) st.ag = agendas[0].id_agenda_mq;
+          var brs = (r[1] && r[1].baris) || [];
+          rows = brs.filter(function (x) {
+            return ['Dinilai', 'Lulus', 'Wisuda'].indexOf(x.status || '') >= 0 || Number(x.nilai_akhir) > 0;
+          });
+          gambar();
+        }).catch(function (er) { if (!ctx.basi()) galatKartu(ctx, 'Kelulusan & Wisuda', '', 'mq-kelulusan', er); });
+      }
+      function setStatus(r, status, pesan) {
+        T('mq.daftar.status', { id_pendaftaran: r.id_pendaftaran, status: status }, { lengkap: true }).then(function () {
+          Kom.toast(pesan); Kom.segar(); muat(true);
+        }).catch(function (er) { Kom.toast(Kom.errMsg(er), 'galat'); });
+      }
+      function gambar() {
+        var h = kepala('Kelulusan & Wisuda', 'Tandai santri lulus munaqosah dan hadir wisuda (setelah nilai lengkap).', 'mq-kelulusan');
+        h += '<div class="kartu toolbar"><div class="toolbar-cari"><span>⌕</span><input id="mq-kq" type="search" placeholder="Cari santri…" value="' + esc(st.q) + '"/></div>' +
+          '<select id="mq-k-ag" class="filter-pilih">' + agendas.map(function (a) {
+            return '<option value="' + esc(a.id_agenda_mq) + '"' + (a.id_agenda_mq === st.ag ? ' selected' : '') + '>' + esc(a.judul || '') + '</option>';
+          }).join('') + '</select></div>';
+        h += '<div class="table-wrap"><table class="tabel"><thead><tr><th>Santri</th><th>Nilai</th><th>Predikat</th><th>Status</th>' +
+          (kelola ? '<th class="kolom-aksi">AKSI</th>' : '') + '</tr></thead><tbody>';
+        if (!rows.length) h += selKosong(kelola ? 5 : 4, 'Belum ada santri siap kelulusan', 'Lengkapi nilai di menu Input Nilai.');
+        rows.forEach(function (r, i) {
+          h += '<tr><td><strong>' + esc(r.nama_santri || '-') + '</strong><br><small class="meta">' + esc(r.no_registrasi || '') + ' · ' + esc(r.nama_unit || '') + '</small></td>' +
+            '<td>' + esc(r.nilai_akhir ? String(r.nilai_akhir) : '—') + '</td><td>' + esc(r.predikat || '—') + '</td><td>' + Kom.status(r.status || '-') + '</td>' +
+            (kelola ? '<td class="kolom-aksi">' +
+              (r.status !== 'Lulus' && r.status !== 'Wisuda' ? '<button type="button" class="btn btn-kecil btn-hijau" data-lulus="' + i + '">Lulus</button> ' : '') +
+              (r.status === 'Lulus' ? '<button type="button" class="btn btn-kecil btn-hijau" data-wisuda="' + i + '">Wisuda</button> ' : '') +
+              '</td>' : '') + '</tr>';
+        });
+        h += '</tbody></table></div>';
+        Kom.gantiIsi(ctx.el, h);
+      }
+      ctx.on('#mq-k-ag', 'change', function (e, t) { st.ag = t.value; muat(true); });
+      ctx.on('#mq-kq', 'input', debounce(function (e, t) { st.q = t.value; muat(true); }, 320));
+      ctx.on('[data-lulus]', 'click', function (e, t) {
+        var r = rows[Number(t.getAttribute('data-lulus'))];
+        if (r && confirm('Tandai ' + (r.nama_santri || 'santri') + ' LULUS munaqosah?')) setStatus(r, 'Lulus', 'Status lulus tercatat.');
+      });
+      ctx.on('[data-wisuda]', 'click', function (e, t) {
+        var r = rows[Number(t.getAttribute('data-wisuda'))];
+        if (r && confirm('Tandai ' + (r.nama_santri || 'santri') + ' hadir WISUDA?')) setStatus(r, 'Wisuda', 'Status wisuda tercatat.');
+      });
+      return muat(false);
+    }
+  };
+
+  Halaman['mq-verifikasi'] = {
+    muat: function () { return []; },
+    render: function (ctx) {
+      siapkan(ctx);
+      if (typeof window.renderVerifikasiUmum === 'function') return window.renderVerifikasiUmum(ctx, { modul: 'munaqosah' });
+      location.hash = '#/verifikasi-dok';
+    }
+  };
 
 })();
