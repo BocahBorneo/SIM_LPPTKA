@@ -11,7 +11,7 @@
     } else {
       tab = [['pendaftaran', 'Verifikasi Pendaftaran']];
     }
-    return Kom.tabs(aktif, tab);
+    return Kom.tabsMenu(aktif, tab);
   }
 
   Halaman.supabase = {

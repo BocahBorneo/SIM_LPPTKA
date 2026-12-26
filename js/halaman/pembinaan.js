@@ -1,7 +1,7 @@
 /** Pembinaan & Diklat SDM — Agenda, Absensi QR, Pelatihan Paket A/B, Status Guru */
 (function () {
   function tab(aktif) {
-    return Kom.tabs(aktif, [['agenda', 'Agenda Pertemuan'], ['absensi-qr', 'Absensi QR'], ['pelatihan', 'Pelatihan Paket A/B'], ['status-guru', 'Status Guru']]);
+    return Kom.tabsMenu(aktif, [['agenda', 'Agenda Pertemuan'], ['absensi-qr', 'Absensi QR'], ['pelatihan', 'Pelatihan Paket A/B'], ['status-guru', 'Status Guru']]);
   }
 
   /* ============== AGENDA ============== */

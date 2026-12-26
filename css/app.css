@@ -82,7 +82,21 @@ html,body{margin:0;min-height:100%;font-family:Inter,system-ui,sans-serif;backgr
 .alur-kotak b{display:block;font-family:Poppins,sans-serif;font-size:.82rem;margin-bottom:3px;color:var(--emerald)}
 .alur-kotak span{font-size:.74rem;color:var(--muted);line-height:1.4}
 .alur-verif .meta{grid-column:1/-1;margin:0}
-@media(max-width:900px){.alur-verif{grid-template-columns:1fr}}
+@media(max-width:900px){
+/* Mobile: tab tautan & layout Syahadah tidak terpotong */
+.tab-pill .tab-tombol{flex-shrink:0;white-space:nowrap}
+.hal-header{align-items:flex-start;gap:10px}
+.hal-kanan{flex:1 1 auto;min-width:0;max-width:100%}
+.hal-kiri{min-width:0;flex:1 1 200px}
+#isi,.main-isi{min-width:0;overflow-x:clip}
+.kartu.toolbar{align-items:stretch}
+.kartu.toolbar .filter-pilih{flex:1 1 calc(50% - 4px);min-width:0;max-width:100%}
+.sh-split{display:flex;flex-direction:column;gap:12px;min-width:0}
+.sh-split-kiri,.sh-split-kanan{min-width:0;max-width:100%}
+.sh-rekap-kpi .kpi{min-width:0}
+.table-wrap{max-width:100%;-webkit-overflow-scrolling:touch}
+
+.alur-verif{grid-template-columns:1fr}}
 .kartu-akses-ditolak{margin-top:16px;padding:20px;border-radius:var(--radius);border:1px solid #FECACA;background:#FEF2F2}
 .kartu-akses-ditolak h3{color:#DC2626;font-size:1rem;margin:0 0 8px;display:flex;align-items:center;gap:8px}
 .galat{color:#DC2626;font-size:.85rem}

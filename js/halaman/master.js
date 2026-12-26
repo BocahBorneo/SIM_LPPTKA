@@ -1,9 +1,6 @@
 /** Master Data & Wilayah — tab Wilayah / Unit / Ustadz-ah / Santri */
 function tabMaster_(aktif) {
-  var tab = [['wilayah', 'Wilayah'], ['unit', 'Unit TKA/TPA'], ['ustadz', 'Ustadz/ah'], ['santri', 'Data Santri']];
-  return '<div class="tab-pill">' + tab.map(function (t) {
-    return '<a class="tab-tombol' + (t[0] === aktif ? ' aktif' : '') + '" href="#/' + t[0] + '">' + t[1] + '</a>';
-  }).join('') + '</div>';
+  return Kom.tabsMenu(aktif, [['wilayah', 'Wilayah'], ['unit', 'Unit TKA/TPA'], ['ustadz', 'Ustadz/ah'], ['santri', 'Data Santri']]);
 }
 
 Halaman.master = { render: function () { location.hash = '#/wilayah'; } };

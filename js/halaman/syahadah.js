@@ -1118,15 +1118,30 @@
 
   /* ============== INPUT NILAI ============== */
   Halaman['sh-nilai'] = {
-    muat: function () { return [['sh.agenda', { hal: 1, ukuran: 40 }]]; },
+    muat: function (q) {
+      var pay = { hal: 1, ukuran: 50 };
+      if (q && q.ag) { pay.id_agenda_sh = q.ag; }
+      if (q && q.reg) { pay.id_registrasi = q.reg; }
+      return [['sh.nilai.bootstrap', pay]];
+    },
     render: function (ctx) {
       siapkan(ctx);
       var me = Sesi.me() || {};
       var bisaImpor = bolehUnit(me);
-      var semuaPeserta = [], agendas = [];
+      var semuaPeserta = [], agendas = [], pesertaTotal = 0, pesertaHal = 1;
       var st = { reg: (ctx.q && ctx.q.reg) || '', ag: (ctx.q && ctx.q.ag) || '', q: '', kec: '', agSiap: false };
       if (me.role === 'supervisi_kec' && me.id_kecamatan) st.kec = String(me.id_kecamatan);
-      var data = null, seqNilai = 0;
+      var data = null, seqNilai = 0, muatSemuaJanji = null;
+
+      function terapkanBootstrap_(boot) {
+        boot = boot || {};
+        agendas = (boot.agenda && boot.agenda.baris) || [];
+        var ps = boot.peserta || {};
+        semuaPeserta = (ps.baris || []).slice();
+        pesertaTotal = Number(ps.total) || semuaPeserta.length;
+        pesertaHal = Number(ps.hal) || 1;
+        if (boot.nilai) data = boot.nilai;
+      }
 
       function pesertaById(id) {
         for (var i = 0; i < semuaPeserta.length; i++) if (String(semuaPeserta[i].id_registrasi) === String(id)) return semuaPeserta[i];
@@ -1164,30 +1179,58 @@
         }).catch(function (er) { if (!ctx.basi() && seq === seqNilai) Kom.toast(Kom.errMsg(er), 'galat'); });
       }
 
+      function muatPesertaServer_(opt, pakaiCari) {
+        if (!st.ag) return Promise.resolve();
+        var pay = { hal: 1, ukuran: pakaiCari && st.q ? 100 : 50, id_agenda_sh: st.ag, id_kecamatan: st.kec || '', q: pakaiCari ? (st.q || '') : '' };
+        return Q('sh.peserta', pay, opt).then(function (ps) {
+          if (ctx.basi()) return;
+          semuaPeserta = (ps && ps.baris) || [];
+          pesertaTotal = Number(ps && ps.total) || semuaPeserta.length;
+          pesertaHal = Number(ps && ps.hal) || 1;
+        });
+      }
+
+      function pastikanSemuaPeserta_(opt) {
+        if (muatSemuaJanji) return muatSemuaJanji;
+        if (pesertaTotal <= semuaPeserta.length) return Promise.resolve();
+        muatSemuaJanji = ambilSemuaPeserta_({ q: '', id_agenda_sh: st.ag, id_kecamatan: st.kec }, opt).then(function (ps) {
+          if (ctx.basi()) return;
+          semuaPeserta = (ps && ps.baris) || [];
+          pesertaTotal = Number(ps && ps.total) || semuaPeserta.length;
+        }).finally(function () { muatSemuaJanji = null; });
+        return muatSemuaJanji;
+      }
+
+      function pastikanRef_(opt) {
+        if (Kom.ref && Kom.ref.wilayah && Kom.ref.wilayah.length) return Promise.resolve(Kom.ref);
+        return Q('ref.data', {}, opt).then(function (r) { Kom.ref = r || Kom.ref; return Kom.ref; });
+      }
+
       function muat(refresh) {
         var opt = refresh ? { paksa: true } : undefined;
-        return Promise.all([
-          Q('sh.agenda', { hal: 1, ukuran: 40 }, opt),
-          Q('ref.data', {}, opt)
-        ]).then(function (r) {
+        function lanjutSetelahBoot(boot) {
           if (ctx.basi()) return;
-          agendas = (r[0] && r[0].baris) || [];
-          Kom.ref = r[1] || Kom.ref;
+          terapkanBootstrap_(boot);
           if (!st.agSiap) {
             if (!st.ag && agendas[0]) st.ag = String(agendas[0].id_agenda_sh);
             st.agSiap = true;
           } else if (st.ag && !agendas.some(function (a) { return String(a.id_agenda_sh) === String(st.ag); })) {
             st.ag = '';
           }
-          return ambilSemuaPeserta_({ q: '', id_agenda_sh: st.ag, id_kecamatan: st.kec }, opt).then(function (ps) {
-            if (ctx.basi()) return;
-            semuaPeserta = (ps && ps.baris) || [];
-            var daftar = saringPeserta();
-            if (!daftar.some(function (x) { return String(x.id_registrasi) === String(st.reg); })) st.reg = daftar[0] ? daftar[0].id_registrasi : '';
-            if (!st.reg) { data = null; gambar(); return; }
-            return muatNilai(opt, true);
-          });
-        }).catch(function (er) { if (!ctx.basi()) galatKartu(ctx, 'Input Nilai', '', 'sh-nilai', er); });
+          var daftar = saringPeserta();
+          if (!daftar.some(function (x) { return String(x.id_registrasi) === String(st.reg); })) st.reg = daftar[0] ? daftar[0].id_registrasi : '';
+          if (!st.reg) { if (!boot.nilai) data = null; gambar(); return; }
+          if (boot.nilai && String(boot.nilai.id_registrasi || '') === String(st.reg)) { gambar(true); return; }
+          return muatNilai(opt, true);
+        }
+        if (!refresh && ctx.muat && ctx.muat.spes && ctx.muat.spes[0] && ctx.muat.spes[0][0] === 'sh.nilai.bootstrap' && ctx.muat.hasil && ctx.muat.hasil[0]) {
+          return pastikanRef_(opt).then(function () { return lanjutSetelahBoot(ctx.muat.hasil[0]); });
+        }
+        var pay = { hal: 1, ukuran: 50, id_agenda_sh: st.ag || (ctx.q && ctx.q.ag) || '', id_kecamatan: st.kec || '', id_registrasi: st.reg || '' };
+        return pastikanRef_(opt).then(function () {
+          return Q('sh.nilai.bootstrap', pay, opt);
+        }).then(lanjutSetelahBoot)
+          .catch(function (er) { if (!ctx.basi()) galatKartu(ctx, 'Input Nilai', '', 'sh-nilai', er); });
       }
 
       function sudahDinilai(p) {
@@ -1195,7 +1238,9 @@
       }
 
       function gambarListPeserta(daftar) {
-        var h = '<div class="sh-split-kepala"><h3 class="sh-split-judul">Daftar Peserta</h3><span class="sh-count">' + Kom.angka(daftar.length) + ' peserta</span></div><ul class="sh-list-peserta">';
+        var tampil = daftar.length;
+        var labelCnt = st.q ? (Kom.angka(tampil) + ' cocok') : (Kom.angka(tampil) + (pesertaTotal > tampil ? ' / ' + Kom.angka(pesertaTotal) : '') + ' peserta');
+        var h = '<div class="sh-split-kepala"><h3 class="sh-split-judul">Daftar Peserta</h3><span class="sh-count">' + labelCnt + '</span></div><ul class="sh-list-peserta">';
         daftar.forEach(function (p) {
           var aktif = String(p.id_registrasi) === String(st.reg);
           var ni = nomorIndukPeserta(p);
@@ -1364,11 +1409,15 @@
           if (rk.lengkap) msg += rk.lulus ? ' · Lulus' : ' · Remedial';
           else if (rk.predikat) msg += ' (' + rk.predikat + ')';
           Kom.toast(msg);
-          if (window.Data && Data.setelahTulis) Data.setelahTulis(['sh.nilai', 'sh.peserta', 'sh.rekap'], []);
+          if (window.Data && Data.setelahTulis) Data.setelahTulis(['sh.nilai', 'sh.nilai.bootstrap', 'sh.peserta', 'sh.rekap', 'sh.rekap.bootstrap', 'sh.agenda'], []);
           if (lanjut) {
-            var daftar = saringPeserta();
-            var idx = daftar.findIndex(function (p) { return String(p.id_registrasi) === String(st.reg); });
-            if (idx >= 0 && daftar[idx + 1]) { st.reg = daftar[idx + 1].id_registrasi; return muat(true); }
+            return pastikanSemuaPeserta_({ paksa: true }).then(function () {
+              if (ctx.basi()) return;
+              var daftar = saringPeserta();
+              var idx = daftar.findIndex(function (p) { return String(p.id_registrasi) === String(st.reg); });
+              if (idx >= 0 && daftar[idx + 1]) { st.reg = daftar[idx + 1].id_registrasi; return muat(true); }
+              Kom.toast('Sudah peserta terakhir pada filter ini.', 'info');
+            });
           }
           return muat(true);
         }).catch(function (er) { Kom.toast(Kom.errMsg(er), 'galat'); });
@@ -1376,7 +1425,10 @@
 
       /* Pencarian menyaring daftar peserta di sisi klien saja — kotak cari tidak dirender ulang
          sehingga fokus & ketikan tidak terputus, dan semua peserta (semua kecamatan) ikut dicari. */
-      ctx.on('#sh-nq', 'input', debounce(function (e, t) { st.q = t.value; gambarDaftarSaja(); }, 150));
+      ctx.on('#sh-nq', 'input', debounce(function (e, t) {
+        st.q = t.value;
+        muatPesertaServer_(undefined, true).then(function () { if (!ctx.basi()) gambarDaftarSaja(); });
+      }, 280));
       ctx.on('#sh-n-ag', 'change', function (e, t) { st.ag = t.value; st.agSiap = true; st.reg = ''; data = null; muat(true); });
       ctx.on('#sh-n-kec', 'change', function (e, t) { st.kec = t.value; st.reg = ''; data = null; muat(true); });
       ctx.on('.sh-peserta-btn', 'click', function (e, t) {
@@ -1422,34 +1474,41 @@
   /* ============== REKAP NILAI ============== */
   Halaman['sh-rekap'] = {
     muat: function (q) {
-      var m = [['sh.agenda', { hal: 1, ukuran: 40 }]];
-      if (q && q.ag) m.push(['sh.rekap', { id_agenda_sh: q.ag, q: '' }]);
-      return m;
+      var pay = { q: '' };
+      if (q && q.ag) pay.id_agenda_sh = q.ag;
+      return [['sh.rekap.bootstrap', pay]];
     },
     render: function (ctx) {
       siapkan(ctx);
       var st = { q: '', ag: (ctx.q && ctx.q.ag) || '', kec: '', kelulusan: '' };
       var rows = [], perKec = [], kolom = [], ringkasan = null;
 
+      function terapkanRekapBoot_(boot) {
+        boot = boot || {};
+        var r = boot.rekap || {};
+        rows = r.baris || [];
+        perKec = r.per_kecamatan || [];
+        kolom = r.kolom_kategori || [];
+        ringkasan = r.ringkasan || null;
+        if (boot.id_agenda_sh && !st.ag) st.ag = boot.id_agenda_sh;
+        if (st.kec) rows = rows.filter(function (x) { return String(x.nama_kecamatan || '') === st.kec; });
+        if (st.kelulusan) rows = rows.filter(function (x) { return String(x.status_kelulusan || '') === st.kelulusan; });
+        return (boot.agenda && boot.agenda.baris) || [];
+      }
+
       function muat(refresh) {
         var opt = refresh ? { paksa: true } : undefined;
-        return Q('sh.agenda', { hal: 1, ukuran: 40 }, opt).then(function (agd) {
+        function selesai(boot) {
           if (ctx.basi()) return;
-          var agendas = (agd && agd.baris) || [];
-          if (!st.ag && agendas[0]) st.ag = agendas[0].id_agenda_sh;
-          var payload = { q: st.q };
-          if (st.ag) payload.id_agenda_sh = st.ag;
-          return Q('sh.rekap', payload, opt).then(function (r) {
-            if (ctx.basi()) return;
-            rows = (r && r.baris) || [];
-            perKec = (r && r.per_kecamatan) || [];
-            kolom = (r && r.kolom_kategori) || [];
-            ringkasan = (r && r.ringkasan) || null;
-            if (st.kec) rows = rows.filter(function (x) { return String(x.nama_kecamatan || '') === st.kec; });
-            if (st.kelulusan) rows = rows.filter(function (x) { return String(x.status_kelulusan || '') === st.kelulusan; });
-            gambar(agendas);
-          });
-        }).catch(function (er) { if (!ctx.basi()) galatKartu(ctx, 'Rekap Hasil Ujian', '', 'sh-rekap', er); });
+          gambar(terapkanRekapBoot_(boot));
+        }
+        if (!refresh && ctx.muat && ctx.muat.spes && ctx.muat.spes[0] && ctx.muat.spes[0][0] === 'sh.rekap.bootstrap' && ctx.muat.hasil && ctx.muat.hasil[0]) {
+          return selesai(ctx.muat.hasil[0]);
+        }
+        var pay = { q: st.q };
+        if (st.ag) pay.id_agenda_sh = st.ag;
+        return Q('sh.rekap.bootstrap', pay, opt).then(selesai)
+          .catch(function (er) { if (!ctx.basi()) galatKartu(ctx, 'Rekap Hasil Ujian', '', 'sh-rekap', er); });
       }
 
       function gambar(agendas) {

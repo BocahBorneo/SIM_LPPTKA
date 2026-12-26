@@ -1,7 +1,7 @@
 /** Event & Momentum, Pusat Laporan, Pengaturan & Manajemen Akses, Dokumen, CRM */
 (function () {
   function tabEvent(aktif) {
-    return '<div class="tab-pil-kanan">' + Kom.tabs(aktif, [['fasi', 'FASI'], ['liga', 'Liga Santri']]).replace('tab-pill', 'tab-pill tab-pill-dalam') + '</div>';
+    return '<div class="tab-pil-kanan">' + Kom.tabsMenu(aktif, [['fasi', 'FASI'], ['liga', 'Liga Santri']]).replace('tab-pill', 'tab-pill tab-pill-dalam') + '</div>';
   }
 
   /* ============== EVENT ============== */

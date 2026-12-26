@@ -86,7 +86,7 @@
     if (role === 'super_admin') tab = [['pengguna', 'Pengguna & Role'], ['pendaftaran', 'Verifikasi Pendaftaran'], ['lembaga', 'Pengaturan Lembaga'], ['supabase', 'Database Supabase'], ['log', 'Log Aktivitas'], ['rahasia', 'Kredensial (Super Admin)']];
     else if (role === 'pengurus_kota') tab = [['pengguna', 'Pengguna & Role'], ['pendaftaran', 'Verifikasi Pendaftaran'], ['lembaga', 'Pengaturan Lembaga'], ['log', 'Log Aktivitas']];
     else tab = [['pendaftaran', 'Verifikasi Pendaftaran']];
-    return Kom.tabs(aktif, tab);
+    return Kom.tabsMenu(aktif, tab);
   }
 
   /** Rute shortcut `#/pengaturan` (tombol gear header & tautan asisten). */
@@ -473,7 +473,7 @@
   });
 
   /* ============== DOKUMEN ============== */
-  function tabDokumen(aktif) { return Kom.tabs(aktif, [['doc-buat', 'Buat Dokumen'], ['doc-arsip', 'Arsip Dokumen']]); }
+  function tabDokumen(aktif) { return Kom.tabsMenu(aktif, [['doc-buat', 'Buat Dokumen'], ['doc-arsip', 'Arsip Dokumen']]); }
 
   Halaman['doc-arsip'] = {
     render: function (ctx) {
@@ -952,7 +952,7 @@
     }
   };
   /* ============== CRM: KONTAK & BROADCAST ============== */
-  function tabCrm(aktif) { return Kom.tabs(aktif, [['kontak', 'Kontak'], ['broadcast', 'Broadcast']]); }
+  function tabCrm(aktif) { return Kom.tabsMenu(aktif, [['kontak', 'Kontak'], ['broadcast', 'Broadcast']]); }
 
   Halaman.kontak = {
     render: function (ctx) {
