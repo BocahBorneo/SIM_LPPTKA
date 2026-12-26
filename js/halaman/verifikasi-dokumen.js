@@ -62,7 +62,11 @@
       if (raf) cancelAnimationFrame(raf);
       if (stream) stream.getTracks().forEach(function (t) { try { t.stop(); } catch (e) {} });
       stream = null;
-      try { video.pause(); video.srcObject = null; } catch (e2) {}
+      try {
+        video.pause();
+        video.srcObject = null;
+        video.classList.remove('pk-video-on');
+      } catch (e2) {}
     }
     function loop() {
       if (!aktif) return;
@@ -93,10 +97,27 @@
           if (statusEl) statusEl.textContent = 'Kamera tidak didukung — gunakan kolom manual.';
           return;
         }
-        navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false }).then(function (s) {
-          stream = s; video.srcObject = s; video.setAttribute('playsinline', '');
-          video.play().then(function () { aktif = true; if (statusEl) statusEl.textContent = 'Arahkan ke QR pada dokumen atau sertifikat…'; loop(); });
-        }).catch(function () { if (statusEl) statusEl.textContent = 'Izin kamera ditolak — tempel kode secara manual.'; });
+        function mulaiStream(konfigVideo) {
+          return navigator.mediaDevices.getUserMedia({ video: konfigVideo, audio: false }).then(function (s) {
+            stream = s;
+            video.srcObject = s;
+            video.setAttribute('playsinline', '');
+            video.classList.add('pk-video-on');
+            return video.play().then(function () {
+              aktif = true;
+              if (statusEl) statusEl.textContent = 'Arahkan ke QR pada dokumen atau sertifikat…';
+              loop();
+            });
+          });
+        }
+        mulaiStream({ facingMode: { ideal: 'environment' }, width: { ideal: 1280 } })
+          .catch(function () {
+            return mulaiStream({ facingMode: 'user', width: { ideal: 1280 } });
+          })
+          .catch(function () {
+            if (statusEl) statusEl.textContent = 'Izin kamera ditolak atau tidak tersedia — tempel kode secara manual.';
+            video.classList.remove('pk-video-on');
+          });
       },
       hentikan: hentikan
     };
