@@ -285,7 +285,7 @@
       if (window.innerWidth < 900) document.body.classList.add('sidebar-tutup');
       return Q('pengaturan.pintasan.info', {}, { paksa: true }).then(function (info) {
         if (ctx.basi()) return;
-        var state = { role: (info.peran[0] && info.peran[0].id) || 'wali', draft: {} };
+        var state = { role: (info.peran[0] && info.peran[0].id) || 'wali', draft: {}, cari: '' };
         info.peran.forEach(function (p) {
           var ids = [];
           if (info.simpan && info.simpan[p.id] && info.simpan[p.id].length) {
@@ -296,25 +296,100 @@
           state.draft[p.id] = ids;
         });
 
+        var IKON_MENU = {
+          presensi: '\uD83D\uDCD6', santri: '\uD83D\uDC65', 'mq-daftar': '\uD83C\uDFC6', 'mq-jadwal': '\uD83D\uDCC5', 'mq-nilai': '\u270D\uFE0F',
+          pendaftaran: '\u2705', 'verifikasi-dok': '\uD83D\uDCC4', iuran: '\uD83D\uDCB3', jurnal: '\uD83D\uDCDD', 'sh-daftar': '\uD83C\uDF93',
+          'sh-sertifikat': '\uD83D\uDCDC', 'absensi-qr': '\uD83D\uDCF7', asisten: '\uD83E\uDD16', beranda: '\uD83C\uDFE0', dashboard: '\uD83C\uDFE0'
+        };
+
         function katalogMap(role) {
           var m = {};
           (info.katalog[role] || []).forEach(function (k) { m[k.id] = k; });
           return m;
         }
 
+        function metaTile(role, id) {
+          var km = katalogMap(role);
+          var extra = null;
+          var pool = (info.simpan[role] || []).concat(info.default[role] || []);
+          for (var i = 0; i < pool.length; i++) {
+            if (pool[i].id === id) { extra = pool[i]; break; }
+          }
+          return {
+            id: id,
+            label: (km[id] && km[id].label) || (extra && extra.label) || id,
+            deskripsi: (extra && extra.deskripsi) || '',
+            grup: (km[id] && km[id].grup) || ''
+          };
+        }
+
+        function ikonChar(id) { return IKON_MENU[id] || '\u2726'; }
+
+        function gambarPeranAktif() {
+          document.querySelectorAll('[data-pintasan-role]').forEach(function (btn) {
+            var on = btn.getAttribute('data-pintasan-role') === state.role;
+            btn.classList.toggle('aktif', on);
+            btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+          });
+          var label = '';
+          info.peran.forEach(function (p) { if (p.id === state.role) label = p.label; });
+          var sub = document.getElementById('pintasan-role-judul');
+          if (sub) sub.textContent = label;
+        }
+
+        function refreshRole(role) {
+          gambarPeranAktif();
+          gambarPreview(role);
+          gambarUrut(role);
+          gambarKatalog(role);
+        }
+
+        function gambarPreview(role) {
+          var el = document.getElementById('pintasan-preview');
+          var badge = document.getElementById('pintasan-hitung');
+          if (!el) return;
+          var ord = state.draft[role] || [];
+          if (badge) badge.textContent = ord.length + ' / 8';
+          if (!ord.length) {
+            el.innerHTML = '<p class="pintasan-preview-kosong">Belum ada tile. Ketuk menu di bawah untuk menambah (maks. 8).</p>';
+            return;
+          }
+          var html = '<div class="portal-pintasan-grid pintasan-preview-grid">';
+          ord.forEach(function (id) {
+            var t = metaTile(role, id);
+            html += '<div class="portal-pintasan-tile pintasan-preview-tile" role="presentation">';
+            html += '<span class="pt-ikon">' + ikonChar(id) + '</span><strong>' + esc(t.label) + '</strong>';
+            if (t.deskripsi) html += '<span>' + esc(t.deskripsi) + '</span>';
+            html += '</div>';
+          });
+          html += '</div>';
+          el.innerHTML = html;
+        }
+
         function gambarUrut(role) {
           var el = document.getElementById('pintasan-urut');
           if (!el) return;
           var ord = state.draft[role] || [];
-          var km = katalogMap(role);
           var html = '';
-          if (!ord.length) html = '<li class="sub">Belum ada tile. Centang menu di bawah (maks. 8).</li>';
-          ord.forEach(function (id, i) {
-            html += '<li><span>' + (i + 1) + '. ' + esc((km[id] && km[id].label) || id) + '</span>' +
-              '<span class="pintasan-urut-aksi">' +
-              '<button type="button" class="btn-mini" data-up="' + i + '"' + (i === 0 ? ' disabled' : '') + '>↑</button>' +
-              '<button type="button" class="btn-mini" data-down="' + i + '"' + (i >= ord.length - 1 ? ' disabled' : '') + '>↓</button></span></li>';
-          });
+          if (!ord.length) {
+            html = '<p class="pintasan-urut-kosong sub">Urutan muncul otomatis setelah Anda memilih menu.</p>';
+          } else {
+            html = '<ul class="pintasan-sort-list">';
+            ord.forEach(function (id, i) {
+              var t = metaTile(role, id);
+              html += '<li class="pintasan-sort-item">';
+              html += '<span class="pintasan-sort-nomor" aria-hidden="true">' + (i + 1) + '</span>';
+              html += '<div class="pintasan-sort-teks"><strong>' + esc(t.label) + '</strong>';
+              if (t.grup) html += '<span class="pintasan-sort-grup">' + esc(t.grup) + '</span>';
+              html += '</div>';
+              html += '<span class="pintasan-sort-aksi">';
+              html += '<button type="button" class="pintasan-btn-urut" title="Naikkan" aria-label="Naikkan" data-up="' + i + '"' + (i === 0 ? ' disabled' : '') + '>\u25B2</button>';
+              html += '<button type="button" class="pintasan-btn-urut" title="Turunkan" aria-label="Turunkan" data-down="' + i + '"' + (i >= ord.length - 1 ? ' disabled' : '') + '>\u25BC</button>';
+              html += '<button type="button" class="pintasan-btn-hapus" title="Hapus dari akses cepat" aria-label="Hapus" data-hapus="' + esc(id) + '">\u2715</button>';
+              html += '</span></li>';
+            });
+            html += '</ul>';
+          }
           el.innerHTML = html;
           el.querySelectorAll('button[data-up]').forEach(function (btn) {
             btn.onclick = function () {
@@ -322,8 +397,7 @@
               var list = state.draft[role];
               if (i <= 0 || !list) return;
               var t = list[i - 1]; list[i - 1] = list[i]; list[i] = t;
-              gambarUrut(role);
-              gambarKatalog(role);
+              refreshRole(role);
             };
           });
           el.querySelectorAll('button[data-down]').forEach(function (btn) {
@@ -332,8 +406,14 @@
               var list = state.draft[role];
               if (!list || i >= list.length - 1) return;
               var t = list[i + 1]; list[i + 1] = list[i]; list[i] = t;
-              gambarUrut(role);
-              gambarKatalog(role);
+              refreshRole(role);
+            };
+          });
+          el.querySelectorAll('button[data-hapus]').forEach(function (btn) {
+            btn.onclick = function () {
+              var id = btn.getAttribute('data-hapus');
+              state.draft[role] = (state.draft[role] || []).filter(function (x) { return x !== id; });
+              refreshRole(role);
             };
           });
         }
@@ -343,53 +423,91 @@
           if (!el) return;
           var ord = state.draft[role] || [];
           var kat = info.katalog[role] || [];
-          var html = '<h4 class="pintasan-kat-judul">Menu yang boleh ditampilkan (RBAC)</h4><div class="pintasan-check-grid">';
+          var q = String(state.cari || '').toLowerCase();
+          var html = '<div class="pintasan-katalog-head">';
+          html += '<div><h4 class="pintasan-kat-judul">Pilih menu</h4>';
+          html += '<p class="sub pintasan-kat-sub">Hanya menu yang diizinkan RBAC untuk peran ini. Ketuk untuk tambah/hapus.</p></div>';
+          html += '<label class="pintasan-cari"><span class="sr-only">Cari menu</span>';
+          html += '<input type="search" id="pintasan-cari" placeholder="Cari menu\u2026" value="' + esc(state.cari) + '" autocomplete="off"/></label></div>';
+          html += '<div class="pintasan-menu-grid">';
+          var kosong = true;
           kat.forEach(function (m) {
+            var teks = (m.label + ' ' + (m.grup || '') + ' ' + m.id).toLowerCase();
+            if (q && teks.indexOf(q) < 0) return;
+            kosong = false;
             var on = ord.indexOf(m.id) >= 0;
-            html += '<label class="pintasan-check"><input type="checkbox" data-id="' + esc(m.id) + '"' + (on ? ' checked' : '') + '/>' +
-              '<span>' + esc(m.label) + (m.grup ? ' <small>(' + esc(m.grup) + ')</small>' : '') + '</span></label>';
+            html += '<button type="button" class="pintasan-menu-card' + (on ? ' aktif' : '') + '" data-pick="' + esc(m.id) + '" aria-pressed="' + (on ? 'true' : 'false') + '">';
+            html += '<span class="pintasan-menu-ikon">' + ikonChar(m.id) + '</span>';
+            html += '<span class="pintasan-menu-label">' + esc(m.label) + '</span>';
+            if (m.grup) html += '<span class="pintasan-menu-grup">' + esc(m.grup) + '</span>';
+            html += '<span class="pintasan-menu-tanda" aria-hidden="true">' + (on ? '\u2713' : '+') + '</span></button>';
           });
+          if (kosong) html += '<p class="pintasan-menu-kosong sub">Tidak ada menu cocok dengan pencarian.</p>';
           html += '</div>';
           el.innerHTML = html;
-          el.querySelectorAll('input[type=checkbox]').forEach(function (cb) {
-            cb.onchange = function () {
-              var id = cb.getAttribute('data-id');
-              var list = state.draft[role] ? state.draft[role].slice() : [];
-              if (cb.checked) {
-                if (list.indexOf(id) >= 0) return;
-                if (list.length >= 8) { cb.checked = false; Kom.toast('Maksimal 8 tile akses cepat.', 'galat'); return; }
-                list.push(id);
-              } else list = list.filter(function (x) { return x !== id; });
-              state.draft[role] = list;
-              gambarUrut(role);
+          var inp = document.getElementById('pintasan-cari');
+          if (inp) {
+            inp.oninput = function () {
+              state.cari = inp.value;
               gambarKatalog(role);
+            };
+          }
+          el.querySelectorAll('button[data-pick]').forEach(function (btn) {
+            btn.onclick = function () {
+              var id = btn.getAttribute('data-pick');
+              var list = state.draft[role] ? state.draft[role].slice() : [];
+              var idx = list.indexOf(id);
+              if (idx >= 0) list.splice(idx, 1);
+              else {
+                if (list.length >= 8) { Kom.toast('Maksimal 8 tile akses cepat.', 'galat'); return; }
+                list.push(id);
+              }
+              state.draft[role] = list;
+              refreshRole(role);
             };
           });
         }
 
         function gambar() {
           var role = state.role;
-          var h = Kom.kepala('Pengaturan & Manajemen Akses', 'Tile Akses cepat di beranda HP/desktop per peran pengguna.');
+          var h = Kom.kepala('Pengaturan & Manajemen Akses', 'Atur tile Akses cepat di beranda HP/desktop untuk tiap peran.');
           h += tabPengaturan('pintasan');
-          h += '<div class="kartu kartu-form">';
-          h += '<label class="bidang"><span>Peran</span><select id="pintasan-role">';
+          h += '<div class="kartu kartu-form pintasan-studio">';
+          h += '<div class="pintasan-studio-intro"><p class="sub">Pilih peran, lalu susun tile seperti tampilan beranda pengguna.</p>';
+          h += '<span class="pintasan-badge-hitung" id="pintasan-hitung">0 / 8</span></div>';
+          h += '<div class="pintasan-role-scroll" role="tablist" aria-label="Peran pengguna">';
           info.peran.forEach(function (p) {
-            h += '<option value="' + esc(p.id) + '"' + (p.id === role ? ' selected' : '') + '>' + esc(p.label) + '</option>';
+            h += '<button type="button" class="pintasan-role-pill' + (p.id === role ? ' aktif' : '') + '" role="tab" data-pintasan-role="' + esc(p.id) + '" aria-pressed="' + (p.id === role ? 'true' : 'false') + '">' + esc(p.label) + '</button>';
           });
-          h += '</select></label>';
-          h += '<h4>Urutan tile</h4><ol id="pintasan-urut" class="pintasan-urut"></ol>';
-          h += '<div id="pintasan-katalog"></div>';
-          h += '<div class="modal-aksi"><button type="button" class="btn btn-abu" id="pintasan-reset">↺ Kembalikan default peran ini</button>';
-          h += '<button type="button" class="btn btn-hijau" id="pintasan-simpan">💾 Simpan semua peran</button></div></div>';
+          h += '</div>';
+          h += '<div class="pintasan-layout">';
+          h += '<section class="pintasan-panel pintasan-panel-pratinjau" aria-labelledby="pintasan-pratinjau-judul">';
+          h += '<div class="pintasan-panel-head"><h3 id="pintasan-pratinjau-judul">Pratinjau beranda</h3>';
+          h += '<span class="pintasan-role-tag" id="pintasan-role-judul"></span></div>';
+          h += '<div class="pintasan-phone-bezel"><div id="pintasan-preview" class="pintasan-preview-inner"></div></div></section>';
+          h += '<section class="pintasan-panel pintasan-panel-atur" aria-labelledby="pintasan-urut-judul">';
+          h += '<div class="pintasan-panel-head"><h3 id="pintasan-urut-judul">Urutan tile</h3>';
+          h += '<p class="sub pintasan-panel-sub">Geser posisi dengan panah atau hapus tile.</p></div>';
+          h += '<div id="pintasan-urut"></div>';
+          h += '<div id="pintasan-katalog" class="pintasan-katalog-wrap"></div></section>';
+          h += '</div>';
+          h += '<div class="modal-aksi pintasan-footer-aksi"><button type="button" class="btn btn-abu" id="pintasan-reset">\u21BB Kembalikan default</button>';
+          h += '<button type="button" class="btn btn-hijau" id="pintasan-simpan">\uD83D\uDCBE Simpan semua peran</button></div></div>';
           ctx.el.innerHTML = h;
-          gambarUrut(role);
-          gambarKatalog(role);
-          var sel = document.getElementById('pintasan-role');
-          if (sel) sel.onchange = function () {
-            state.role = sel.value;
-            gambarUrut(state.role);
-            gambarKatalog(state.role);
-          };
+          info.peran.forEach(function (p) {
+            if (p.id === role) {
+              var tag = document.getElementById('pintasan-role-judul');
+              if (tag) tag.textContent = p.label;
+            }
+          });
+          document.querySelectorAll('[data-pintasan-role]').forEach(function (btn) {
+            btn.onclick = function () {
+              state.role = btn.getAttribute('data-pintasan-role');
+              state.cari = '';
+              refreshRole(state.role);
+            };
+          });
+          refreshRole(role);
         }
 
         gambar();
@@ -397,8 +515,8 @@
         ctx.on('#pintasan-reset', 'click', function () {
           var role = state.role;
           state.draft[role] = (info.default[role] || []).map(function (x) { return x.id; });
-          gambarUrut(role);
-          gambarKatalog(role);
+          refreshRole(role);
+          Kom.toast('Default peran dipulihkan (belum tersimpan).', 'info');
         });
         ctx.on('#pintasan-simpan', 'click', function () {
           var per = {};
