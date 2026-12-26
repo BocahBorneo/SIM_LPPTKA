@@ -479,17 +479,30 @@
     render: function (ctx) {
       document.body.classList.add('halaman-app'); document.body.classList.remove('halaman-masuk');
       if (window.innerWidth < 900) document.body.classList.add('sidebar-tutup');
-      return Q('doc.arsip.list', {}).then(function (res) {
-        if (ctx.basi()) return;
+      function muat(paksa) {
+        return Q('doc.arsip.list', {}, paksa ? { paksa: true } : undefined).then(function (res) {
+          if (ctx.basi()) return;
+          gambar(res);
+        });
+      }
+      function gambar(res) {
         var rows = (res && res.baris) || [];
         var h = Kom.kepala('Dokumen Lembaga', 'Terbitkan dan arsipkan dokumen resmi: laporan triwulan, absensi santri/guru, dan surat keluar.', '',
           '<button type="button" class="btn btn-hijau" id="btn-buat-doc">+ Buat Dokumen</button>');
         h += tabDokumen('doc-arsip');
         h += '<div class="kartu"><h3>Arsip Dokumen Terbit</h3><div class="table-wrap"><table class="tabel"><thead><tr><th>Nomor</th><th>Judul</th><th>Dibuat</th><th>Status</th><th class="kolom-aksi">AKSI</th></tr></thead><tbody>';
         if (!rows.length) h += '<tr><td colspan="5" class="kosong"><div class="kosong-ikon">▣</div><strong>Belum ada dokumen</strong><p>Terbitkan dokumen pertama dari tab «Buat Dokumen».</p></td></tr>';
+        var me = (window.Sesi && Sesi.me && Sesi.me()) || {};
+        var bolehBatal = ['super_admin', 'pengurus_kota', 'supervisi_kec', 'kepala_unit', 'admin_unit'].indexOf(me.role) >= 0;
+        var bolehHapus = ['super_admin', 'pengurus_kota'].indexOf(me.role) >= 0;
         rows.forEach(function (r, i) {
-          h += '<tr><td><strong>' + esc(r.nomor || '-') + '</strong></td><td>' + esc(r.judul || '-') + '</td><td>' + esc(r.dibuat || '-') + '</td><td>' + Kom.badge('Terbit', 'hijau') + '</td>' +
-            '<td class="kolom-aksi"><button type="button" class="btn btn-kecil btn-hijau" data-cetak="' + i + '">Cetak</button> <button type="button" class="btn btn-kecil btn-ghost" data-lihat="' + i + '">Detail</button></td></tr>';
+          var st = String(r.status || 'Terbit');
+          var badgeSt = st === 'Dibatalkan' ? Kom.badge('Dibatalkan', 'merah') : Kom.badge('Terbit', 'hijau');
+          var aksi = '<button type="button" class="btn btn-kecil btn-hijau" data-cetak="' + i + '">Cetak</button> <button type="button" class="btn btn-kecil btn-ghost" data-lihat="' + i + '">Detail</button>';
+          if (bolehBatal && st !== 'Dibatalkan') aksi += ' <button type="button" class="btn btn-kecil btn-ghost" data-batal="' + i + '">Batalkan</button>';
+          if (bolehHapus) aksi += ' <button type="button" class="btn btn-kecil btn-merah" data-hapus="' + i + '">Hapus</button>';
+          h += '<tr><td><strong>' + esc(r.nomor || '-') + '</strong></td><td>' + esc(r.judul || '-') + '</td><td>' + esc(r.dibuat || '-') + '</td><td>' + badgeSt + '</td>' +
+            '<td class="kolom-aksi">' + aksi + '</td></tr>';
         });
         h += '</tbody></table></div><p class="meta">Total ' + ((res && res.total) || rows.length) + ' dokumen</p></div>';
         ctx.el.innerHTML = h;
@@ -501,12 +514,38 @@
         });
         ctx.on('[data-lihat]', 'click', function (e, t) {
           var r = rows[Number(t.getAttribute('data-lihat'))];
+          var stD = String(r.status || 'Terbit');
           Kom.modal({ judul: 'Detail Dokumen ' + (r.nomor || ''), labelOk: 'Tutup', isi:
             '<div class="detail-grid"><div><small>Nomor</small><strong>' + esc(r.nomor) + '</strong></div><div><small>Judul</small><strong>' + esc(r.judul) + '</strong></div>' +
-            '<div><small>Template</small><strong>' + esc(r.id_template || '-') + '</strong></div><div><small>Dibuat</small><strong>' + esc(r.dibuat || '-') + '</strong></div></div>',
+            '<div><small>Template</small><strong>' + esc(r.id_template || '-') + '</strong></div><div><small>Status</small><strong>' + esc(stD) + '</strong></div>' +
+            '<div><small>Dibuat</small><strong>' + esc(r.dibuat || '-') + '</strong></div>' +
+            (stD === 'Dibatalkan' ? '<div><small>Dibatalkan</small><strong>' + esc(r.tanggal_batal || '-') + ' — ' + esc(r.dibatalkan_oleh || '') + '</strong></div><div class="lebar"><small>Alasan</small><strong>' + esc(r.alasan_batal || '—') + '</strong></div>' : '') +
+            '</div>',
             onOk: function (f, mk) { mk.tutup(); } });
         });
-      });
+        ctx.on('[data-batal]', 'click', function (e, t) {
+          var r = rows[Number(t.getAttribute('data-batal'))];
+          if (!r || !r.id_dokumen) return;
+          Kom.modal({ judul: 'Batalkan dokumen?', labelOk: 'Ya, batalkan', labelBatal: 'Tutup', isi:
+            '<p>Batalkan <strong>' + esc(r.nomor) + '</strong>? Dokumen tidak dihapus; status menjadi <em>Dibatalkan</em> dan verifikasi QR akan ditolak.</p>' +
+            '<label class="bidang lebar"><span>Alasan (opsional)</span><input name="alasan" class="input-penuh" placeholder="Mis. kesalahan data, diganti surat baru"/></label>',
+            onOk: function (f, mk) {
+              var alasan = (f.querySelector('[name="alasan"]') || {}).value || '';
+              T('doc.batal', { id_dokumen: r.id_dokumen, alasan: alasan }, { lengkap: true }).then(function () {
+                Kom.toast('Dokumen dibatalkan.', 'sukses'); mk.tutup(); muat(true);
+              }).catch(function (er) { Kom.toast(Kom.errMsg(er), 'galat'); });
+            } });
+        });
+        ctx.on('[data-hapus]', 'click', function (e, t) {
+          var r = rows[Number(t.getAttribute('data-hapus'))];
+          if (!r || !r.id_dokumen) return;
+          if (!confirm('Hapus permanen arsip ' + (r.nomor || r.id_dokumen) + '? Tindakan ini tidak dapat dibatalkan.')) return;
+          T('doc.hapus', { id_dokumen: r.id_dokumen }, { lengkap: true }).then(function () {
+            Kom.toast('Dokumen dihapus dari arsip.', 'sukses'); muat(true);
+          }).catch(function (er) { Kom.toast(Kom.errMsg(er), 'galat'); });
+        });
+      }
+      return muat(false);
     }
   };
 

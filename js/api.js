@@ -93,4 +93,4 @@ function pastikanJsQR(){
    presensi.kegiatan hasilnya tidak bergantung payload; presensi.daftar bergantung payload. */
 aksiBaca("master.kartu.list presensi.kegiatan sh.sertifikat.detail sh.sertifikat.pengaturan sh.sertifikat.publikasi doc.detail doc.template.baca supabase.status supabase.uji supabase.sql");
 aksiBacaPay("presensi.daftar");
-aksiBacaPay("verifikasi.dokumen konten.publik.detail");
+aksiBacaPay("verifikasi.dokumen verifikasi.cek konten.publik.detail");

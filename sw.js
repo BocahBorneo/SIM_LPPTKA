@@ -1,4 +1,4 @@
-const V = 'sim-lpptka-v1.11.17';
+const V = 'sim-lpptka-v1.11.19';
 const ASSET = [
   './', './index.html', './manifest.json',
   './assets/icon-192.png', './assets/icon-512.png',
@@ -8,7 +8,8 @@ const ASSET = [
   './js/halaman/login.js', './js/halaman/dashboard.js', './js/halaman/master.js',
   './js/halaman/impor.js', './js/halaman/akademik.js', './js/halaman/keuangan.js',
   './js/halaman/munaqosah.js', './js/halaman/syahadah.js', './js/halaman/pembinaan.js', './js/halaman/event.js',
-  './js/halaman/laporan-pengaturan.js', './js/halaman/supabase-pengaturan.js', './js/halaman/modul.js', './js/halaman/verifikasi.js',
+  './js/halaman/laporan-pengaturan.js', './js/halaman/supabase-pengaturan.js', './js/halaman/modul.js',
+  './js/halaman/verifikasi-dokumen.js', './js/halaman/verifikasi.js',
   './js/halaman/kartu.js', './js/halaman/presensi-kegiatan.js', './js/halaman/asisten.js',
   './js/halaman/beranda.js', './js/halaman/ai-penyedia.js', './js/ai-setup.js', './js/ocr.js',
   './js/vendor/xlsx.mini.min.js', './js/vendor/qrcode.min.js', './js/vendor/jsQR.min.js',

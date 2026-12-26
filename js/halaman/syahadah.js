@@ -2940,7 +2940,12 @@
             '<td><b>' + esc(na) + '</b></td>' +
             '<td>' + Kom.badge(x.predikat || '-', warnaPredikat(x.predikat)) + '</td>' +
             '<td>' + Kom.badge(x.id_dokumen_remedial ? 'Terbit' : 'Belum', x.id_dokumen_remedial ? 'hijau' : 'amber') + '</td>' +
-            (kelola ? '<td class="kolom-aksi"><button type="button" class="btn btn-kecil btn-hijau" data-d="' + i + '">Terbitkan</button></td>' : '') + '</tr>';
+            (kelola ? '<td class="kolom-aksi">' +
+              (x.id_dokumen_remedial
+                ? '<button type="button" class="btn btn-kecil btn-hijau" data-cetak-rm="' + i + '">Cetak</button> ' +
+                  '<button type="button" class="btn btn-kecil btn-ghost" data-batal-rm="' + i + '">Batalkan</button>'
+                : '<button type="button" class="btn btn-kecil btn-hijau" data-d="' + i + '">Terbitkan</button>') +
+              '</td>' : '') + '</tr>';
         });
         h += '</tbody></table></div></div>';
         Kom.gantiIsi(ctx.el, h);
@@ -2963,6 +2968,19 @@
           if (id) location.hash = '#/doc-cetak?id=' + encodeURIComponent(id);
         }).catch(function (er) { t.disabled = false; Kom.toast(Kom.errMsg(er), 'galat'); });
       });
+      ctx.on('[data-cetak-rm]', 'click', function (e, t) {
+        var x = rows[Number(t.getAttribute('data-cetak-rm'))];
+        if (x && x.id_dokumen_remedial) location.hash = '#/doc-cetak?id=' + encodeURIComponent(x.id_dokumen_remedial);
+      });
+      ctx.on('[data-batal-rm]', 'click', function (e, t) {
+        var x = rows[Number(t.getAttribute('data-batal-rm'))];
+        if (!x || !x.id_dokumen_remedial) return;
+        if (!confirm('Batalkan surat remedial ' + (x.nama_sdm || '') + '? Surat tidak berlaku untuk verifikasi; peserta tetap remedial.')) return;
+        t.disabled = true;
+        T('doc.batal', { id_dokumen: x.id_dokumen_remedial, alasan: 'Pembatalan dari menu Surat Remedial' }, { lengkap: true }).then(function () {
+          Kom.toast('Surat remedial dibatalkan.', 'sukses'); Kom.segar(); muat(true);
+        }).catch(function (er) { t.disabled = false; Kom.toast(Kom.errMsg(er), 'galat'); });
+      });
       return muat(false);
     }
   };
@@ -2972,40 +2990,8 @@
     muat: function () { return []; },
     render: function (ctx) {
       siapkan(ctx);
-      var token0 = (ctx.q && (ctx.q.token || ctx.q.t)) || '';
-      if (!token0) {
-        var m = /[?&](?:token|t)=([^&]+)/.exec(location.hash || '');
-        if (m) { try { token0 = decodeURIComponent(m[1]); } catch (x) { token0 = m[1]; } }
-      }
-      var h = kepala('Verifikasi Sertifikat Syahadah', 'Tempel token QR (format nomor.token) untuk memeriksa keaslian sertifikat.', 'sh-verifikasi');
-      h += '<div class="kartu"><div class="toolbar">' +
-        '<input id="sh-tok" class="filter-pilih" style="flex:1;min-width:220px" placeholder="SHD/GURU-TRK/2026/SH1/XXXX.token" value="' + esc(token0) + '"/>' +
-        '<button type="button" class="btn btn-hijau" id="sh-cek">Periksa</button></div><div id="sh-out"></div></div>';
-      Kom.gantiIsi(ctx.el, h);
-
-      function cek() {
-        var inp = ctx.el.querySelector('#sh-tok');
-        var out = ctx.el.querySelector('#sh-out');
-        var v = inp ? String(inp.value || '').trim() : '';
-        if (!v) { if (out) out.innerHTML = '<p class="galat">Token kosong. Tempel token dari QR sertifikat.</p>'; return; }
-        if (out) out.innerHTML = '<p class="meta">Memeriksa…</p>';
-        Q('verifikasi.syahadah', { token: v }).then(function (r) {
-          if (ctx.basi() || !out) return;
-          if (!r || !r.valid) { out.innerHTML = '<p class="galat">' + esc((r && r.pesan) || 'Dokumen tidak valid atau tidak ditemukan.') + '</p>'; return; }
-          out.innerHTML = '<div class="kartu-kepala"><h3 style="color:#059669;margin:0">✓ Sertifikat sah</h3>' +
-            Kom.badge(r.jenis === 'guru' ? 'Syahadah Guru' : 'Munaqosah Santri', 'hijau') + '</div>' +
-            '<table class="tabel"><tbody>' +
-            '<tr><th>Nomor</th><td>' + esc(r.nomor_syahadah || '') + '</td></tr>' +
-            '<tr><th>Nama</th><td>' + esc(r.nama || '') + '</td></tr>' +
-            '<tr><th>Tingkat</th><td>' + esc(r.level || '') + '</td></tr>' +
-            '<tr><th>Tanggal Terbit</th><td>' + esc(r.tanggal_terbit || '') + '</td></tr>' +
-            '</tbody></table>';
-        }).catch(function (er) { if (!ctx.basi() && out) out.innerHTML = '<p class="galat">' + esc(Kom.errMsg(er)) + '</p>'; });
-      }
-
-      ctx.on('#sh-cek', 'click', function () { cek(); });
-      ctx.on('#sh-tok', 'keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); cek(); } });
-      if (token0) cek();
+      if (typeof window.renderVerifikasiUmum === 'function') return window.renderVerifikasiUmum(ctx, {});
+      location.hash = '#/verifikasi-dok';
     }
   };
 
