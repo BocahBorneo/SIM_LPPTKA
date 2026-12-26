@@ -131,6 +131,14 @@ body:not(.sidebar-tutup) #sidebar{transform:translateX(0)}
 .topbar-tools{display:flex;align-items:center;gap:8px}
 .btn-icon{border:0;background:rgba(255,255,255,.08);color:#E2E8F0;width:36px;height:36px;border-radius:10px;cursor:pointer;position:relative}
 .badge-notif{position:absolute;top:4px;right:4px;min-width:16px;height:16px;padding:0 4px;border-radius:99px;background:#DC2626;color:#fff;font-size:.65rem;display:grid;place-items:center}
+.topbar-tools{position:relative}
+.topbar-notif-panel{position:absolute;right:0;top:calc(100% + 8px);min-width:280px;max-width:min(92vw,340px);background:#fff;color:var(--text);border:1px solid var(--border);border-radius:14px;box-shadow:0 16px 40px rgba(15,23,42,.22);z-index:80;animation:topbar-notif-in .16s ease}
+@keyframes topbar-notif-in{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+.topbar-notif-kepala{padding:12px 14px 8px;font-family:Poppins,sans-serif;font-size:.82rem;font-weight:600;border-bottom:1px solid var(--border);color:var(--navy)}
+.topbar-notif-list{list-style:none;margin:0;padding:8px 6px 10px}
+.topbar-notif-list a{display:block;padding:10px 12px;border-radius:10px;text-decoration:none;font-size:.82rem;font-weight:600;color:var(--emerald)}
+.topbar-notif-list a:hover{background:#ECFDF5}
+.topbar-notif-kosong span{display:block;padding:10px 12px;font-size:.8rem;color:var(--muted)}
 .topbar-user{display:flex;align-items:center;gap:10px;padding:4px 8px 4px 4px;border-radius:999px;background:rgba(255,255,255,.06)}
 .topbar-avatar{width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,#2563EB,#7C3AED);display:grid;place-items:center;font-weight:700;font-size:.8rem}
 .topbar-user small{display:block;color:#94A3B8;font-size:.65rem}
@@ -422,7 +430,7 @@ button.kartu-kec.aktif{border-color:var(--emerald);box-shadow:0 0 0 2px rgba(22,
   #btn-menu{display:grid;place-items:center;width:40px;height:40px;padding:0;background:transparent;font-size:1.25rem;flex-shrink:0}
   .topbar-brand{display:flex;align-items:center;gap:10px;color:#fff;font-family:Poppins,sans-serif;font-size:1.02rem;font-weight:600;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .tb-logo{width:34px;height:34px;border-radius:50%;border:1.5px solid var(--gold);background:rgba(212,160,23,.15);display:grid;place-items:center;font-size:.92rem;flex-shrink:0}
-  .topbar-search,.pill-ta,.topbar-user,.topbar-tools .btn-icon[title="Pengaturan"]{display:none}
+  .topbar-search,.pill-ta,.topbar-user,.topbar-tools .btn-icon#btn-pengaturan-top{display:none}
   .topbar-tools{gap:4px}
   .btn-icon{width:40px;height:40px;background:rgba(255,255,255,.06)}
   /* Bottom navigation (pola Stitch: 4 menu utama + Lainnya) */

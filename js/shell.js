@@ -61,9 +61,9 @@ var Shell = {
         '<span class="pill-ta">' + esc(brand.tahun_ajaran || '2026/2027') + '</span>' +
         '<div class="topbar-tools">' +
         '<button type="button" class="btn-icon" id="btn-pasang-app" title="Pasang aplikasi" hidden>📲</button>' +
-        '<button type="button" class="btn-icon" title="Notifikasi">🔔' +
+        '<button type="button" class="btn-icon" id="btn-notif" title="Notifikasi" aria-haspopup="true" aria-expanded="false">🔔' +
         (notif ? '<span class="badge-notif">' + notif + '</span>' : '') + '</button>' +
-        '<button type="button" class="btn-icon" title="Pengaturan" onclick="location.hash=\'#/pengaturan\'">⚙</button>' +
+        '<button type="button" class="btn-icon" id="btn-pengaturan-top" title="Pengaturan aplikasi">⚙</button>' +
         '<div class="topbar-user"><div class="topbar-avatar">' + inisial + '</div><div><strong>' + esc(me.nama || '') + '</strong>' +
         '<small>' + esc(me.label_role || '') + '</small></div></div></div>' +
         '<h1 id="judul-hal">Dashboard</h1>';
@@ -91,7 +91,72 @@ var Shell = {
 
     if (window.innerWidth < 900) document.body.classList.add('sidebar-tutup');
 
+    Shell._ikatTopbar(boot);
+
     /* ref.data & dash: prefetchInti di app/sesi — submenu hanya hover router / saat dibuka. */
+  },
+
+  /** Tombol lonceng (antrean) & gear pengaturan di header. */
+  _ikatTopbar: function (boot) {
+    var bdg = (boot && boot.badge) || {};
+    var btnS = document.getElementById('btn-pengaturan-top');
+    if (btnS) {
+      btnS.onclick = function () {
+        location.hash = '#/pengaturan';
+      };
+    }
+    var btnN = document.getElementById('btn-notif');
+    if (!btnN) return;
+    btnN.onclick = function (e) {
+      e.stopPropagation();
+      Shell._toggleNotif(btnN, bdg);
+    };
+  },
+
+  _tutupNotif: function () {
+    var panel = document.getElementById('topbar-notif-panel');
+    var btn = document.getElementById('btn-notif');
+    if (panel) panel.remove();
+    if (btn) btn.setAttribute('aria-expanded', 'false');
+    if (Shell._notifDocTutup) {
+      document.removeEventListener('click', Shell._notifDocTutup);
+      Shell._notifDocTutup = null;
+    }
+  },
+
+  _toggleNotif: function (btn, bdg) {
+    var ada = document.getElementById('topbar-notif-panel');
+    if (ada) {
+      Shell._tutupNotif();
+      return;
+    }
+    var items = [];
+    var p = bdg.pendaftaran || 0;
+    var mq = bdg.verifikasi_mq || 0;
+    if (p) items.push({ teks: p + ' pendaftaran menunggu verifikasi', href: '#/pendaftaran' });
+    if (mq) items.push({ teks: mq + ' pengajuan munaqosah baru', href: '#/mq-daftar' });
+    if (!items.length) items.push({ teks: 'Tidak ada antrean baru untuk peran Anda.', kosong: true });
+
+    var wrap = btn.parentElement;
+    if (!wrap) return;
+    var panel = document.createElement('div');
+    panel.id = 'topbar-notif-panel';
+    panel.className = 'topbar-notif-panel';
+    panel.setAttribute('role', 'menu');
+    panel.innerHTML = '<div class="topbar-notif-kepala">Notifikasi</div><ul class="topbar-notif-list">' +
+      items.map(function (it) {
+        if (it.kosong) return '<li class="topbar-notif-kosong"><span>' + esc(it.teks) + '</span></li>';
+        return '<li><a href="' + it.href + '" role="menuitem">' + esc(it.teks) + '</a></li>';
+      }).join('') + '</ul>';
+    wrap.appendChild(panel);
+    btn.setAttribute('aria-expanded', 'true');
+    panel.querySelectorAll('a[href^="#/"]').forEach(function (a) {
+      a.addEventListener('click', function () { Shell._tutupNotif(); });
+    });
+    Shell._notifDocTutup = function (ev) {
+      if (!panel.contains(ev.target) && ev.target !== btn && !btn.contains(ev.target)) Shell._tutupNotif();
+    };
+    setTimeout(function () { document.addEventListener('click', Shell._notifDocTutup); }, 0);
   },
 
   /** Bottom navigation (mobile, pola Stitch): 4 menu utama + Lainnya (buka drawer). */

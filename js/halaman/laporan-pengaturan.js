@@ -89,6 +89,17 @@
     return Kom.tabs(aktif, tab);
   }
 
+  /** Rute shortcut `#/pengaturan` (tombol gear header & tautan asisten). */
+  Halaman.pengaturan = {
+    muat: function () { return []; },
+    render: function (ctx) {
+      var role = (Sesi.me() || {}).role || '';
+      var target = (role === 'super_admin' || role === 'pengurus_kota') ? 'pengguna' : 'pendaftaran';
+      location.hash = '#/' + target;
+      ctx.el.innerHTML = '<div class="skeleton"></div>';
+    }
+  };
+
   var ROLE_OPTS = [
     { v: 'super_admin', t: 'Super Admin' },
     { v: 'pengurus_kota', t: 'Pengurus Kota' },
