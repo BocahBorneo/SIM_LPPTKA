@@ -128,7 +128,14 @@
     { name: 'id_pengajar', label: 'Pengajar', type: 'select', opsi: function (ref) { return Kom.opsiSdm(ref); } }
   ];
   Halaman.pelatihan = {
-    muat: function () { return [['pembinaan.pelatihan', { q: '', hal: 1, ukuran: 20 }], ['pembinaan.peserta', { q: '', hal: 1, ukuran: 25 }], ['pembinaan.statusguru', {}], ['ref.data', {}]]; },
+    muat: function () {
+      return [
+        ['pembinaan.pelatihan', { q: '', hal: 1, ukuran: 20 }],
+        ['pembinaan.peserta', { q: '', hal: 1, ukuran: 25 }],
+        ['pembinaan.statusguru', {}],
+        ['ref.data', {}]
+      ];
+    },
     render: function (ctx) {
       document.body.classList.add('halaman-app'); document.body.classList.remove('halaman-masuk');
       if (window.innerWidth < 900) document.body.classList.add('sidebar-tutup');

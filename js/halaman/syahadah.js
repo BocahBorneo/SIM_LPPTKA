@@ -386,7 +386,7 @@
 
   Halaman['sh-daftar'] = {
     muat: function () {
-      return [['sh.peserta', { q: '', hal: 1, ukuran: 25, id_kecamatan: '' }], ['sh.agenda.opsi', {}], ['ref.data', {}]];
+      return [['sh.peserta', Kom.payKecAwal({ q: '', hal: 1, ukuran: 25 })], ['sh.agenda.opsi', {}], ['ref.data', {}]];
     },
     render: function (ctx) {
       siapkan(ctx);
@@ -519,7 +519,7 @@
 
   Halaman['sh-bayar'] = {
     muat: function () {
-      return [['sh.bayar', { q: '', hal: 1, ukuran: 25, id_agenda_sh: '', id_kecamatan: '' }], ['sh.agenda', { hal: 1, ukuran: 40 }], ['ref.data', {}]];
+      return [['sh.bayar', Kom.payKecAwal({ q: '', hal: 1, ukuran: 25, id_agenda_sh: '' })], ['sh.agenda', { hal: 1, ukuran: 40 }], ['ref.data', {}]];
     },
     render: function (ctx) {
       siapkan(ctx);
@@ -1421,7 +1421,11 @@
 
   /* ============== REKAP NILAI ============== */
   Halaman['sh-rekap'] = {
-    muat: function () { return [['sh.agenda', { hal: 1, ukuran: 40 }]]; },
+    muat: function (q) {
+      var m = [['sh.agenda', { hal: 1, ukuran: 40 }]];
+      if (q && q.ag) m.push(['sh.rekap', { id_agenda_sh: q.ag, q: '' }]);
+      return m;
+    },
     render: function (ctx) {
       siapkan(ctx);
       var st = { q: '', ag: (ctx.q && ctx.q.ag) || '', kec: '', kelulusan: '' };
@@ -2598,7 +2602,7 @@
   }
 
   Halaman['sh-sertifikat'] = {
-    muat: function () { return [['sh.sertifikat', { q: '', id_kecamatan: '' }], ['ref.data', {}]]; },
+    muat: function () { return [['sh.sertifikat', Kom.payKecAwal({ q: '' })], ['ref.data', {}]]; },
     render: function (ctx) {
       siapkan(ctx);
       var me = Sesi.me() || {};

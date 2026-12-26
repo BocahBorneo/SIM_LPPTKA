@@ -91,57 +91,7 @@ var Shell = {
 
     if (window.innerWidth < 900) document.body.classList.add('sidebar-tutup');
 
-    var prefetch = [];
-    var sudah = {};
-    function antreMuat(halId) {
-      if (!halId || sudah[halId]) return;
-      sudah[halId] = 1;
-      var H = Halaman[halId];
-      if (H && H.muat) prefetch = prefetch.concat(H.muat({}));
-    }
-    antreMuat('dashboard');
-    ['akademik', 'munaqosah', 'keuangan'].forEach(function (gid) {
-      var gm = menu.filter(function (x) { return x.id === gid; })[0];
-      if (gm) antreMuat(gm.anak && gm.anak[0] ? gm.anak[0].id : gm.id);
-    });
-    var punyaRef = prefetch.some(function (x) { return x[0] === 'ref.data'; });
-    if (!punyaRef) prefetch.push(['ref.data', {}]);
-    /* Gelombang 1 — hanya menu populer; prioritas antrean (bukan prefetch massal semua tab). */
-    /* Tunda gelombang 1 — klik menu tidak menunggu antrean prefetch dashboard/modul. */
-    if (prefetch.length && window.Data) {
-      setTimeout(function () { Data.prefetch(prefetch, false); }, 1800);
-    }
-
-    /* Gelombang 2 — ringan: hanya submenu pertama tiap grup (sisanya: hover/touch di router). */
-    (function () {
-      var kunci = {}, unik = [];
-      menu.forEach(function (m) {
-        var hid = (m.anak && m.anak[0]) ? m.anak[0].id : m.id;
-        var H = Halaman[hid];
-        if (!H || !H.muat) return;
-        try {
-          H.muat({}).forEach(function (x) {
-            if (x[0] === 'ref.data') return;
-            var kk = x[0] + '|' + JSON.stringify(x[1] || {});
-            if (kunci[kk]) return;
-            kunci[kk] = 1;
-            unik.push(x);
-          });
-        } catch (e) {}
-      });
-      var i = 0;
-      function potong() {
-        if (i >= unik.length || !window.Data) return;
-        Data.prefetch(unik.slice(i, i + 3), false);
-        i += 3;
-        if (i < unik.length) { if (window.requestIdleCallback) requestIdleCallback(potong, { timeout: 6000 }); else setTimeout(potong, 1400); }
-      }
-      var mulai = function () {
-        if (window.requestIdleCallback) requestIdleCallback(potong, { timeout: 5000 });
-        else setTimeout(potong, 900);
-      };
-      setTimeout(mulai, 3200);
-    })();
+    /* ref.data & dash: prefetchInti di app/sesi — submenu hanya hover router / saat dibuka. */
   },
 
   /** Bottom navigation (mobile, pola Stitch): 4 menu utama + Lainnya (buka drawer). */

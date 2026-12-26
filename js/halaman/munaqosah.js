@@ -25,7 +25,9 @@
   ];
 
   Halaman['mq-daftar'] = {
-    muat: function () { return [['mq.daftar', { q: '', hal: 1, ukuran: 25, id_kecamatan: '' }], ['ref.data', {}]]; },
+    muat: function () {
+      return [['mq.daftar', Kom.payKecAwal({ q: '', hal: 1, ukuran: 25 })], ['ref.data', {}]];
+    },
     render: function (ctx) {
       document.body.classList.add('halaman-app'); document.body.classList.remove('halaman-masuk');
       if (window.innerWidth < 900) document.body.classList.add('sidebar-tutup');

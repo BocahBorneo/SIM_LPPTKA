@@ -24,8 +24,12 @@ _antre:function(a,p,diam){var self=this;return new Promise(function(ok,gagal){
 });},
 /** Prefetch data inti setelah login / boot — dashboard & referensi dipakai hampir semua menu. */
 prefetchInti:function(segera){var n=new Date();var bln=n.getMonth()+1,thn=n.getFullYear();
-this.prefetch([["dash.data",{bulan:bln,tahun:thn}],["ref.data",{}]],!!segera);},
+if(window.API)API.hangatkan("login");
+this.prefetch([["ref.data",{}]],true);
+this.prefetch([["dash.data",{bulan:bln,tahun:thn}]],!!segera);},
 _kirimAntre:function(prioritas){var self=this,urgensi=!!prioritas;
+	if(!urgensi&&(self._antreUserJalan||(self.antreUser&&self.antreUser.length))){
+	setTimeout(function(){self._kirimAntre(false);},500);return;}
 	var antre=urgensi?self.antreUser:self.antre,jalan=urgensi?self._antreUserJalan:self._antreJalan;
 	if(jalan||!antre||!antre.length)return;
 	if(urgensi)self._antreUserJalan=1;else self._antreJalan=1;
@@ -60,5 +64,9 @@ jedaPrefetch:function(ms){this.prefetchJeda=Date.now()+(ms||8000);},
 simpanSesi:debounce(function(){try{var o={};Object.keys(Data.c).sort(function(a,b){return Data.c[b].t-Data.c[a].t;}).slice(0,48).forEach(function(k){o[k]=Data.c[k];});
 sessionStorage.setItem("swr_"+Sesi.uid,JSON.stringify(o));}catch(e){}},1200),
 pulihkanSesi:function(){try{var o=JSON.parse(sessionStorage.getItem("swr_"+Sesi.uid)||"{}");
-Object.keys(o).forEach(function(k){o[k].basi=true;Data.c[k]=o[k];});}catch(e){}}};
-function Q(a,p,o){return Data.ambil(a,p,o);}
+Object.keys(o).forEach(function(k){o[k].basi=true;Data.c[k]=o[k];});}catch(e){}},
+/** Ambil baris hasil muat router (aksi + payload sama) — hindari fetch ulang di render. */
+cocokMuat:function(ctx,a,p){if(!ctx||!ctx.muat)return undefined;var spes=ctx.muat.spes,h=ctx.muat.hasil,i,k=this.kunci(a,p);
+for(i=0;i<spes.length;i++){if(this.kunci(spes[i][0],spes[i][1]||{})===k)return h[i];}return undefined;}};
+function Q(a,p,o){var v=Data.cocokMuat(typeof window!=="undefined"&&window.__muatCtx?window.__muatCtx:null,a,p);
+if(v!==undefined&&!(o&&o.paksa))return Promise.resolve(v);return Data.ambil(a,p,o);}

@@ -1,6 +1,15 @@
 /** Komponen UI bersama: modal, form, tabel, toast, halaman CRUD generik */
 var Kom = {
   ref: null,
+  /** Payload awal + filter kecamatan supervisi (selaras router muat & render). */
+  payKecAwal: function (pay) {
+    pay = pay || {};
+    var me = (typeof Sesi !== 'undefined' && Sesi.me && Sesi.me()) || {};
+    if (!pay.id_kecamatan && me.role === 'supervisi_kec' && me.id_kecamatan) {
+      pay.id_kecamatan = String(me.id_kecamatan);
+    }
+    return pay;
+  },
 
   rp: function (n) { return Grafik.fmtRp(n); },
   angka: function (n) { return (Number(n) || 0).toLocaleString('id-ID'); },

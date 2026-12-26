@@ -15,7 +15,7 @@ function niat(e){var a=e.target&&e.target.closest?e.target.closest('a[href^="#/"
 var id=(a.getAttribute("href")||"").slice(2).split(/[?\/]/)[0];var d=Halaman[id];
 if(!d||!d.muat||Date.now()-(terakhir[id]||0)<8000)return;terakhir[id]=Date.now();
 if(window.Data)Data.jedaPrefetch(6000);
-try{Data.prefetch(d.muat({}),true);}catch(x){}}
+try{Data.prefetch(d.muat({}),false);}catch(x){}}
 ["mouseover","touchstart","focusin"].forEach(function(ev){document.addEventListener(ev,niat,{passive:true});});
 Router._niatSiap=true;},
 _bersih:function(){this._pembersih.forEach(function(f){try{f();}catch(e){}});this._pembersih=[];},
@@ -37,10 +37,13 @@ if(m&&m.length){var nAda=0;m.forEach(function(x){if(Data.ada(x[0],x[1]))nAda++;}
 adaCache=nAda===m.length;adaSebagian=nAda>0;muatKuat=Promise.all(m.map(function(x){return Q(x[0],x[1]||{});}));}
 }catch(e){}
 	if(!adaCache)sk=setTimeout(function(){if(ctx.seq===Router.seq)el.innerHTML='<div class="skeleton"></div>';},adaSebagian?0:120);}
+	function isiMuat(vals){if(m&&m.length)ctx.muat={spes:m,hasil:vals};}
+	function jalankanRender(){window.__muatCtx=ctx;return Promise.resolve(d.render?d.render(ctx):null).finally(function(){if(window.__muatCtx===ctx)window.__muatCtx=null;});}
 	function selesaiRender(er){if(sk)clearTimeout(sk);if(ctx.basi())return;if(er)el.innerHTML='<div class="kartu"><p class="galat">'+esc((er&&er.message)||er)+'</p></div>';}
 	if(adaCache){
-	Promise.resolve(d.render?d.render(ctx):null).then(function(){selesaiRender();}).catch(function(er){selesaiRender(er);});
+	isiMuat(m.map(function(x){return Data.c[Data.kunci(x[0],x[1]||{})].d;}));
+	jalankanRender().then(function(){selesaiRender();}).catch(function(er){selesaiRender(er);});
 	}else{
-	Promise.resolve(muatKuat).then(function(){return d.render?d.render(ctx):Promise.resolve();}).then(function(){selesaiRender();}).catch(function(er){selesaiRender(er);});
+	Promise.resolve(muatKuat).then(function(vals){isiMuat(vals);return jalankanRender();}).then(function(){selesaiRender();}).catch(function(er){selesaiRender(er);});
 	}}};
 Halaman._placeholder={render:function(ctx){ctx.el.innerHTML='<div class="hal-header"><h1>Modul</h1><div class="hal-divider"></div><p class="sub">Halaman belum tersedia.</p></div><div class="kartu"><p>Menu ini belum memiliki tampilan. Silakan hubungi admin bila menu ini seharusnya aktif.</p></div>';}};
