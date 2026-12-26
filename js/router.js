@@ -20,7 +20,8 @@ try{Data.prefetch(d.muat({}),false);}catch(x){}}
 Router._niatSiap=true;},
 _bersih:function(){this._pembersih.forEach(function(f){try{f();}catch(e){}});this._pembersih=[];},
 _route:function(){var raw=location.hash.replace(/^#\/?/,"")||"masuk";var id=raw.split("?")[0]||"masuk";
-if(window.Data){Data.navigasiBaru();if(id!=="masuk"&&id!=="verifikasi"&&id!=="beranda")Data.jedaPrefetch(10000);}
+if(window.Data){if(Router._halamanId!==id)Data.navigasiBaru();Router._halamanId=id;
+if(id!=="masuk"&&id!=="verifikasi"&&id!=="beranda")Data.jedaPrefetch(10000);}
 var token=Sesi.muatToken();if(!token&&id!=="masuk"&&id!=="verifikasi"&&id!=="beranda"){location.hash="#/masuk";return;}
 if(token&&id==="masuk"){location.hash="#/dashboard";return;}
 if(token&&id!=="verifikasi"&&id!=="beranda"&&window.Sesi)Sesi.bukaLayarApp();
