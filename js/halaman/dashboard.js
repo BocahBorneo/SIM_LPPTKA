@@ -1,15 +1,16 @@
 Halaman.dashboard = {
   muat: function () {
     var bln = new Date().getMonth() + 1, thn = new Date().getFullYear();
-    return [["dash.data", { bulan: bln, tahun: thn }]];
+    return [["dash.data", { bulan: bln, tahun: thn, ringkasan_sh: false }]];
   },
   render: function (ctx) {
     document.body.classList.add("halaman-app");
     document.body.classList.remove("halaman-masuk");
     if (window.innerWidth < 900) document.body.classList.add("sidebar-tutup");
-    var pay = { bulan: new Date().getMonth() + 1, tahun: new Date().getFullYear() };
-    return Q("dash.data", pay).then(function (d) {
-      if (ctx.basi()) return;
+    var pay = { bulan: new Date().getMonth() + 1, tahun: new Date().getFullYear(), ringkasan_sh: false };
+    var d0 = ctx.muat && ctx.muat.hasil && ctx.muat.hasil[0];
+  function gambar(d) {
+      if (ctx.basi() || !d) return;
       var k = d.kpi || {};
       var me = Sesi.me();
       var sub = (me && me.label_role) ? me.label_role : "Cakupan: Seluruh Kota Tarakan";
@@ -113,6 +114,8 @@ Halaman.dashboard = {
       Grafik.donut(document.getElementById("g-donut"), d.level || []);
       Grafik.barV(document.getElementById("g-barv"), tren);
       Grafik.barH(document.getElementById("g-barh"), d.kecamatan || []);
-    });
+    }
+    if (d0) { gambar(d0); return Promise.resolve(); }
+    return Q("dash.data", pay).then(gambar);
   }
 };
