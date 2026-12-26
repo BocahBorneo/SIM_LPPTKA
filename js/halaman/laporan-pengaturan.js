@@ -83,8 +83,8 @@
     var me = Sesi.me() || {};
     var role = me.role || '';
     var tab;
-    if (role === 'super_admin') tab = [['pengguna', 'Pengguna & Role'], ['pendaftaran', 'Verifikasi Pendaftaran'], ['lembaga', 'Pengaturan Lembaga'], ['supabase', 'Database Supabase'], ['log', 'Log Aktivitas'], ['rahasia', 'Kredensial (Super Admin)']];
-    else if (role === 'pengurus_kota') tab = [['pengguna', 'Pengguna & Role'], ['pendaftaran', 'Verifikasi Pendaftaran'], ['lembaga', 'Pengaturan Lembaga'], ['log', 'Log Aktivitas']];
+    if (role === 'super_admin') tab = [['pengguna', 'Pengguna & Role'], ['pendaftaran', 'Verifikasi Pendaftaran'], ['lembaga', 'Pengaturan Lembaga'], ['pintasan', 'Akses Cepat Beranda'], ['supabase', 'Database Supabase'], ['log', 'Log Aktivitas'], ['rahasia', 'Kredensial (Super Admin)']];
+    else if (role === 'pengurus_kota') tab = [['pengguna', 'Pengguna & Role'], ['pendaftaran', 'Verifikasi Pendaftaran'], ['lembaga', 'Pengaturan Lembaga'], ['pintasan', 'Akses Cepat Beranda'], ['log', 'Log Aktivitas']];
     else tab = [['pendaftaran', 'Verifikasi Pendaftaran']];
     return Kom.tabsMenu(aktif, tab);
   }
@@ -259,6 +259,7 @@
         h += tabPengaturan('lembaga');
         h += '<div class="kartu kartu-form"><form id="form-lembaga"><div class="form-grid">' +
           '<label class="bidang lebar"><span>Nama Lembaga</span><input name="nama_lembaga" value="' + esc(info.nama_lembaga || '') + '"/></label>' +
+          '<label class="bidang"><span>Nama singkat (header HP)</span><input name="nama_singkat" value="' + esc(info.nama_singkat || '') + '" placeholder="LPPTKA Tarakan" maxlength="28"/><small class="sub">Kosongkan untuk logo saja di HP. Maks. 28 karakter.</small></label>' +
           '<label class="bidang lebar"><span>Tagline</span><input name="tagline" value="' + esc(info.tagline || '') + '"/></label>' +
           '<label class="bidang"><span>Prefix No. Syahadah</span><input name="prefix_syahadah" value="' + esc(info.prefix_syahadah || '') + '" placeholder="SHD"/></label>' +
           '<label class="bidang"><span>Tahun Ajaran Aktif</span><input name="tahun_ajaran_aktif" value="' + esc(info.tahun_ajaran_aktif || '') + '" placeholder="2026/2027"/></label>' +
@@ -269,9 +270,145 @@
         ctx.on('#form-lembaga', 'submit', function (e, f) {
           e.preventDefault();
           var fd = new FormData(f), data = {};
-          ['nama_lembaga', 'tagline', 'prefix_syahadah', 'tahun_ajaran_aktif', 'notif_wa_aktif', 'notif_email_aktif'].forEach(function (k) { data[k] = fd.get(k) || ''; });
+          ['nama_lembaga', 'nama_singkat', 'tagline', 'prefix_syahadah', 'tahun_ajaran_aktif', 'notif_wa_aktif', 'notif_email_aktif'].forEach(function (k) { data[k] = fd.get(k) || ''; });
           T('pengaturan.lembaga.simpan', { data: data }, { lengkap: true }).then(function () {
             Kom.toast('Pengaturan lembaga tersimpan.'); Kom.segar();
+          }).catch(function (er) { Kom.toast(Kom.errMsg(er), 'galat'); });
+        });
+      });
+    }
+  };
+
+  Halaman.pintasan = {
+    render: function (ctx) {
+      document.body.classList.add('halaman-app'); document.body.classList.remove('halaman-masuk');
+      if (window.innerWidth < 900) document.body.classList.add('sidebar-tutup');
+      return Q('pengaturan.pintasan.info', {}, { paksa: true }).then(function (info) {
+        if (ctx.basi()) return;
+        var state = { role: (info.peran[0] && info.peran[0].id) || 'wali', draft: {} };
+        info.peran.forEach(function (p) {
+          var ids = [];
+          if (info.simpan && info.simpan[p.id] && info.simpan[p.id].length) {
+            info.simpan[p.id].forEach(function (x) { ids.push(x.id); });
+          } else if (info.default && info.default[p.id]) {
+            info.default[p.id].forEach(function (x) { ids.push(x.id); });
+          }
+          state.draft[p.id] = ids;
+        });
+
+        function katalogMap(role) {
+          var m = {};
+          (info.katalog[role] || []).forEach(function (k) { m[k.id] = k; });
+          return m;
+        }
+
+        function gambarUrut(role) {
+          var el = document.getElementById('pintasan-urut');
+          if (!el) return;
+          var ord = state.draft[role] || [];
+          var km = katalogMap(role);
+          var html = '';
+          if (!ord.length) html = '<li class="sub">Belum ada tile. Centang menu di bawah (maks. 8).</li>';
+          ord.forEach(function (id, i) {
+            html += '<li><span>' + (i + 1) + '. ' + esc((km[id] && km[id].label) || id) + '</span>' +
+              '<span class="pintasan-urut-aksi">' +
+              '<button type="button" class="btn-mini" data-up="' + i + '"' + (i === 0 ? ' disabled' : '') + '>↑</button>' +
+              '<button type="button" class="btn-mini" data-down="' + i + '"' + (i >= ord.length - 1 ? ' disabled' : '') + '>↓</button></span></li>';
+          });
+          el.innerHTML = html;
+          el.querySelectorAll('button[data-up]').forEach(function (btn) {
+            btn.onclick = function () {
+              var i = Number(btn.getAttribute('data-up'));
+              var list = state.draft[role];
+              if (i <= 0 || !list) return;
+              var t = list[i - 1]; list[i - 1] = list[i]; list[i] = t;
+              gambarUrut(role);
+              gambarKatalog(role);
+            };
+          });
+          el.querySelectorAll('button[data-down]').forEach(function (btn) {
+            btn.onclick = function () {
+              var i = Number(btn.getAttribute('data-down'));
+              var list = state.draft[role];
+              if (!list || i >= list.length - 1) return;
+              var t = list[i + 1]; list[i + 1] = list[i]; list[i] = t;
+              gambarUrut(role);
+              gambarKatalog(role);
+            };
+          });
+        }
+
+        function gambarKatalog(role) {
+          var el = document.getElementById('pintasan-katalog');
+          if (!el) return;
+          var ord = state.draft[role] || [];
+          var kat = info.katalog[role] || [];
+          var html = '<h4 class="pintasan-kat-judul">Menu yang boleh ditampilkan (RBAC)</h4><div class="pintasan-check-grid">';
+          kat.forEach(function (m) {
+            var on = ord.indexOf(m.id) >= 0;
+            html += '<label class="pintasan-check"><input type="checkbox" data-id="' + esc(m.id) + '"' + (on ? ' checked' : '') + '/>' +
+              '<span>' + esc(m.label) + (m.grup ? ' <small>(' + esc(m.grup) + ')</small>' : '') + '</span></label>';
+          });
+          html += '</div>';
+          el.innerHTML = html;
+          el.querySelectorAll('input[type=checkbox]').forEach(function (cb) {
+            cb.onchange = function () {
+              var id = cb.getAttribute('data-id');
+              var list = state.draft[role] ? state.draft[role].slice() : [];
+              if (cb.checked) {
+                if (list.indexOf(id) >= 0) return;
+                if (list.length >= 8) { cb.checked = false; Kom.toast('Maksimal 8 tile akses cepat.', 'galat'); return; }
+                list.push(id);
+              } else list = list.filter(function (x) { return x !== id; });
+              state.draft[role] = list;
+              gambarUrut(role);
+              gambarKatalog(role);
+            };
+          });
+        }
+
+        function gambar() {
+          var role = state.role;
+          var h = Kom.kepala('Pengaturan & Manajemen Akses', 'Tile Akses cepat di beranda HP/desktop per peran pengguna.');
+          h += tabPengaturan('pintasan');
+          h += '<div class="kartu kartu-form">';
+          h += '<label class="bidang"><span>Peran</span><select id="pintasan-role">';
+          info.peran.forEach(function (p) {
+            h += '<option value="' + esc(p.id) + '"' + (p.id === role ? ' selected' : '') + '>' + esc(p.label) + '</option>';
+          });
+          h += '</select></label>';
+          h += '<h4>Urutan tile</h4><ol id="pintasan-urut" class="pintasan-urut"></ol>';
+          h += '<div id="pintasan-katalog"></div>';
+          h += '<div class="modal-aksi"><button type="button" class="btn btn-abu" id="pintasan-reset">↺ Kembalikan default peran ini</button>';
+          h += '<button type="button" class="btn btn-hijau" id="pintasan-simpan">💾 Simpan semua peran</button></div></div>';
+          ctx.el.innerHTML = h;
+          gambarUrut(role);
+          gambarKatalog(role);
+          var sel = document.getElementById('pintasan-role');
+          if (sel) sel.onchange = function () {
+            state.role = sel.value;
+            gambarUrut(state.role);
+            gambarKatalog(state.role);
+          };
+        }
+
+        gambar();
+
+        ctx.on('#pintasan-reset', 'click', function () {
+          var role = state.role;
+          state.draft[role] = (info.default[role] || []).map(function (x) { return x.id; });
+          gambarUrut(role);
+          gambarKatalog(role);
+        });
+        ctx.on('#pintasan-simpan', 'click', function () {
+          var per = {};
+          info.peran.forEach(function (p) {
+            var ids = state.draft[p.id] || [];
+            if (ids.length) per[p.id] = ids.map(function (id) { return { id: id }; });
+          });
+          T('pengaturan.pintasan.simpan', { data: { per_role: per } }, { lengkap: true }).then(function () {
+            Kom.toast('Akses cepat tersimpan.');
+            Kom.segar();
           }).catch(function (er) { Kom.toast(Kom.errMsg(er), 'galat'); });
         });
       });

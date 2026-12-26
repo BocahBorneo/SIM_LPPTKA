@@ -54,10 +54,16 @@ var Shell = {
     var inisial = (me.nama || 'AD').split(' ').map(function (w) { return w[0]; }).join('').slice(0, 2).toUpperCase();
     var bdg = boot.badge || {};
     var notif = (bdg.notif || 0) + (bdg.verifikasi_mq || 0) + (bdg.pendaftaran || 0);
+    var mobil = window.innerWidth < 900;
+    var namaTopbar = String(brand.nama_singkat || '').trim();
+    if (!namaTopbar && !mobil) namaTopbar = String(brand.nama || 'SIM-LPPTKA').trim();
+    var teksTopbar = namaTopbar
+      ? '<strong class="tb-brand-nama" title="' + esc(brand.nama || '') + '">' + esc(namaTopbar) + '</strong>'
+      : '';
     if (hdr) {
       hdr.innerHTML =
         '<button type="button" id="btn-menu" onclick="Shell.toggle()" aria-label="Menu">☰</button>' +
-        '<div class="topbar-brand">' + Kom.logo('tb-logo-img') + '<strong>' + esc(brand.nama || 'SIM-LPPTKA') + '</strong></div>' +
+        '<div class="topbar-brand">' + Kom.logo('tb-logo-img') + teksTopbar + '</div>' +
         '<div class="topbar-search"><span aria-hidden="true">⌕</span>' +
         '<input type="search" id="cari-global" placeholder="' + esc((boot.ui && boot.ui.cari_placeholder) || 'Cari santri, unit, guru…') + '" autocomplete="off"/></div>' +
         '<span class="pill-ta">' + esc(brand.tahun_ajaran || '2026/2027') + '</span>' +

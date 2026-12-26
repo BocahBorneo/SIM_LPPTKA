@@ -442,7 +442,8 @@ button.kartu-kec.aktif{border-color:var(--emerald);box-shadow:0 0 0 2px rgba(22,
   /* Topbar ringkas: menu + logo + notifikasi */
   #header-app{padding:8px 12px;gap:8px;min-height:56px;padding-top:calc(8px + env(safe-area-inset-top))}
   #btn-menu{display:grid;place-items:center;width:40px;height:40px;padding:0;background:transparent;font-size:1.25rem;flex-shrink:0}
-  .topbar-brand{display:flex;align-items:center;gap:10px;color:#fff;font-family:Poppins,sans-serif;font-size:1.02rem;font-weight:600;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .topbar-brand{display:flex;align-items:center;gap:8px;color:#fff;font-family:Poppins,sans-serif;flex:0 1 auto;min-width:0;max-width:42vw}
+  .topbar-brand .tb-brand-nama{font-size:.95rem;font-weight:600;line-height:1.15;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word;white-space:normal}
   .tb-logo{width:34px;height:34px;border-radius:50%;border:1.5px solid var(--gold);background:rgba(212,160,23,.15);display:grid;place-items:center;font-size:.92rem;flex-shrink:0}
   img.tb-logo-img,.tb-logo-img{width:34px;height:34px;border-radius:50%;border:1.5px solid var(--gold);object-fit:cover;flex-shrink:0;background:#fff}
   .btn-pasang-app{display:inline-flex!important;align-items:center;justify-content:center}
