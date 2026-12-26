@@ -22,11 +22,11 @@ _antre:function(a,p,diam){var self=this;return new Promise(function(ok,gagal){
 		setTimeout(function(){self._kirimAntre(true);},0);
 	}
 });},
-/** Prefetch data inti setelah login / boot — dashboard & referensi dipakai hampir semua menu. */
-prefetchInti:function(segera){var n=new Date();var bln=n.getMonth()+1,thn=n.getFullYear();
-if(window.API)API.hangatkan("login");
-this.prefetch([["ref.data",{}]],true);
-this.prefetch([["dash.data",{bulan:bln,tahun:thn}]],!!segera);},
+/** Prefetch ref.data saja, tertunda — jangan rebut jalur saat dashboard/menu dibuka. */
+prefetchInti:function(){if(window.API)API.hangatkan("login");
+var self=this,tunda=4500;
+setTimeout(function(){if(self.prefetchJeda&&Date.now()<self.prefetchJeda)return;
+var k=self.kunci("ref.data",{});if(!self.c[k]&&!self.inflight[k])self._jaringan("ref.data",{},k,true);},tunda);},
 _kirimAntre:function(prioritas){var self=this,urgensi=!!prioritas;
 	if(!urgensi&&(self._antreUserJalan||(self.antreUser&&self.antreUser.length))){
 	setTimeout(function(){self._kirimAntre(false);},500);return;}

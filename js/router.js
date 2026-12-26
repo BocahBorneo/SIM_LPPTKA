@@ -32,18 +32,22 @@ if(!el)return;
 Router._bersih();el.innerHTML="";
 var ctx={q:q,el:el,seq:seq,basi:function(){return ctx.seq!==Router.seq;},
 on:function(sel,ev,fn){var h=function(e){var t=e.target&&e.target.closest?e.target.closest(sel):null;if(t)fn(e,t);};el.addEventListener(ev,h);Router._pembersih.push(function(){el.removeEventListener(ev,h);});}};
-var sk=null,muatKuat=null,adaCache=false,adaSebagian=false;if(!diam){try{var m=d.muat?d.muat(q):[];
-if(m&&m.length){var nAda=0;m.forEach(function(x){if(Data.ada(x[0],x[1]))nAda++;});
+var sk=null,muatKuat=null,adaCache=false,adaSebagian=false,m=[];if(!diam){try{m=d.muat?d.muat(q):[];
+if(m.length){var nAda=0;m.forEach(function(x){if(Data.ada(x[0],x[1]||{}))nAda++;});
 adaCache=nAda===m.length;adaSebagian=nAda>0;muatKuat=Promise.all(m.map(function(x){return Q(x[0],x[1]||{});}));}
-}catch(e){}
-	if(!adaCache)sk=setTimeout(function(){if(ctx.seq===Router.seq)el.innerHTML='<div class="skeleton"></div>';},adaSebagian?0:120);}
-	function isiMuat(vals){if(m&&m.length)ctx.muat={spes:m,hasil:vals};}
+}catch(e){m=[];}
+	function nilaiCache(sp){if(!sp||!sp.length)return null;var out=sp.map(function(x){var e=Data.c[Data.kunci(x[0],x[1]||{})];return e?e.d:undefined;});return out.some(function(v){return v===undefined;})?null:out;}
+	function isiMuat(vals){if(m.length)ctx.muat={spes:m,hasil:vals};}
 	function jalankanRender(){window.__muatCtx=ctx;return Promise.resolve(d.render?d.render(ctx):null).finally(function(){if(window.__muatCtx===ctx)window.__muatCtx=null;});}
 	function selesaiRender(er){if(sk)clearTimeout(sk);if(ctx.basi())return;if(er)el.innerHTML='<div class="kartu"><p class="galat">'+esc((er&&er.message)||er)+'</p></div>';}
+	var basi=nilaiCache(m);
+	if(basi&&!adaCache){isiMuat(basi);jalankanRender().catch(function(er){if(!ctx.basi())el.innerHTML='<div class="kartu"><p class="galat">'+esc((er&&er.message)||er)+'</p></div>';});}
+	if(!adaCache&&!basi)sk=setTimeout(function(){if(ctx.seq===Router.seq)el.innerHTML='<div class="skeleton"></div>';},adaSebagian?0:120);
 	if(adaCache){
 	isiMuat(m.map(function(x){return Data.c[Data.kunci(x[0],x[1]||{})].d;}));
 	jalankanRender().then(function(){selesaiRender();}).catch(function(er){selesaiRender(er);});
-	}else{
+	}else if(muatKuat){
 	Promise.resolve(muatKuat).then(function(vals){isiMuat(vals);return jalankanRender();}).then(function(){selesaiRender();}).catch(function(er){selesaiRender(er);});
+	}else if(!basi){jalankanRender().then(function(){selesaiRender();}).catch(function(er){selesaiRender(er);});}
 	}}};
 Halaman._placeholder={render:function(ctx){ctx.el.innerHTML='<div class="hal-header"><h1>Modul</h1><div class="hal-divider"></div><p class="sub">Halaman belum tersedia.</p></div><div class="kartu"><p>Menu ini belum memiliki tampilan. Silakan hubungi admin bila menu ini seharusnya aktif.</p></div>';}};

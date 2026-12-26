@@ -5,7 +5,7 @@ simpan:function(token,me){this.simpanToken(token);this.uid=(me&&me.email)||"user
 me:function(){try{return JSON.parse(sessionStorage.getItem("me_sim")||"null");}catch(e){return null;}},
 bootTersimpan:function(){try{return JSON.parse(sessionStorage.getItem("boot_"+this.uid)||"null");}catch(e){return null;}},
 terapkanBoot:function(b){this.boot=b;try{sessionStorage.setItem("boot_"+this.uid,JSON.stringify(b));}catch(e){}if(window.Shell)Shell.gambar(b);},
-muatBoot:function(){return Q("auth.boot",{}).then(function(b){Sesi.terapkanBoot(b);if(window.Data)Data.prefetchInti(false);return b;});},
+muatBoot:function(){return Q("auth.boot",{}).then(function(b){Sesi.terapkanBoot(b);if(window.Data)Data.prefetchInti();return b;});},
 bukaLayarApp:function(){document.body.classList.add("halaman-app");document.body.classList.remove("halaman-masuk");},
 masukGoogle:function(idToken){Data.hapusSemua();
 return T("auth.login",{id_token:idToken},{lengkap:true}).then(function(res){
