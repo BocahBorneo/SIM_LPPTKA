@@ -11,13 +11,11 @@ masukGoogle:function(idToken){Data.hapusSemua();
 return T("auth.login",{id_token:idToken},{lengkap:true}).then(function(res){
 Sesi.simpan(res.data.token,res.data.me);
 Sesi.bukaLayarApp();
-Sesi.muatBoot().catch(function(){});
-return res.data;});},
+return Sesi.muatBoot().then(function(){return res.data;});});},
 masukDarurat:function(payload){
 return T("auth.login",payload,{lengkap:true}).then(function(res){
 Sesi.simpan(res.data.token,res.data.me);
 Sesi.bukaLayarApp();
-Sesi.muatBoot().catch(function(){});
-return res.data;});},
+return Sesi.muatBoot().then(function(){return res.data;});});},
 berakhir:function(msg){try{sessionStorage.removeItem("token_sim");sessionStorage.removeItem("me_sim");sessionStorage.removeItem("boot_"+this.uid);}catch(e){}
 Data.hapusSemua();location.hash="#/masuk";if(msg)alert(msg);}};

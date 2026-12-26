@@ -13,9 +13,13 @@ if(ep!==self.epoch&&latar)return d;var lama=self.c[k];self.c[k]={d:d,t:Date.now(
 if(latar&&lama&&lama.h!==hashData(d)&&self.dipakai[k]&&window.Router)Router.segarkanDiam();return d;},
 function(er){delete self.inflight[k];if(latar)return null;throw er;});this.inflight[k]=pr;return pr;},
 /** Batalkan antre prioritas saat pindah menu — stop antre panjang dari klik cepat. */
-navigasiBaru:function(){this.navSeq=(this.navSeq||0)+1;var self=this,antre=this.antreUser;this.antreUser=null;
+navigasiBaru:function(){this.navSeq=(this.navSeq||0)+1;var self=this,antre=this.antreUser,sisa=[];
+	this.antreUser=null;
 	if(!antre||!antre.length)return;
-	antre.forEach(function(it){var e=self.c[self.kunci(it.a,it.p||{})];if(e)it.ok(e.d);else it.gagal(new ApiError("BATAL","Dibatalkan"));});},
+	antre.forEach(function(it){
+	if(it.a==="auth.boot"){sisa.push(it);return;}
+	var e=self.c[self.kunci(it.a,it.p||{})];if(e)it.ok(e.d);else it.gagal(new ApiError("BATAL","Dibatalkan"));});
+	if(sisa.length){self.antreUser=sisa;setTimeout(function(){self._kirimAntre(true);},0);}},
 _antre:function(a,p,diam){var self=this;return new Promise(function(ok,gagal){
 	var it={a:a,p:p,ok:ok,gagal:gagal,diam:!!diam,navSeq:diam?0:self.navSeq};
 	if(diam){

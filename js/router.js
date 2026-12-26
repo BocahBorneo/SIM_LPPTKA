@@ -24,6 +24,8 @@ if(window.Data){Data.navigasiBaru();if(id!=="masuk"&&id!=="verifikasi"&&id!=="be
 var token=Sesi.muatToken();if(!token&&id!=="masuk"&&id!=="verifikasi"&&id!=="beranda"){location.hash="#/masuk";return;}
 if(token&&id==="masuk"){location.hash="#/dashboard";return;}
 if(token&&id!=="verifikasi"&&id!=="beranda"&&window.Sesi)Sesi.bukaLayarApp();
+if(token&&id!=="masuk"&&id!=="verifikasi"&&id!=="beranda"&&window.Sesi&&Sesi.boot&&window.Shell){
+	var sb=document.getElementById("sidebar");if(sb&&!sb.querySelector(".sb-nav"))Shell.gambar(Sesi.boot);}
 if(token&&id!=="masuk"&&id!=="verifikasi"&&id!=="beranda"&&window.Shell&&Shell._aktif)Shell._aktif();
 var d=Halaman[id]||Halaman._placeholder;Router.HST[id]=Router.HST[id]||{};
 Router._render(id,Object.assign({},Router.HST[id],Router._queryHash(raw)),false);},

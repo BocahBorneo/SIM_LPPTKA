@@ -224,6 +224,7 @@ function suksesLogin() {
   if (st) st.textContent = '';
   var panel = document.getElementById('akses-ditolak');
   if (panel) panel.hidden = true;
+  if (window.Sesi && Sesi.boot && window.Shell) Shell.gambar(Sesi.boot);
   location.hash = '#/dashboard';
   if (window.Router && Router._route) Router._route();
 }
