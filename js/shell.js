@@ -104,34 +104,40 @@ var Shell = {
       var gm = menu.filter(function (x) { return x.id === gid; })[0];
       if (gm) antreMuat(gm.anak && gm.anak[0] ? gm.anak[0].id : gm.id);
     });
-    /* Gelombang 1 — menu utama segera (dipakai paling sering). */
+    var punyaRef = prefetch.some(function (x) { return x[0] === 'ref.data'; });
+    if (!punyaRef) prefetch.push(['ref.data', {}]);
+    /* Gelombang 1 — hanya menu populer; prioritas antrean (bukan prefetch massal semua tab). */
     if (prefetch.length && window.Data) Data.prefetch(prefetch, true);
 
-    /* Gelombang 2 — semua menu lain (induk + anak) di-prefetch bertahap saat peramban senggang
-       → buka menu berikutnya tinggal baca cache (0 panggilan). Payload sama dengan muat(). */
+    /* Gelombang 2 — ringan: hanya submenu pertama tiap grup (sisanya: hover/touch di router). */
     (function () {
-      var daftar = [], kunci = {}, unik = [];
+      var kunci = {}, unik = [];
       menu.forEach(function (m) {
-        var ids = [m.id].concat((m.anak || []).map(function (a) { return a.id; }));
-        ids.forEach(function (hid) {
-          var H = Halaman[hid];
-          if (!H || !H.muat) return;
-          try { daftar = daftar.concat(H.muat({})); } catch (e) {}
-        });
-      });
-      daftar.forEach(function (x) {
-        var kk = x[0] + '|' + JSON.stringify(x[1] || {});
-        if (kunci[kk]) return; kunci[kk] = 1; unik.push(x);
+        var hid = (m.anak && m.anak[0]) ? m.anak[0].id : m.id;
+        var H = Halaman[hid];
+        if (!H || !H.muat) return;
+        try {
+          H.muat({}).forEach(function (x) {
+            if (x[0] === 'ref.data') return;
+            var kk = x[0] + '|' + JSON.stringify(x[1] || {});
+            if (kunci[kk]) return;
+            kunci[kk] = 1;
+            unik.push(x);
+          });
+        } catch (e) {}
       });
       var i = 0;
       function potong() {
         if (i >= unik.length || !window.Data) return;
-        /* Prefetch di latar — jangan banjiri GAS bersamaan dengan menu pertama yang dibuka user. */
-        Data.prefetch(unik.slice(i, i + 4), false);
-        i += 4;
-        if (i < unik.length) { if (window.requestIdleCallback) requestIdleCallback(potong, { timeout: 3500 }); else setTimeout(potong, 700); }
+        Data.prefetch(unik.slice(i, i + 3), false);
+        i += 3;
+        if (i < unik.length) { if (window.requestIdleCallback) requestIdleCallback(potong, { timeout: 6000 }); else setTimeout(potong, 1400); }
       }
-      if (window.requestIdleCallback) requestIdleCallback(potong, { timeout: 1800 }); else setTimeout(potong, 400);
+      var mulai = function () {
+        if (window.requestIdleCallback) requestIdleCallback(potong, { timeout: 5000 });
+        else setTimeout(potong, 900);
+      };
+      setTimeout(mulai, 3200);
     })();
   },
 
