@@ -1,7 +1,7 @@
 /** Munaqosah santri — ujian kelulusan tahunan tim munaqish tingkat kota */
 (function () {
   function tab(aktif) {
-    return Kom.tabsMenu(aktif, [['mq-daftar', 'Pendaftaran'], ['mq-jadwal', 'Plot Penguji'], ['mq-nilai', 'Input Nilai']]);
+    return Kom.tabsMenu(aktif, [['mq-daftar', 'Pendaftaran'], ['mq-plot', 'Plot Peserta'], ['mq-jadwal', 'Jadwal & Penguji'], ['mq-nilai', 'Input Nilai']]);
   }
   function alur(status) {
     var tahap = ['Diajukan', 'Divalidasi', 'Dijadwalkan', 'Dinilai', 'Lulus', 'Wisuda'];
@@ -35,12 +35,13 @@
       var st = { q: '', hal: 1, kec: '' };
       if (me.role === 'supervisi_kec' && me.id_kecamatan) st.kec = String(me.id_kecamatan);
       var bolehTambah = ['super_admin', 'pengurus_kota', 'supervisi_kec', 'kepala_unit', 'admin_unit', 'munaqish'].indexOf(me.role) >= 0;
+      var bolehValidasi = ['super_admin', 'pengurus_kota', 'supervisi_kec'].indexOf(me.role) >= 0;
       function muat(paksa) {
         var pay = { q: st.q, hal: st.hal, ukuran: 25, id_kecamatan: st.kec };
         return Promise.all([Q('mq.daftar', pay, paksa ? { paksa: true } : undefined), Q('ref.data', {})]).then(function (r) {
           if (ctx.basi()) return;
           Kom.ref = Object.assign({}, r[1] || {}, { santri: (r[1] || {}).santri || [] });
-          gambar(r[0], r[1], r[2]);
+          gambar(r[0], r[1]);
         }).catch(function (er) { if (!ctx.basi()) Kom.toast(Kom.errMsg(er), 'galat'); });
       }
       function opsiKec() {
@@ -59,7 +60,8 @@
         h += '<div class="toolbar"><div class="toolbar-cari"><span>⌕</span><input id="mq-cari" type="search" placeholder="Cari santri / NIS / unit / no. registrasi…" value="' + esc(st.q) + '"/></div>' +
           '<select id="mq-kec" class="filter-pilih"' + (me.role === 'supervisi_kec' ? ' disabled title="Cakupan kecamatan Anda"' : '') + '>' + opsiKec() + '</select></div>';
         function aksiBaris(r, i) {
-          return (bolehNilaiMq && (r.status === 'Dinilai' || r.status === 'Divalidasi') ? '<button type="button" class="btn btn-kecil btn-hijau" data-nilai="' + i + '">Nilai</button> ' : '') +
+          return (bolehValidasi && r.status === 'Diajukan' ? '<button type="button" class="btn btn-kecil btn-hijau" data-validasi="' + i + '">Validasi</button> <button type="button" class="btn btn-kecil btn-merah" data-tolak="' + i + '">Tolak</button> ' : '') +
+            (bolehNilaiMq && (r.status === 'Dinilai' || r.status === 'Divalidasi') ? '<button type="button" class="btn btn-kecil btn-hijau" data-nilai="' + i + '">Nilai</button> ' : '') +
             (bolehNilaiMq && r.status === 'Dinilai' ? '<button type="button" class="btn btn-kecil btn-hijau" data-lulus="' + i + '">Lulus</button> ' : '') +
             (r.status === 'Lulus' ? '<button type="button" class="btn btn-kecil btn-ghost" data-wisuda="' + i + '">Wisuda</button> ' : '') +
             '<button type="button" class="btn btn-kecil btn-ghost" data-detail="' + i + '">Detail</button>';
@@ -113,6 +115,16 @@
           var r = rows[Number(t.getAttribute('data-nilai'))];
           bukaNilai(r);
         });
+        function validasiMq(r, tolak) {
+          var pesan = tolak ? 'Tolak pengajuan ' + r.nama_santri + '?' : 'Validasi pengajuan ' + r.nama_santri + ' (siap di-plot ke jadwal)?';
+          if (!confirm(pesan)) return;
+          T('mq.daftar.validasi', { id_pendaftaran: r.id_pendaftaran, tolak: !!tolak }, { lengkap: true }).then(function () {
+            Kom.toast(tolak ? 'Pengajuan ditolak.' : 'Pengajuan divalidasi kecamatan.');
+            Kom.segar(); muat(true);
+          }).catch(function (er) { Kom.toast(Kom.errMsg(er), 'galat'); });
+        }
+        ctx.on('[data-validasi]', 'click', function (e, t) { validasiMq(rows[Number(t.getAttribute('data-validasi'))], false); });
+        ctx.on('[data-tolak]', 'click', function (e, t) { validasiMq(rows[Number(t.getAttribute('data-tolak'))], true); });
         ctx.on('[data-detail]', 'click', function (e, t) {
           var r = rows[Number(t.getAttribute('data-detail'))];
           Kom.modal({ judul: 'Detail Pengajuan ' + (r.no_registrasi || ''), labelOk: 'Tutup', isi:
@@ -151,7 +163,98 @@
     }
   };
 
-  /* ============== PLOT PENGUJI (JADWAL) ============== */
+  /* ============== PLOT PESERTA ============== */
+  Halaman['mq-plot'] = {
+    muat: function () {
+      return [
+        ['mq.plot', { hal: 1, ukuran: 30 }],
+        ['mq.daftar', Kom.payKecAwal({ q: '', hal: 1, ukuran: 80, status: 'Divalidasi' })],
+        ['mq.jadwal', { hal: 1, ukuran: 40 }],
+        ['ref.data', {}]
+      ];
+    },
+    render: function (ctx) {
+      document.body.classList.add('halaman-app'); document.body.classList.remove('halaman-masuk');
+      var me = Sesi.me() || {};
+      var bolehPlot = ['super_admin', 'pengurus_kota', 'supervisi_kec'].indexOf(me.role) >= 0;
+      var plotRows = [];
+      var pendRows = [];
+      var jadwalRows = [];
+      function muat(paksa) {
+        return Promise.all([
+          Q('mq.plot', { hal: 1, ukuran: 40 }, paksa ? { paksa: true } : undefined),
+          Q('mq.daftar', Kom.payKecAwal({ q: '', hal: 1, ukuran: 120 }), paksa ? { paksa: true } : undefined),
+          Q('mq.jadwal', { hal: 1, ukuran: 50 }, paksa ? { paksa: true } : undefined),
+          Q('ref.data', {})
+        ]).then(function (r) {
+          if (ctx.basi()) return;
+          Kom.ref = r[3];
+          plotRows = r[0].baris || [];
+          pendRows = (r[1].baris || []).filter(function (p) {
+            return ['Divalidasi', 'Diajukan'].indexOf(p.status || '') >= 0;
+          });
+          jadwalRows = (r[2].baris || []).filter(function (j) { return (j.status || 'Aktif') === 'Aktif'; });
+          gambar();
+        });
+      }
+      function gambar() {
+        var h = Kom.kepala('Plot Peserta Munaqosah', 'Petakan peserta yang sudah divalidasi ke jadwal, ruang, dan urutan antrean ujian.', '',
+          bolehPlot ? '<button type="button" class="btn btn-hijau" id="btn-plot-baru">+ Plot Peserta</button>' : '');
+        h += tab('mq-plot');
+        h += '<div class="kartu"><div class="kartu-kepala"><h3>Daftar plot</h3><p class="meta">Setelah plot, status pengajuan menjadi «Dijadwalkan».</p></div>';
+        h += '<div class="table-wrap"><table class="tabel"><thead><tr><th>Santri</th><th>Registrasi</th><th>Jadwal</th><th>Ruang</th><th>Urutan</th><th>Penguji</th><th>Status</th></tr></thead><tbody>';
+        if (!plotRows.length) h += '<tr><td colspan="7" class="kosong">Belum ada peserta ter-plot.</td></tr>';
+        plotRows.forEach(function (r) {
+          h += '<tr><td><strong>' + esc(r.nama_santri || '-') + '</strong><br><small>' + esc(r.nama_unit || '') + '</small></td>' +
+            '<td>' + esc(r.no_registrasi || '-') + '</td>' +
+            '<td>' + Kom.tgl(r.tanggal_jadwal) + ' ' + esc(r.jam_jadwal || '') + '<br><small>' + esc(r.lokasi || '') + '</small></td>' +
+            '<td>' + esc(r.ruang || '—') + '</td><td>' + esc(r.urutan || '—') + '</td>' +
+            '<td>' + esc(r.nama_munaqish || '—') + '</td><td>' + Kom.status(r.status || 'Terjadwal') + '</td></tr>';
+        });
+        h += '</tbody></table></div></div>';
+        ctx.el.innerHTML = h;
+        ctx.on('#btn-plot-baru', 'click', function () { bukaPlot(); });
+      }
+      function bukaPlot() {
+        if (!jadwalRows.length) return Kom.toast('Buat jadwal penguji terlebih dahulu di tab Jadwal & Penguji.', 'galat');
+        var opsiPend = pendRows.filter(function (p) { return p.status === 'Divalidasi'; });
+        if (!opsiPend.length) return Kom.toast('Tidak ada peserta berstatus Divalidasi. Validasi di tab Pendaftaran dulu.', 'galat');
+        var isi = '<div class="form-grid">' +
+          '<label class="bidang lebar"><span>Peserta (divalidasi)</span><select name="id_pendaftaran" required>' +
+          opsiPend.map(function (p) {
+            return '<option value="' + esc(p.id_pendaftaran) + '">' + esc((p.nama_santri || '-') + ' · ' + (p.no_registrasi || '')) + '</option>';
+          }).join('') + '</select></label>' +
+          '<label class="bidang lebar"><span>Jadwal ujian</span><select name="id_jadwal" required>' +
+          jadwalRows.map(function (j) {
+            return '<option value="' + esc(j.id_jadwal) + '">' + esc(Kom.tgl(j.tanggal) + ' ' + (j.jam || '') + ' · ' + (j.lokasi || j.tingkat || '')) + '</option>';
+          }).join('') + '</select></label>' +
+          '<label class="bidang"><span>Ruang</span><input name="ruang" placeholder="A / 1 / Hall"/></label>' +
+          '<label class="bidang"><span>Urutan</span><input name="urutan" type="number" min="1" value="1"/></label>' +
+          '<label class="bidang lebar"><span>Penguji (opsional)</span><select name="id_munaqish"><option value="">— Ikut jadwal —</option>' +
+          Kom.opsiSdm(Kom.ref).map(function (o) { return '<option value="' + esc(o.v) + '">' + esc(o.t) + '</option>'; }).join('') +
+          '</select></label></div>';
+        Kom.modal({
+          judul: 'Plot ke jadwal', isi: isi, labelOk: 'Simpan plot',
+          onOk: function (form, mk) {
+            var fd = new FormData(form);
+            var data = {
+              id_pendaftaran: fd.get('id_pendaftaran'),
+              id_jadwal: fd.get('id_jadwal'),
+              ruang: fd.get('ruang') || '',
+              urutan: fd.get('urutan') || '',
+              id_munaqish: fd.get('id_munaqish') || ''
+            };
+            T('mq.plot.simpan', { data: data }, { lengkap: true }).then(function () {
+              mk.tutup(); Kom.toast('Peserta ter-plot ke jadwal.'); Kom.segar(); muat(true);
+            }).catch(function (er) { mk.galat(Kom.errMsg(er)); });
+          }
+        });
+      }
+      return muat(false);
+    }
+  };
+
+  /* ============== JADWAL PENGUJI ============== */
   Kom.crud({
     id: 'mq-jadwal', judul: 'Munaqosah Santri', namaItem: 'Jadwal Penguji', cari: 'Cari lokasi / penguji…', tambah: 'Tambah Jadwal',
     sub: 'Penjadwalan tim munaqish kota dan lokasi ujian.', aksi: 'mq.jadwal', simpan: 'mq.jadwal.simpan',
