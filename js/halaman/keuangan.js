@@ -4,7 +4,7 @@
   window.NAMA_BULAN = NAMA_BULAN;
 
   function tab(aktif) {
-    var daftar = [['iuran', 'Iuran Santri'], ['keu-ibu', 'IBU (Kartu Kontrol)'], ['keu-spu', 'Iuran SPU'], ['keu-bkprmi', 'Infaq BKPRMI'], ['setoran', 'Setoran Lembaga'], ['bku', 'Buku Kas Umum']];
+    var daftar = [['iuran', 'Iuran Santri'], ['keu-ibu', 'IBU (Kartu Kontrol)'], ['keu-spu', 'Infaq konsumsi SPU'], ['keu-bkprmi', 'Infaq BKPRMI'], ['setoran', 'Setoran Lembaga'], ['bku', 'Buku Kas Umum']];
     var tabs = Kom.tabsMenu(aktif, daftar);
     return tabs ? '<div class="tab-pil-kartu">' + tabs.replace('tab-pill', 'tab-pill tab-pill-dalam') + '</div>' : '';
   }
@@ -384,7 +384,7 @@
       }
       function gambar(daftar) {
         var rows = (daftar && daftar.baris) || [];
-        var h = Kom.kepala('Iuran SPU', 'Silaturahim pembinaan unit: hadir × Rp ' + Kom.rp(tarif.spu_per_guru) + ' per guru.', '', '');
+        var h = Kom.kepala('Infaq konsumsi SPU', 'Silaturahim pembinaan unit: hadir × Rp ' + Kom.rp(tarif.spu_per_guru) + ' per guru.', '', '');
         h += tab('keu-spu');
         h += '<div class="kartu"><div class="kartu-kepala"><h3>Hitung dari agenda pembinaan</h3></div>';
         h += '<label class="bidang lebar"><span>Pilih agenda</span><select id="spu-agenda"><option value="">— Pilih —</option>' +

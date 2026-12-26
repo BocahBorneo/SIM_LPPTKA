@@ -48,7 +48,7 @@
           h += '</div><p class="meta">Indikator kelengkapan dokumen dihitung otomatis dari menu Kelengkapan Unit.</p></div>';
         }
 
-        h += '<motion.web class="table-wrap"><table class="tabel"><thead><tr><th>Unit</th><th>Kecamatan</th><th>Skor</th><th>Indikator</th></tr></thead><tbody>';
+        h += '<div class="table-wrap"><table class="tabel"><thead><tr><th>Unit</th><th>Kecamatan</th><th>Skor</th><th>Indikator</th></tr></thead><tbody>';
         if (!baris.length) {
           h += '<tr><td colspan="4" class="kosong">Belum ada data</td></tr>';
         } else {
