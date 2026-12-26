@@ -36,12 +36,11 @@ var sk=null,muatKuat=null,adaCache=false,adaSebagian=false;if(!diam){try{var m=d
 if(m&&m.length){var nAda=0;m.forEach(function(x){if(Data.ada(x[0],x[1]))nAda++;});
 adaCache=nAda===m.length;adaSebagian=nAda>0;muatKuat=Promise.all(m.map(function(x){return Q(x[0],x[1]||{});}));}
 }catch(e){}
-if(!adaCache&&!adaSebagian)sk=setTimeout(function(){if(ctx.seq===Router.seq)el.innerHTML='<div class="skeleton"></div>';},120);}
-function selesaiRender(er){if(sk)clearTimeout(sk);if(ctx.basi())return;if(er)el.innerHTML='<div class="kartu"><p class="galat">'+esc((er&&er.message)||er)+'</p></div>';}
-if(adaCache||adaSebagian){
-Promise.resolve(d.render?d.render(ctx):null).then(function(){selesaiRender();}).catch(function(er){selesaiRender(er);});
-if(muatKuat)muatKuat.catch(function(){});
-}else{
-Promise.resolve(muatKuat).then(function(){return d.render?d.render(ctx):Promise.resolve();}).then(function(){selesaiRender();}).catch(function(er){selesaiRender(er);});
-}}};
+	if(!adaCache)sk=setTimeout(function(){if(ctx.seq===Router.seq)el.innerHTML='<div class="skeleton"></div>';},adaSebagian?0:120);}
+	function selesaiRender(er){if(sk)clearTimeout(sk);if(ctx.basi())return;if(er)el.innerHTML='<div class="kartu"><p class="galat">'+esc((er&&er.message)||er)+'</p></div>';}
+	if(adaCache){
+	Promise.resolve(d.render?d.render(ctx):null).then(function(){selesaiRender();}).catch(function(er){selesaiRender(er);});
+	}else{
+	Promise.resolve(muatKuat).then(function(){return d.render?d.render(ctx):Promise.resolve();}).then(function(){selesaiRender();}).catch(function(er){selesaiRender(er);});
+	}}};
 Halaman._placeholder={render:function(ctx){ctx.el.innerHTML='<div class="hal-header"><h1>Modul</h1><div class="hal-divider"></div><p class="sub">Halaman belum tersedia.</p></div><div class="kartu"><p>Menu ini belum memiliki tampilan. Silakan hubungi admin bila menu ini seharusnya aktif.</p></div>';}};

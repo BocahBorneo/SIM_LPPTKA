@@ -107,7 +107,10 @@ var Shell = {
     var punyaRef = prefetch.some(function (x) { return x[0] === 'ref.data'; });
     if (!punyaRef) prefetch.push(['ref.data', {}]);
     /* Gelombang 1 — hanya menu populer; prioritas antrean (bukan prefetch massal semua tab). */
-    if (prefetch.length && window.Data) Data.prefetch(prefetch, true);
+    /* Tunda gelombang 1 — klik menu tidak menunggu antrean prefetch dashboard/modul. */
+    if (prefetch.length && window.Data) {
+      setTimeout(function () { Data.prefetch(prefetch, false); }, 1800);
+    }
 
     /* Gelombang 2 — ringan: hanya submenu pertama tiap grup (sisanya: hover/touch di router). */
     (function () {
