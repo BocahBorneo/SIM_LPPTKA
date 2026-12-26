@@ -17,6 +17,20 @@
     var m = { syahadah: 'Syahadah Guru', pembinaan: 'Pembinaan & Diklat', pelatihan: 'Pelatihan Paket A/B', event: 'Event', munaqosah: 'Munaqosah' };
     return m[j] || j || '-';
   }
+  function muatQrKegiatan_(el, teks) {
+    if (!el || !teks) return;
+    if (typeof pastikanQr !== 'function') { el.textContent = String(teks); return; }
+    pastikanQr().then(function (QR) {
+      try {
+        el.innerHTML = '';
+        var qr = QR(0, 'M');
+        qr.addData(String(teks));
+        qr.make();
+        el.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 1, scalable: true });
+      } catch (e) { el.textContent = String(teks); }
+    }).catch(function () { el.textContent = String(teks); });
+  }
+
   function metaAsal(r) {
     var u = (r.nomor_unit ? '[' + r.nomor_unit + '] ' : '') + (r.nama_unit || '');
     return (u.trim() + (r.nama_kecamatan ? ' • ' + r.nama_kecamatan : '')).trim();
@@ -244,7 +258,8 @@
       var q = ctx.q || {};
       var jk = String(q.jk || ''), idKeg = String(q.id || '');
       if (jk && idKeg && JENIS_SHA.indexOf(jk) < 0) { jk = ''; idKeg = ''; }
-      if (jk && idKeg) return renderPresensi(ctx, jk, idKeg);
+      var modeMandiri = String(q.mode || '') === 'mandiri';
+      if (jk && idKeg) return renderPresensi(ctx, jk, idKeg, modeMandiri);
       return renderDaftar(ctx);
     }
   };
@@ -285,8 +300,12 @@
         h += '<tr><td><strong>' + esc(k.judul || '-') + '</strong>' + (k.keterangan ? '<br><small class="meta">' + esc(k.keterangan) + '</small>' : '') + '</td>' +
           '<td>' + Kom.badge(k.label_jenis || namaJenis(k.jenis_kegiatan), 'biru') + '</td>' +
           '<td>' + esc(tgl || '-') + '</td><td>' + esc(k.lokasi || '-') + '</td>' +
-          '<td><span class="badge-pill hijau">Hadir ' + (k.hadir || 0) + '</span> <span class="badge-pill biru">Izin ' + (k.izin || 0) + '</span> <span class="badge-pill amber">Sakit ' + (k.sakit || 0) + '</span></td>' +
-          '<td class="kolom-aksi"><a class="btn btn-kecil btn-hijau" href="#/presensi-kegiatan?jk=' + encodeURIComponent(k.jenis_kegiatan) + '&id=' + encodeURIComponent(k.id_kegiatan) + '">Buka Presensi</a></td></tr>';
+          '<td><span class="badge-pill hijau">Hadir ' + (k.hadir || 0) + '</span> <span class="badge-pill biru">Izin ' + (k.izin || 0) + '</span> <span class="badge-pill amber">Sakit ' + (k.sakit || 0) + '</span></td>';
+        var aksi = '';
+        if (k.boleh_kelola) aksi += '<a class="btn btn-kecil btn-hijau" href="#/presensi-kegiatan?jk=' + encodeURIComponent(k.jenis_kegiatan) + '&id=' + encodeURIComponent(k.id_kegiatan) + '">Kelola</a> ';
+        if (k.boleh_mandiri) aksi += '<a class="btn btn-kecil btn-ghost" href="#/presensi-kegiatan?jk=' + encodeURIComponent(k.jenis_kegiatan) + '&id=' + encodeURIComponent(k.id_kegiatan) + '&mode=mandiri">Absen mandiri</a>';
+        if (!aksi) aksi = '<span class="meta">—</span>';
+        h += '<td class="kolom-aksi">' + aksi + '</td></tr>';
       });
       h += '</tbody></table></div></div>';
       ctx.el.innerHTML = h;
@@ -297,8 +316,87 @@
     return muat(false);
   }
 
+
+  function renderMandiri(ctx, jk, idKeg, data) {
+    var m = (data && data.mandiri) || {};
+    var me = Sesi.me() || {};
+    var pemindaiKeg = null;
+    function absenPayload(extra) {
+      var pay = Object.assign({ jenis_kegiatan: jk, id_kegiatan: idKeg }, extra || {});
+      return pay;
+    }
+    function setelahMandiri(r) {
+      r = r || {};
+      Kom.toast((r.nama || 'Anda') + (r.ganda ? ' sudah tercatat hadir.' : ' — kehadiran tercatat.'), r.ganda ? 'info' : 'sukses');
+      notifQr_({ jenis: r.ganda ? 'info' : 'sukses', label: r.ganda ? 'Sudah hadir' : 'Kehadiran tercatat', nama: r.nama || me.nama || 'Peserta', status: 'Hadir' });
+    }
+    function kirimMandiri(pay) {
+      return T('presensi.mandiri', pay, { lengkap: true }).then(function (res) {
+        var d = (res && res.data) ? res.data : (res || {});
+        return setelahMandiri(d);
+      }).catch(function (er) { Kom.toast(Kom.errMsg(er), 'galat'); notifQr_({ jenis: 'galat', label: 'Gagal absen', nama: Kom.errMsg(er) }); });
+    }
+    function bangunMandiri() {
+      var keg = (data && data.kegiatan) || {};
+      var h = Kom.kepala('Absen Mandiri', (keg.judul || 'Kegiatan'), '',
+        '<a class="btn btn-ghost" href="#/presensi-kegiatan">‹ Daftar</a>');
+      h += '<div class="kartu pk-mandiri"><div class="kartu-kepala"><div><h3>' + esc(keg.judul || '-') + '</h3>' +
+        '<p class="meta">' + esc([Kom.tgl(keg.tanggal || ''), keg.waktu || '', keg.lokasi || ''].filter(Boolean).join(' • ')) + '</p></div></div>';
+      h += '<p class="meta">Peserta <strong>tidak</strong> membuka mode petugas. Pindai <strong>QR kegiatan</strong> yang dibagikan panitia atau gunakan GPS di lokasi kegiatan.</p>';
+      if (m.izin_qr) {
+        h += '<div class="kartu pk-scan no-print"><h4>Pindai QR Kegiatan</h4><p class="meta">Arahkan kamera ke QR yang ditampilkan panitia (bukan QR kartu identitas).</p>' +
+          '<div class="pk-kamera"><video id="pk-keg-video" class="pk-video" muted playsinline></video><canvas id="pk-keg-canvas" hidden></canvas>' +
+          '<div class="pk-kamera-bawah"><div id="pk-keg-status" class="pk-scan-status meta">Kamera belum aktif.</div></div></div>' +
+          '<div class="toolbar-kanan"><button type="button" class="btn btn-hijau" id="pk-keg-mulai">▣ Mulai Pindai QR Kegiatan</button>' +
+          '<button type="button" class="btn btn-ghost" id="pk-keg-stop" hidden>■ Hentikan</button></div></div>' +
+          '<div class="pk-manual"><label class="bidang" style="flex:1"><span>Atau tempel kode QR kegiatan</span>' +
+          '<input id="pk-keg-kode" type="text" placeholder="LPPTKA:KEG:pembinaan:…"/></label>' +
+          '<button type="button" class="btn btn-hijau" id="pk-keg-kirim">Kirim</button></div></div>';
+      }
+      if (m.izin_lokasi) {
+        h += '<div class="kartu"><h4>Absen dengan Lokasi</h4><p class="meta">Radius diizinkan: <strong>' + (m.radius_m || 150) + ' m</strong> dari titik kegiatan.</p>' +
+          '<button type="button" class="btn btn-hijau" id="pk-lokasi">📍 Catat Hadir (GPS)</button><p id="pk-lokasi-info" class="meta"></p></div>';
+      }
+      if (!m.izin_qr && !m.izin_lokasi) {
+        h += '<div class="kosong-kartu"><p class="galat">Admin belum mengaktifkan absen mandiri untuk kegiatan ini.</p></div>';
+      }
+      h += '</div>';
+      ctx.el.innerHTML = h;
+      if (m.izin_qr) {
+        var video = ctx.el.querySelector('#pk-keg-video'), canvas = ctx.el.querySelector('#pk-keg-canvas');
+        pemindaiKeg = BuatPemindai(video, canvas, function (teks) { kirimMandiri(absenPayload({ qr: teks })); }, function (msg, gal) {
+          var el = ctx.el.querySelector('#pk-keg-status'); if (el) { el.textContent = msg; el.className = 'pk-scan-status ' + (gal ? 'galat' : 'pk-scan-aktif'); }
+        });
+        ctx.on('#pk-keg-mulai', 'click', function () {
+          pastikanJsQR().then(function () { if (pemindaiKeg) pemindaiKeg.mulai(); }).catch(function (er) { Kom.toast(Kom.errMsg(er), 'galat'); });
+        });
+        ctx.on('#pk-keg-stop', 'click', function () { if (pemindaiKeg) pemindaiKeg.hentikan(); });
+        ctx.on('#pk-keg-kirim', 'click', function () {
+          var v = ctx.el.querySelector('#pk-keg-kode'); var s = v ? String(v.value || '').trim() : '';
+          if (!s) return Kom.toast('Isi kode QR kegiatan.', 'galat');
+          kirimMandiri(absenPayload({ qr: s }));
+        });
+      }
+      if (m.izin_lokasi) {
+        ctx.on('#pk-lokasi', 'click', function () {
+          var info = ctx.el.querySelector('#pk-lokasi-info');
+          if (!navigator.geolocation) { Kom.toast('GPS tidak didukung di perangkat ini.', 'galat'); return; }
+          if (info) info.textContent = 'Mengambil lokasi…';
+          navigator.geolocation.getCurrentPosition(function (pos) {
+            kirimMandiri(absenPayload({ lat: pos.coords.latitude, lng: pos.coords.longitude }));
+            if (info) info.textContent = 'Koordinat dikirim (' + pos.coords.latitude.toFixed(5) + ', ' + pos.coords.longitude.toFixed(5) + ').';
+          }, function (er) {
+            Kom.toast('Gagal membaca GPS: ' + (er.message || er.code), 'galat');
+            if (info) info.textContent = 'Izinkan lokasi di browser / HP.';
+          }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+        });
+      }
+    }
+    return bangunMandiri();
+  }
+
   /* ================= PRESENSI SATU KEGIATAN ================= */
-  function renderPresensi(ctx, jk, idKeg) {
+  function renderPresensi(ctx, jk, idKeg, paksaMandiri) {
     var st = { mode: 'peserta', q: '', kec: '', unit: '' };
     var data = null, tampil = [], pemindai = null, sibuk = {}, kunciScan = { teks: '', t: 0 };
 
@@ -366,6 +464,11 @@
         if (ctx.basi()) return;
         data = r[0] || { baris: [], ringkas: {} };
         Kom.ref = r[1];
+        if (paksaMandiri || data.boleh_kelola === false) {
+          if (data.boleh_mandiri !== false) return renderMandiri(ctx, jk, idKeg, data);
+          galatHalaman(ctx, { message: 'Anda tidak berhak mengelola maupun absen mandiri pada kegiatan ini.' });
+          return;
+        }
         gambarAtas();
         gambarDaftar();
       }).catch(function (er) { if (!ctx.basi()) { if (!data) galatHalaman(ctx, er); else Kom.toast(Kom.errMsg(er), 'galat'); } });
@@ -386,8 +489,25 @@
           '<div class="mini-stat pk-sakit"><small>Sakit</small><strong>' + (rg.Sakit || 0) + '</strong></div>' +
           '<div class="mini-stat"><small>Belum tercatat</small><strong>' + (rg.Belum || 0) + '</strong></div>' +
         '</div></div>';
+      var m = (data && data.mandiri) || {};
+      if (data && data.boleh_kelola && m.izin_qr && m.qr_kegiatan) {
+        h += '<div class="kartu pk-qr-panitia no-print"><div class="kartu-kepala"><div><h3>QR Kegiatan untuk Peserta</h3>' +
+          '<p class="meta">Bagikan QR ini agar peserta absen mandiri (bukan QR kartu identitas).</p></div></div>' +
+          '<div class="qr-kotak" id="pk-qr-keg"></div>' +
+          '<p class="meta"><code id="pk-qr-keg-teks">' + esc(m.qr_kegiatan) + '</code> ' +
+          '<button type="button" class="btn btn-kecil btn-ghost" id="pk-salin-qr-keg">Salin</button></p></div>';
+      }
       var slot = ctx.el.querySelector('#pk-slot-atas');
       if (slot) slot.innerHTML = h;
+      if (m.qr_kegiatan) {
+        var elQr = ctx.el.querySelector('#pk-qr-keg');
+        if (elQr) muatQrKegiatan_(elQr, m.qr_kegiatan);
+        ctx.on('#pk-salin-qr-keg', 'click', function () {
+          var k = m.qr_kegiatan;
+          if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(k).then(function () { Kom.toast('Kode QR kegiatan disalin.', 'sukses'); }).catch(function () { Kom.toast(k, 'info'); });
+          else Kom.toast(k, 'info');
+        });
+      }
     }
 
     /* Daftar dengan filter kecamatan/unit + pencarian nama (di klien, instan). */
@@ -646,8 +766,11 @@
       }).catch(function (er) { Kom.toast(Kom.errMsg(er), 'galat'); });
     }
 
-    bangunKerangka();
-
+    function siapkanPetugas() {
+      bangunKerangka();
+      pasangEventPetugas_();
+    }
+    function pasangEventPetugas_() {
     ctx.on('#pk-scan-mulai', 'click', function (e, t) {
       audioScan_();
       pastikanJsQR().then(function () {
@@ -692,7 +815,13 @@
     });
 
     _antreTimer = setInterval(function () { perbaruiJaringan_(); sinkronAntre_(); }, 20000);
+    } // pasangEventPetugas_
 
-    return muat(false);
+    ctx.el.innerHTML = '<div class="skeleton"></div>';
+    return muat(false).then(function () {
+      if (ctx.basi() || !data) return;
+      if (paksaMandiri || data.boleh_kelola === false) return;
+      siapkanPetugas();
+    });
   }
 })();
