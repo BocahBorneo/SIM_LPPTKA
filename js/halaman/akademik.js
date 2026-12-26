@@ -1,7 +1,7 @@
 /** Akademik & KBM — Presensi Harian, Jurnal KBM, Kenaikan Level */
 (function () {
   function tab(aktif) {
-    return Kom.tabs(aktif, [['presensi', 'Presensi Harian'], ['jurnal', 'Jurnal KBM'], ['kenaikan', 'Kenaikan Level Massal']]);
+    return Kom.tabsMenu(aktif, [['presensi', 'Presensi Harian'], ['jurnal', 'Jurnal KBM'], ['kenaikan', 'Kenaikan Level Massal']]);
   }
   function hariIni() {
     var d = new Date();

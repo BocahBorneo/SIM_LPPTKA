@@ -50,13 +50,15 @@ var Pwa = {
     if (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) {
       self._sembunyiTombol();
     } else {
-      /* Tombol tetap bisa diklik: panduan manual bila Chrome belum memicu beforeinstallprompt. */
+      /* HP: tombol selalu terlihat (prompt native atau panduan manual). Desktop: tampil bila ada beforeinstallprompt. */
       setTimeout(function () {
-        if (!self._deferred) {
+        var mobile = window.matchMedia && window.matchMedia('(max-width: 900px)').matches;
+        if (mobile) self._tampilTombol();
+        else if (!self._deferred) {
           var loginBtn = document.getElementById('btn-pasang-login');
           if (loginBtn) loginBtn.hidden = false;
         }
-      }, 800);
+      }, 600);
     }
     document.addEventListener('click', function (e) {
       var t = e.target;

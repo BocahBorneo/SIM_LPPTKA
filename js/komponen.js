@@ -44,6 +44,30 @@ var Kom = {
     }).join('') + '</div>';
   },
 
+  menuDariBoot: function () {
+    var b = {};
+    if (typeof Sesi !== 'undefined') {
+      b = (Sesi.bootTersimpan && Sesi.bootTersimpan()) || Sesi.boot || {};
+    }
+    return b.menu || [];
+  },
+
+  menuAda: function (id) {
+    var found = false;
+    Kom.menuDariBoot().forEach(function (m) {
+      if (m.id === id) found = true;
+      if (m.anak) m.anak.forEach(function (a) { if (a.id === id) found = true; });
+    });
+    return found;
+  },
+
+  /** Tab sub-menu: hanya tautan yang ada di menu boot (sesuai RBAC). */
+  tabsMenu: function (aktif, daftar) {
+    var saring = daftar.filter(function (t) { return Kom.menuAda(t[0]); });
+    if (!saring.length) return '';
+    return Kom.tabs(aktif, saring);
+  },
+
   kepala: function (judul, sub, kanan, kanan2) {
     var isiKanan = [kanan, kanan2].filter(function (x) { return x; }).join('');
     return '<div class="hal-header"><div class="hal-kiri"><h1>' + esc(judul) + '</h1><div class="hal-divider"></div>' +

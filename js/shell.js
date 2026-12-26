@@ -57,12 +57,12 @@ var Shell = {
     if (hdr) {
       hdr.innerHTML =
         '<button type="button" id="btn-menu" onclick="Shell.toggle()" aria-label="Menu">☰</button>' +
-        '<div class="topbar-brand"><span class="tb-logo">☪</span><strong>SIM-LPPTKA</strong></div>' +
+        '<div class="topbar-brand">' + Kom.logo('tb-logo-img') + '<strong>' + esc(brand.nama || 'SIM-LPPTKA') + '</strong></div>' +
         '<div class="topbar-search"><span aria-hidden="true">⌕</span>' +
         '<input type="search" id="cari-global" placeholder="' + esc((boot.ui && boot.ui.cari_placeholder) || 'Cari santri, unit, guru…') + '" autocomplete="off"/></div>' +
         '<span class="pill-ta">' + esc(brand.tahun_ajaran || '2026/2027') + '</span>' +
         '<div class="topbar-tools">' +
-        '<button type="button" class="btn-icon" id="btn-pasang-app" title="Pasang aplikasi" hidden>📲</button>' +
+        '<button type="button" class="btn-icon btn-pasang-app" id="btn-pasang-app" title="Pasang aplikasi di layar utama" hidden aria-label="Pasang aplikasi">📲</button>' +
         '<button type="button" class="btn-icon" id="btn-notif" title="Notifikasi" aria-haspopup="true" aria-expanded="false">🔔' +
         (notif ? '<span class="badge-notif">' + notif + '</span>' : '') + '</button>' +
         '<button type="button" class="btn-icon" id="btn-pengaturan-top" title="Pengaturan aplikasi">⚙</button>' +
@@ -173,17 +173,16 @@ var Shell = {
     }
     var menu = (boot && boot.menu) || [];
     function cari(id) { return menu.filter(function (m) { return m.id === id; })[0]; }
+    var IKON_NB = { dashboard: '▦', akademik: '◈', munaqosah: '★', master: '◫', keuangan: '◉', dokumen: '▣', syahadah: '◆', pembinaan: '◎', laporan: '▤', pengaturan: '⚙' };
+    var LABEL_NB = { dashboard: 'Beranda', akademik: 'Akademik', munaqosah: 'Munaqosah', master: 'Data', keuangan: 'Keuangan', dokumen: 'Dokumen', syahadah: 'Syahadah' };
     var items = [];
-    function tambah(menuId, label, ikon) {
-      var m = cari(menuId);
+    ['dashboard', 'akademik', 'munaqosah', 'master', 'keuangan', 'dokumen', 'syahadah'].forEach(function (mid) {
+      if (items.length >= 4) return;
+      var m = cari(mid);
       if (!m) return;
-      var anak0 = m.anak && m.anak[0];
-      items.push({ id: anak0 ? anak0.id : m.id, grup: m.id, href: '#/' + (anak0 ? anak0.id : m.id), label: label, ikon: ikon });
-    }
-    tambah('dashboard', 'Dashboard', '▦');
-    tambah('akademik', 'Akademik', '◈');
-    tambah('munaqosah', 'Munaqosah', '★');
-    tambah('keuangan', 'Keuangan', '◉');
+      var targetId = (m.anak && m.anak.length) ? m.anak[0].id : m.id;
+      items.push({ id: targetId, grup: m.id, href: '#/' + targetId, label: LABEL_NB[mid] || m.label, ikon: IKON_NB[mid] || '•' });
+    });
     items.push({ id: '__lain', href: '#', label: 'Lainnya', ikon: '⋯', lain: true });
     el.innerHTML = items.map(function (it) {
       return '<a href="' + it.href + '" data-id="' + it.id + '"' + (it.grup ? ' data-grup="' + it.grup + '"' : '') +

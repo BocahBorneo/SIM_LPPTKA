@@ -28,6 +28,7 @@ if(token&&id!=="verifikasi"&&id!=="beranda"&&window.Sesi)Sesi.bukaLayarApp();
 if(token&&id!=="masuk"&&id!=="verifikasi"&&id!=="beranda"&&window.Sesi&&Sesi.boot&&window.Shell){
 	var sb=document.getElementById("sidebar");if(sb&&!sb.querySelector(".sb-nav"))Shell.gambar(Sesi.boot);}
 if(token&&id!=="masuk"&&id!=="verifikasi"&&id!=="beranda"&&window.Shell&&Shell._aktif)Shell._aktif();
+if(token&&id!=="masuk"&&id!=="verifikasi"&&id!=="beranda"&&window.Kom&&Kom.menuAda&&!Kom.menuAda(id)){location.hash="#/dashboard";return;}
 var d=Halaman[id]||Halaman._placeholder;Router.HST[id]=Router.HST[id]||{};
 Router._render(id,Object.assign({},Router.HST[id],Router._queryHash(raw)),false);},
 _render:function(id,q,diam){var d=Halaman[id]||Halaman._placeholder;var seq=++Router.seq,el=document.getElementById(id==="masuk"||id==="verifikasi"||id==="beranda"?"isi-login":"isi");

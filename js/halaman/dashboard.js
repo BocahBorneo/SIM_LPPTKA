@@ -102,6 +102,17 @@ if (ctx.basi() || !d) return;
       html += kpi("k6", "Tunggakan", k.tunggakan_nominal, k.tren_tunggakan, Grafik.fmtRp);
       html += "</div>";
 
+      var bootEx = Sesi.boot || Sesi.bootTersimpan() || {};
+      var psEx = (bootEx.pintasan || []).filter(function (pt) { return Kom.menuAda(pt.id); });
+      if (psEx.length) {
+        html += '<section class="kartu portal-pintasan dash-pintasan-unit"><h3>Akses cepat</h3><div class="portal-pintasan-grid">';
+        psEx.forEach(function (pt) {
+          html += '<a class="portal-pintasan-tile" href="#/' + esc(pt.id) + '"><span class="pt-ikon">\u2726</span>';
+          html += '<strong>' + esc(pt.label) + '</strong><span>' + esc(pt.deskripsi || "") + '</span></a>';
+        });
+        html += '</div></section>';
+      }
+
       html += '<div class="grid-3"><section class="kartu"><h3>Tren Iuran & Setoran</h3>';
       html += '<span class="legend-pill"><i style="background:#2563EB"></i> Iuran (Rp Jt)</span>';
       html += '<span class="legend-pill"><i style="background:#16A34A"></i> Setoran (Rp Jt)</span><div id="g-line"></div></section>';

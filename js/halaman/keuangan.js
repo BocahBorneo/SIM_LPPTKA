@@ -4,7 +4,8 @@
   window.NAMA_BULAN = NAMA_BULAN;
 
   function tab(aktif) {
-    return '<div class="tab-pil-kartu">' + Kom.tabs(aktif, [['iuran', 'Iuran Santri'], ['setoran', 'Setoran Lembaga'], ['bku', 'Buku Kas Umum']]).replace('tab-pill', 'tab-pill tab-pill-dalam') + '</div>';
+    var tabs = Kom.tabsMenu(aktif, [['iuran', 'Iuran Santri'], ['setoran', 'Setoran Lembaga'], ['bku', 'Buku Kas Umum']]);
+    return tabs ? '<div class="tab-pil-kartu">' + tabs.replace('tab-pill', 'tab-pill tab-pill-dalam') + '</div>' : '';
   }
   function sekarang() { var d = new Date(); return { bulan: d.getMonth() + 1, tahun: d.getFullYear() }; }
   function opsiBulan(sel) {

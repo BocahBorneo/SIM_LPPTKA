@@ -12,7 +12,7 @@
   var AKTIF_OPSI = [{ v: 'Ya', t: 'Ya' }, { v: 'Tidak', t: 'Tidak' }];
   var STATUS_OPSI = ['Diajukan', 'Menunggu Bayar', 'Dibayar', 'Dijadwalkan', 'Hadir', 'Dinilai', 'Lulus', 'Tidak Lulus', 'Remedial'];
 
-  function tab(aktif) { return Kom.tabs(aktif, NAV); }
+  function tab(aktif) { return Kom.tabsMenu(aktif, NAV); }
   function kepala(judul, sub, aktif, kanan) { return Kom.kepala(judul, sub, kanan || '') + tab(aktif); }
   function bolehKelola(me) { return ROLE_KELOLA.indexOf(me && me.role) >= 0; }
   function bolehUnit(me) { return ROLE_UNIT.indexOf(me && me.role) >= 0; }

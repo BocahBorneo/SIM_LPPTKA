@@ -213,7 +213,7 @@ body:not(.sidebar-tutup) #sidebar{transform:translateX(0)}
 .ring-list div{display:flex;justify-content:space-between;font-size:.85rem;padding:6px 0;border-bottom:1px dashed var(--border)}
 .toolbar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
 .toolbar input,.toolbar select{flex:1;min-width:120px;padding:9px 12px;border:1px solid var(--border);border-radius:10px;font-size:.85rem}
-.btn{padding:9px 16px;border-radius:10px;border:0;font-weight:600;font-size:.82rem;cursor:pointer}
+.btn{padding:9px 16px;border-radius:10px;border:0;font-weight:600;font-size:.82rem;cursor:pointer;font-family:Inter,system-ui,sans-serif}
 .btn-hijau{background:var(--emerald);color:#fff}
 .btn-ghost{background:#fff;border:1px solid var(--border);color:var(--text)}
 .table-wrap{overflow:auto}
@@ -430,6 +430,8 @@ button.kartu-kec.aktif{border-color:var(--emerald);box-shadow:0 0 0 2px rgba(22,
   #btn-menu{display:grid;place-items:center;width:40px;height:40px;padding:0;background:transparent;font-size:1.25rem;flex-shrink:0}
   .topbar-brand{display:flex;align-items:center;gap:10px;color:#fff;font-family:Poppins,sans-serif;font-size:1.02rem;font-weight:600;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .tb-logo{width:34px;height:34px;border-radius:50%;border:1.5px solid var(--gold);background:rgba(212,160,23,.15);display:grid;place-items:center;font-size:.92rem;flex-shrink:0}
+  img.tb-logo-img,.tb-logo-img{width:34px;height:34px;border-radius:50%;border:1.5px solid var(--gold);object-fit:cover;flex-shrink:0;background:#fff}
+  .btn-pasang-app{display:inline-flex!important;align-items:center;justify-content:center}
   .topbar-search,.pill-ta,.topbar-user,.topbar-tools .btn-icon#btn-pengaturan-top{display:none}
   .topbar-tools{gap:4px}
   .btn-icon{width:40px;height:40px;background:rgba(255,255,255,.06)}
@@ -503,6 +505,21 @@ button.kartu-kec.aktif{border-color:var(--emerald);box-shadow:0 0 0 2px rgba(22,
   .tabel{min-width:520px}
   .detail-grid{grid-template-columns:1fr}
   .sh-split{grid-template-columns:1fr}
+}
+@media(max-width:700px){
+  .alur-status{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:6px;padding:4px 0 10px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+  .alur-status::-webkit-scrollbar{display:none}
+  .alur-tahap{flex:0 0 auto;min-width:68px;text-align:center}
+  .alur-tahap small{font-size:.62rem;line-height:1.2;display:block}
+  .mq-daftar-mobil{display:flex;flex-direction:column;gap:10px;margin-top:12px}
+  .mq-daftar-mobil .mq-kartu{border:1px solid var(--border);border-radius:14px;padding:12px 14px;background:#fff}
+  .mq-daftar-mobil .mq-kartu-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:8px}
+  .mq-daftar-mobil .mq-kartu-aksi{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+  .mq-daftar-desktop{display:none}
+  .dash-pintasan-unit{margin-bottom:14px}
+}
+@media(min-width:701px){
+  .mq-daftar-mobil{display:none}
 }
 .sh-split{display:grid;grid-template-columns:minmax(200px,260px) 1fr;gap:16px;align-items:start}
 .sh-split-kiri{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:12px}

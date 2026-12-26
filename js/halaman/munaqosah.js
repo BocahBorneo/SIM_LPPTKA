@@ -1,7 +1,7 @@
 /** Munaqosah santri — ujian kelulusan tahunan tim munaqish tingkat kota */
 (function () {
   function tab(aktif) {
-    return Kom.tabs(aktif, [['mq-daftar', 'Pendaftaran'], ['mq-jadwal', 'Plot Penguji'], ['mq-nilai', 'Input Nilai']]);
+    return Kom.tabsMenu(aktif, [['mq-daftar', 'Pendaftaran'], ['mq-jadwal', 'Plot Penguji'], ['mq-nilai', 'Input Nilai']]);
   }
   function alur(status) {
     var tahap = ['Diajukan', 'Divalidasi', 'Dijadwalkan', 'Dinilai', 'Lulus', 'Wisuda'];
@@ -50,6 +50,7 @@
       }
       function gambar(d, refData, santri) {
         var rows = d.baris || [];
+        var bolehNilaiMq = Kom.menuAda('mq-nilai');
         var h = Kom.kepala('Munaqosah Santri', 'Pendaftaran, penjadwalan penguji, dan penilaian kelulusan/wisuda akhir tahun oleh tim munaqish tingkat kota.', '',
           bolehTambah ? '<button type="button" class="btn btn-hijau" id="btn-ajukan">+ Ajukan Munaqosah</button>' : '');
         h += tab('mq-daftar');
@@ -57,22 +58,35 @@
         h += '<div class="kartu"><div class="kartu-kepala"><div><h3>Daftar Pengajuan Munaqosah</h3><p class="meta">Data peserta munaqosah TPA/TPQ se-Kota Tarakan</p></div><span class="badge-pill biru">Total: ' + (d.total || rows.length) + ' Santri</span></div>';
         h += '<div class="toolbar"><div class="toolbar-cari"><span>⌕</span><input id="mq-cari" type="search" placeholder="Cari santri / NIS / unit / no. registrasi…" value="' + esc(st.q) + '"/></div>' +
           '<select id="mq-kec" class="filter-pilih"' + (me.role === 'supervisi_kec' ? ' disabled title="Cakupan kecamatan Anda"' : '') + '>' + opsiKec() + '</select></div>';
-        h += '<div class="table-wrap"><table class="tabel"><thead><tr><th>No. Registrasi</th><th>Santri</th><th>Unit</th><th>Kecamatan</th><th>Level</th><th>Tingkat</th><th>Status</th><th class="kolom-aksi">AKSI</th></tr></thead><tbody>';
-        if (!rows.length) h += '<tr><td colspan="8" class="kosong"><div class="kosong-ikon">⌕</div><strong>Belum ada pengajuan</strong><p>Klik «Ajukan Munaqosah» untuk mendaftarkan santri, atau ubah pencarian/filter kecamatan.</p></td></tr>';
-        rows.forEach(function (r, i) {
-          h += '<tr><td><strong>' + esc(r.no_registrasi || '-') + '</strong></td>' +
-            '<td><strong>' + esc(r.nama_santri || '-') + '</strong><br><small>NIS. ' + esc(r.nis || '-') + '</small></td>' +
-            '<td>' + esc(r.nama_unit || '-') + '</td><td>' + esc(r.nama_kecamatan || '—') + '</td><td>' + esc(r.level_diujikan || '-') + '</td>' +
-            '<td>' + Kom.badge(r.tingkat || 'Unit', r.tingkat === 'Kota' ? 'biru' : 'amber') + '</td>' +
-            '<td>' + Kom.status(r.status || 'Diajukan') + '</td>' +
-            '<td class="kolom-aksi">' +
-              (r.status === 'Dinilai' || r.status === 'Divalidasi' ? '<button type="button" class="btn btn-kecil btn-hijau" data-nilai="' + i + '">✎ Nilai</button> ' : '') +
-              (r.status === 'Dinilai' ? '<button type="button" class="btn btn-kecil btn-hijau" data-lulus="' + i + '">✓ Lulus</button> ' : '') +
-              (r.status === 'Lulus' ? '<button type="button" class="btn btn-kecil btn-ghost" data-wisuda="' + i + '">Wisuda</button> ' : '') +
-              '<button type="button" class="btn btn-kecil btn-ghost" data-detail="' + i + '">Detail</button>' +
-            '</td></tr>';
-        });
-        h += '</tbody></table></div>' +
+        function aksiBaris(r, i) {
+          return (bolehNilaiMq && (r.status === 'Dinilai' || r.status === 'Divalidasi') ? '<button type="button" class="btn btn-kecil btn-hijau" data-nilai="' + i + '">Nilai</button> ' : '') +
+            (bolehNilaiMq && r.status === 'Dinilai' ? '<button type="button" class="btn btn-kecil btn-hijau" data-lulus="' + i + '">Lulus</button> ' : '') +
+            (r.status === 'Lulus' ? '<button type="button" class="btn btn-kecil btn-ghost" data-wisuda="' + i + '">Wisuda</button> ' : '') +
+            '<button type="button" class="btn btn-kecil btn-ghost" data-detail="' + i + '">Detail</button>';
+        }
+        if (!rows.length) {
+          h += '<div class="kosong"><div class="kosong-ikon">⌕</div><strong>Belum ada pengajuan</strong><p>Klik «Ajukan Munaqosah» untuk mendaftarkan santri, atau ubah pencarian/filter kecamatan.</p></div>';
+        } else {
+          h += '<div class="mq-daftar-mobil">';
+          rows.forEach(function (r, i) {
+            h += '<article class="mq-kartu"><div class="mq-kartu-head"><div><strong>' + esc(r.nama_santri || '-') + '</strong><br><small class="meta">' + esc(r.no_registrasi || '-') + ' · NIS ' + esc(r.nis || '-') + '</small></div>' +
+              Kom.status(r.status || 'Diajukan') + '</div><p class="meta" style="margin:0 0 6px">' + esc(r.nama_unit || '-') + ' · ' + esc(r.nama_kecamatan || '—') + '</p>' +
+              '<p class="meta" style="margin:0">Level ' + esc(r.level_diujikan || '-') + ' · ' + Kom.badge(r.tingkat || 'Unit', r.tingkat === 'Kota' ? 'biru' : 'amber') + '</p>' +
+              '<div class="mq-kartu-aksi">' + aksiBaris(r, i) + '</div></article>';
+          });
+          h += '</div>';
+          h += '<div class="table-wrap mq-daftar-desktop"><table class="tabel"><thead><tr><th>No. Registrasi</th><th>Santri</th><th>Unit</th><th>Kecamatan</th><th>Level</th><th>Tingkat</th><th>Status</th><th class="kolom-aksi">AKSI</th></tr></thead><tbody>';
+          rows.forEach(function (r, i) {
+            h += '<tr><td><strong>' + esc(r.no_registrasi || '-') + '</strong></td>' +
+              '<td><strong>' + esc(r.nama_santri || '-') + '</strong><br><small>NIS. ' + esc(r.nis || '-') + '</small></td>' +
+              '<td>' + esc(r.nama_unit || '-') + '</td><td>' + esc(r.nama_kecamatan || '—') + '</td><td>' + esc(r.level_diujikan || '-') + '</td>' +
+              '<td>' + Kom.badge(r.tingkat || 'Unit', r.tingkat === 'Kota' ? 'biru' : 'amber') + '</td>' +
+              '<td>' + Kom.status(r.status || 'Diajukan') + '</td>' +
+              '<td class="kolom-aksi">' + aksiBaris(r, i) + '</td></tr>';
+          });
+          h += '</tbody></table></div>';
+        }
+        h +=
           '<div class="tabel-kaki"><span>Menampilkan ' + ((st.hal - 1) * 25 + (rows.length ? 1 : 0)) + '–' + Math.min(d.total || 0, st.hal * 25) + ' dari ' + Kom.angka(d.total || 0) + ' data</span>' +
           '<div class="pagina"><button type="button" class="btn btn-kecil btn-ghost" data-hal="' + Math.max(1, st.hal - 1) + '"' + (st.hal <= 1 ? ' disabled' : '') + '>‹</button><span class="pagina-info">Hal ' + st.hal + ' / ' + Math.max(1, Math.ceil((d.total || 0) / 25)) + '</span><button type="button" class="btn btn-kecil btn-ghost" data-hal="' + (st.hal + 1) + '"' + (st.hal * 25 >= (d.total || 0) ? ' disabled' : '') + '>›</button></div></div></div>';
         Kom.gantiIsi(ctx.el, h);
