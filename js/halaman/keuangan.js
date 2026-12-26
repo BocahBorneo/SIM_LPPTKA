@@ -34,9 +34,21 @@
     { name: 'catatan', label: 'Catatan', lebar: true }
   ];
 
+  function iuranSantriDitutup() {
+    var b = (Sesi.bootTersimpan && Sesi.bootTersimpan()) || Sesi.boot;
+    var f = b && b.fitur && b.fitur.iuran_santri;
+    return f && f.boleh_akses === false;
+  }
+  function kartuIuranPending(ctx) {
+    ctx.el.innerHTML = '<div class="hal-header"><h1>Iuran Santri</h1><div class="hal-divider"></div></div>' +
+      '<div class="kartu portal-bantuan"><h3>Sedang disiapkan</h3>' +
+      '<p>Modul iuran santri per unit akan dirilis bertahap. Saat ini fokus pada akademik, kegiatan, dan dokumen. Setoran lembaga & BKU tetap dapat diakses dari menu Keuangan jika peran Anda mengizinkan.</p></div>';
+  }
+
   Halaman.iuran = {
     muat: function () { var s = sekarang(); return [['keuangan.iuran', { q: '', hal: 1, ukuran: 25 }], ['keuangan.iuran.ringkasan', { bulan: s.bulan, tahun: s.tahun }], ['ref.data', {}]]; },
     render: function (ctx) {
+      if (iuranSantriDitutup()) return kartuIuranPending(ctx);
       document.body.classList.add('halaman-app'); document.body.classList.remove('halaman-masuk');
       if (window.innerWidth < 900) document.body.classList.add('sidebar-tutup');
       var me = Sesi.me() || {};

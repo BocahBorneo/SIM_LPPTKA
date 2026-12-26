@@ -9,8 +9,75 @@ Halaman.dashboard = {
     if (window.innerWidth < 900) document.body.classList.add("sidebar-tutup");
     var pay = { bulan: new Date().getMonth() + 1, tahun: new Date().getFullYear(), ringkasan_sh: false };
     var d0 = ctx.muat && ctx.muat.hasil && ctx.muat.hasil[0];
-  function gambar(d) {
+
+    function portalIkon(n) {
+      var m = { "\u25ce": "\u1f464", "\u2605": "\u1f3c5", "\u25c9": "\u1f4b3", "\u25c6": "\u1f393", "\u265b": "\u1f4dd" };
+      return m[n] || "\u2726";
+    }
+
+    function gambarPortal(d) {
       if (ctx.basi() || !d) return;
+      var me = Sesi.me() || {};
+      var boot = Sesi.boot || Sesi.bootTersimpan() || {};
+      var brand = (boot.branding || {});
+      var pintasan = d.pintasan && d.pintasan.length ? d.pintasan : (boot.pintasan || []);
+      var judul = (boot.ui && boot.ui.judul_dashboard) ? boot.ui.judul_dashboard : "Beranda Saya";
+
+      var html = '<div class="portal-hero">';
+      html += '<div class="portal-hero-teks"><p class="portal-salam">' + esc(d.sambutan || "Assalamu'alaikum") + '</p>';
+      html += '<h1 class="portal-judul">' + esc(judul) + '</h1>';
+      html += '<p class="portal-sub">' + esc(d.label_role || me.label_role || "") + " \u00b7 " + esc(brand.tahun_ajaran || "") + '</p>';
+      if (d.tips) html += '<p class="portal-tips">' + esc(d.tips) + '</p>';
+      html += '</div><div class="portal-hero-badge" aria-hidden="true"><span>\u262a</span></div></div>';
+
+      (d.sorotan || []).forEach(function (sor) {
+        html += '<div class="portal-banner ' + esc(sor.jenis || "info") + '"><strong>' + esc(sor.judul) + '</strong><p>' + esc(sor.teks) + '</p>';
+        if (sor.link) html += '<a class="btn btn-kecil" href="#/' + esc(sor.link) + '">Lihat detail</a>';
+        html += '</div>';
+      });
+
+      html += '<section class="portal-grid-kartu">';
+      (d.kartu || []).forEach(function (k) {
+        var kelas = "portal-kartu warna-" + (k.warna || "biru");
+        var isi = '<div class="portal-kartu-atas"><span class="portal-kikon">' + portalIkon(k.ikon) + '</span></div>';
+        isi += '<small>' + esc(k.judul) + '</small>';
+        isi += '<h3>' + esc(k.nilai != null ? String(k.nilai) : "\u2014") + '</h3>';
+        if (k.sub) isi += '<p class="portal-kartu-sub">' + esc(k.sub) + '</p>';
+        if (k.link) {
+          html += '<a class="' + kelas + '" href="#/' + esc(k.link) + '">' + isi + '<span class="portal-kartu-link">Buka \u2192</span></a>';
+        } else {
+          html += '<article class="' + kelas + '">' + isi + '</article>';
+        }
+      });
+      html += '</section>';
+
+      if (pintasan.length) {
+        html += '<section class="kartu portal-pintasan"><h3>Akses cepat</h3><div class="portal-pintasan-grid">';
+        pintasan.forEach(function (pt) {
+          html += '<a class="portal-pintasan-tile" href="#/' + esc(pt.id) + '"><span class="pt-ikon">\u2726</span>';
+          html += '<strong>' + esc(pt.label) + '</strong><span>' + esc(pt.deskripsi || "") + '</span></a>';
+        });
+        html += '</div></section>';
+      }
+
+      var agenda = d.agenda_terdekat || [];
+      if (agenda.length) {
+        html += '<section class="kartu portal-agenda"><h3>Agenda terdekat</h3><ul class="portal-agenda-list">';
+        agenda.forEach(function (a) {
+          html += '<li><strong>' + esc(a.judul || "") + '</strong><span>' + esc((a.tanggal || "") + (a.waktu ? " \u00b7 " + a.waktu : "")) + '</span></li>';
+        });
+        html += '</ul></section>';
+      }
+
+      html += '<section class="kartu portal-bantuan"><h3>Butuh bantuan?</h3><p>Asisten AI memahami peran Anda dan bisa menjawab cara cek nilai, sertifikat, atau iuran.</p>';
+      html += '<a class="btn btn-ghost" href="#/asisten">Buka Asisten AI</a></section>';
+
+      ctx.el.innerHTML = html;
+    }
+
+
+    function gambarEksekutif(d) {
+if (ctx.basi() || !d) return;
       var k = d.kpi || {};
       var me = Sesi.me();
       var sub = (me && me.label_role) ? me.label_role : "Cakupan: Seluruh Kota Tarakan";
@@ -115,6 +182,11 @@ Halaman.dashboard = {
       Grafik.barV(document.getElementById("g-barv"), tren);
       Grafik.barH(document.getElementById("g-barh"), d.kecamatan || []);
     }
+    function gambar(d) {
+      if (d && d.tampilan === "portal") gambarPortal(d);
+      else gambarEksekutif(d);
+    }
+
     if (d0) { gambar(d0); return Promise.resolve(); }
     return Q("dash.data", pay).then(gambar);
   }

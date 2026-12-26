@@ -49,6 +49,8 @@ var Shell = {
       '<button type="button" class="btn-keluar" id="btn-keluar">↪ Keluar</button></div>';
     sb.innerHTML = html;
 
+    document.body.classList.toggle('mode-portal', !!(boot.ui && boot.ui.portal));
+
     var inisial = (me.nama || 'AD').split(' ').map(function (w) { return w[0]; }).join('').slice(0, 2).toUpperCase();
     var bdg = boot.badge || {};
     var notif = (bdg.notif || 0) + (bdg.verifikasi_mq || 0) + (bdg.pendaftaran || 0);
@@ -57,7 +59,7 @@ var Shell = {
         '<button type="button" id="btn-menu" onclick="Shell.toggle()" aria-label="Menu">☰</button>' +
         '<div class="topbar-brand"><span class="tb-logo">☪</span><strong>SIM-LPPTKA</strong></div>' +
         '<div class="topbar-search"><span aria-hidden="true">⌕</span>' +
-        '<input type="search" id="cari-global" placeholder="Cari santri, unit, guru…" autocomplete="off"/></div>' +
+        '<input type="search" id="cari-global" placeholder="' + esc((boot.ui && boot.ui.cari_placeholder) || 'Cari santri, unit, guru…') + '" autocomplete="off"/></div>' +
         '<span class="pill-ta">' + esc(brand.tahun_ajaran || '2026/2027') + '</span>' +
         '<div class="topbar-tools">' +
         '<button type="button" class="btn-icon" id="btn-pasang-app" title="Pasang aplikasi" hidden>📲</button>' +
@@ -66,7 +68,7 @@ var Shell = {
         '<button type="button" class="btn-icon" id="btn-pengaturan-top" title="Pengaturan aplikasi">⚙</button>' +
         '<div class="topbar-user"><div class="topbar-avatar">' + inisial + '</div><div><strong>' + esc(me.nama || '') + '</strong>' +
         '<small>' + esc(me.label_role || '') + '</small></div></div></div>' +
-        '<h1 id="judul-hal">Dashboard</h1>';
+        '<h1 id="judul-hal">' + esc((boot.ui && boot.ui.judul_dashboard) || 'Dashboard') + '</h1>';
     }
 
     sb.querySelectorAll('[data-toggle]').forEach(function (btn) {

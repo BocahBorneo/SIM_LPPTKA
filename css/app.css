@@ -1089,3 +1089,45 @@ tr.sh-rekap-total td{background:#F0FDF4;border-top:2px solid var(--emerald)}
 .ocr-pratinjau img{max-width:100%;max-height:260px;border-radius:12px;border:1px solid var(--border,#E2DDD2);object-fit:contain}
 .ocr-hasil{margin-top:12px}
 .ocr-hasil .kartu-verif{margin-top:8px}
+
+/* === Beranda per role (wali / ustadz / munaqish) === */
+.portal-hero{display:flex;align-items:stretch;justify-content:space-between;gap:16px;margin-bottom:20px;padding:22px 24px;border-radius:20px;background:linear-gradient(135deg,#0B1220 0%,#134E4A 55%,#059669 100%);color:#F8FAFC;box-shadow:0 18px 40px rgba(11,18,32,.25);position:relative;overflow:hidden}
+.portal-hero:before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 85% 20%,rgba(255,255,255,.12),transparent 45%);pointer-events:none}
+.portal-hero-teks{position:relative;z-index:1;max-width:640px}
+.portal-salam{font-size:.9rem;opacity:.9;margin:0 0 6px}
+.portal-judul{font-family:Poppins,sans-serif;font-size:1.65rem;margin:0 0 8px;line-height:1.2}
+.portal-sub{margin:0;font-size:.85rem;opacity:.85}
+.portal-tips{margin:12px 0 0;font-size:.78rem;opacity:.75;max-width:52ch}
+.portal-hero-badge{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;width:72px;min-width:72px;font-size:2.2rem;opacity:.35}
+.portal-banner{margin-bottom:14px;padding:14px 16px;border-radius:14px;border:1px solid var(--border);background:#fff;display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}
+.portal-banner strong{font-family:Poppins,sans-serif}
+.portal-banner p{margin:0;flex:1 1 200px;font-size:.85rem;color:var(--muted)}
+.portal-banner.sukses{border-color:#BBF7D0;background:linear-gradient(90deg,#F0FDF4,#fff)}
+.portal-banner.info{border-color:#BAE6FD;background:linear-gradient(90deg,#F0F9FF,#fff)}
+.portal-grid-kartu{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-bottom:18px}
+.portal-kartu{display:flex;flex-direction:column;gap:6px;padding:18px 18px 16px;border-radius:16px;border:1px solid var(--border);background:var(--card);text-decoration:none;color:inherit;transition:transform .12s,box-shadow .15s,border-color .15s;min-height:148px}
+a.portal-kartu:hover{transform:translateY(-2px);box-shadow:0 12px 28px rgba(15,23,42,.08);border-color:#A7F3D0}
+.portal-kartu small{font-size:.72rem;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+.portal-kartu h3{font-family:Poppins,sans-serif;font-size:1.35rem;margin:0;line-height:1.2}
+.portal-kartu-sub{margin:0;font-size:.78rem;color:var(--muted);line-height:1.45}
+.portal-kartu-link{margin-top:auto;font-size:.76rem;font-weight:600;color:var(--emerald)}
+.portal-kartu-atas{display:flex;justify-content:flex-end}
+.portal-kikon{font-size:1.35rem;opacity:.85}
+.warna-biru{border-top:3px solid #2563EB}
+.warna-emas{border-top:3px solid #D97706}
+.warna-hijau{border-top:3px solid #059669}
+.warna-amber{border-top:3px solid #F59E0B}
+.warna-abu{border-top:3px solid #94A3B8}
+.portal-pintasan{margin-bottom:18px}
+.portal-pintasan-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+.portal-pintasan-tile{display:flex;flex-direction:column;gap:4px;padding:14px;border-radius:14px;border:1px dashed var(--border);text-decoration:none;color:inherit;background:#FAFAFA;transition:background .12s,border-color .12s}
+.portal-pintasan-tile:hover{background:#F0FDF4;border-color:#6EE7B7}
+.portal-pintasan-tile strong{font-size:.88rem;font-family:Poppins,sans-serif}
+.portal-pintasan-tile span{font-size:.72rem;color:var(--muted);line-height:1.35}
+.pt-ikon{font-size:1.1rem}
+.portal-agenda-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.portal-agenda-list li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;padding:10px 12px;border-radius:12px;background:#F8FAFC;border:1px solid var(--border)}
+.portal-agenda-list span{font-size:.78rem;color:var(--muted)}
+.portal-bantuan p{font-size:.85rem;color:var(--muted);margin:0 0 12px}
+body.mode-portal .topbar-search{max-width:280px}
+@media(max-width:700px){.portal-hero{flex-direction:column}.portal-hero-badge{display:none}}
