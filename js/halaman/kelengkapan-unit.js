@@ -45,11 +45,13 @@
   function pasangFilterKec(ctx, st, halamanId, onUbah) {
     function setKec(v) {
       st.id_kecamatan = String(v || '');
+      var q = {};
+      if (st.id_unit && st.tahap === 'form') q.unit = st.id_unit;
+      if (st.id_kecamatan) q.kec = st.id_kecamatan;
       if (halamanId) {
-        var q = {};
-        if (st.id_unit) q.unit = st.id_unit;
-        if (st.id_kecamatan) q.kec = st.id_kecamatan;
-        Router.navigasi(halamanId, q);
+        var hashBaru = Router._hashPath(halamanId, q);
+        if (location.hash === hashBaru) onUbah();
+        else Router.navigasi(halamanId, q);
         return;
       }
       onUbah();
@@ -197,7 +199,7 @@
       '</div></div>';
     var itemUnit = p.item_unit || [];
     if (itemUnit.length) {
-      h += '<div class="kel-unit-blok"><h4>Dokumen unit (SK Unit LPPTKA Kota)</h4><div class="kelengkapan-grid">';
+      h += '<div class="kel-unit-blok"><h4>Dokumen unit (SK Unit LPPTKA &amp; SK Guru kolektif)</h4><div class="kelengkapan-grid">';
       itemUnit.forEach(function (it) { h += htmlItemUnit(p, it, bolehVerifikasi); });
       h += '</div></div>';
     }
@@ -208,7 +210,7 @@
       return h;
     }
     if (guruList.length) {
-      h += '<div class="kel-unit-blok" style="border-bottom:0"><h4>Dokumen per guru (SK, KTP, rekening)</h4></div>';
+      h += '<div class="kel-unit-blok" style="border-bottom:0"><h4>Dokumen per guru (KTP, rekening)</h4></div>';
     }
     guruList.forEach(function (g) {
       h += '<div class="kel-guru-blok"><div class="kel-guru-kepala"><strong>' + esc(g.nama || '-') + '</strong>' +

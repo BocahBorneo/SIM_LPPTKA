@@ -1,6 +1,7 @@
 var Halaman={};
 var Router={seq:0,HST:{},_pembersih:[],
-tampilkanUtama:function(id,ctx){location.hash="#/"+id;},navigasi:function(id,q){this.tampilkanUtama(id,q||{});},
+_hashPath:function(id,q){q=q||{};var s="";Object.keys(q).forEach(function(k){var v=q[k];if(v===undefined||v===null||v==="")return;s+=(s?"&":"?")+encodeURIComponent(k)+"="+encodeURIComponent(String(v));});return"#/"+id+s;},
+tampilkanUtama:function(id,q){location.hash=this._hashPath(id,q);},navigasi:function(id,q){this.tampilkanUtama(id,q||{});},
 _queryHash:function(raw){var q={},s=(raw||"").split("?")[1];if(!s)return q;
 s.split("&").forEach(function(pair){var i=pair.indexOf("="),k=i<0?pair:pair.slice(0,i),v=i<0?"":pair.slice(i+1);
 try{k=decodeURIComponent(k.replace(/\+/g," "));v=decodeURIComponent(v.replace(/\+/g," "));}catch(x){}
