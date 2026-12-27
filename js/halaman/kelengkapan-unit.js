@@ -155,7 +155,7 @@
     muat: function (q) {
       var pay = {};
       if (q && q.kec) pay.id_kecamatan = q.kec;
-      if (q && q.q) pay.q = q.q;
+      /* pencarian unit dilakukan di browser — tidak perlu round-trip API */
       return [['kelengkapan.ceklist', pay], ['ref.data', {}]];
     },
     render: function (ctx) {
@@ -163,13 +163,12 @@
       document.body.classList.remove('halaman-masuk');
       if (window.innerWidth < 900) document.body.classList.add('sidebar-tutup');
       var me = Sesi.me() || {};
-      var st = { id_kecamatan: filterKecDef(me), q: '' };
+      var st = { id_kecamatan: filterKecDef(me), q: String((ctx.q && ctx.q.q) || '').trim() };
       var dataCek = null;
 
       function muat(paksa) {
         var pay = {};
         if (st.id_kecamatan) pay.id_kecamatan = st.id_kecamatan;
-        if (st.q) pay.q = st.q;
         return Q('kelengkapan.ceklist', pay, paksa ? { paksa: true } : undefined).then(function (d) {
           if (ctx.basi()) return;
           dataCek = d;
@@ -177,9 +176,31 @@
         }).catch(function (er) { if (!ctx.basi()) Kom.toast(Kom.errMsg(er), 'galat'); });
       }
 
+      function barisTampil() {
+        var semua = (dataCek && dataCek.baris) || [];
+        var q = String(st.q || '').trim().toLowerCase();
+        if (!q) return semua;
+        return semua.filter(function (r) {
+          return String(r.nama_unit || '').toLowerCase().indexOf(q) >= 0 ||
+            String(r.nama_kecamatan || '').toLowerCase().indexOf(q) >= 0;
+        });
+      }
+
+      function ringkasDariBaris(baris) {
+        var lng = 0, blm = 0, pros = 0;
+        baris.forEach(function (r) {
+          if (r.status === 'Lengkap') lng++;
+          else if (r.status === 'Belum') blm++;
+          else pros++;
+        });
+        return { total: baris.length, lengkap: lng, proses: pros, belum: blm };
+      }
+
       function gambar() {
-        var g = (dataCek && dataCek.ringkas_global) || { total: 0, lengkap: 0, proses: 0, belum: 0 };
-        var baris = (dataCek && dataCek.baris) || [];
+        var baris = barisTampil();
+        var g = (!String(st.q || '').trim() && dataCek && dataCek.ringkas_global)
+          ? dataCek.ringkas_global
+          : ringkasDariBaris(baris);
         var h = Kom.kepala('Kelengkapan Administrasi Unit', 'Pantau kelengkapan KTP & rekening guru per unit. Klik unit untuk mengunggah dokumen.', tab('kelengkapan-ceklist'));
         h += '<div class="kartu kel-toolbar"><div class="filter-deret kel-filter-deret">' +
           toolbarFilterKec(Kom.ref, me, 'kel-cek-kec', st.id_kecamatan) +
@@ -218,11 +239,10 @@
         }
         Kom.gantiIsi(ctx.el, h);
 
-        ctx.on('#kel-cek-kec', 'change', function (e, t) { st.id_kecamatan = t.value; muat(true); });
-        var cariDebounce;
+        ctx.on('#kel-cek-kec', 'change', function (e, t) { st.id_kecamatan = t.value; st.q = ''; muat(true); });
         ctx.on('#kel-cek-cari', 'input', function (e, t) {
-          clearTimeout(cariDebounce);
-          cariDebounce = setTimeout(function () { st.q = t.value.trim(); muat(true); }, 320);
+          st.q = t.value.trim();
+          gambar();
         });
         function bukaUnit(id) {
           if (!id) return;
@@ -235,6 +255,13 @@
         ctx.on('.kel-unit-kartu', 'click', function (e, t) { bukaUnit(t.getAttribute('data-unit')); });
       }
 
+      var batch = ctx.muat;
+      if (batch && batch.hasil && batch.hasil.length >= 1) {
+        Kom.ref = batch.hasil[1] || Kom.ref || {};
+        dataCek = batch.hasil[0];
+        gambar();
+        return Promise.resolve();
+      }
       return Q('ref.data', {}).then(function (ref) {
         Kom.ref = ref || {};
         return muat(false);
