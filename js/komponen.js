@@ -53,6 +53,9 @@ var Kom = {
   },
 
   menuAda: function (id) {
+    /* Halaman turunan (cetak / editor template / studio) ikut izin menu induknya. */
+    var INDUK = { 'doc-cetak': 'doc-arsip', 'doc-naskah': 'doc-arsip', 'sh-studio-sertifikat': 'sh-sertifikat' };
+    if (INDUK[id]) id = INDUK[id];
     var found = false;
     Kom.menuDariBoot().forEach(function (m) {
       if (m.id === id) found = true;

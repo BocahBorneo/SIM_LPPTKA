@@ -935,21 +935,40 @@
   }
   function docGantiVariabel(teks, data, doc) {
     if (!teks) return '';
-    var levelRomawi = ['', 'I', 'II', 'III'][Number(data.level_syahadah)] || String(data.level_syahadah || '');
+    var levelRomawi = ['', 'I', 'II', 'III', 'IV', 'V', 'VI'][Number(data.level_syahadah)] || String(data.level_syahadah || data.level || '');
     var unit = data.nomor_unit ? '[' + (data.nomor_unit || '') + '] ' + (data.nama_unit || '') : (data.nama_unit || '');
     return String(teks)
-      .replace(/\{\{nama\}\}/g, data.nama || '-')
+      .replace(/\{\{nama\}\}/g, data.nama || data.nama_lengkap || '-')
+      .replace(/\{\{nama_lengkap\}\}/g, data.nama_lengkap || data.nama || '-')
       .replace(/\{\{nomor_induk\}\}/g, data.nomor_induk || '—')
       .replace(/\{\{nama_unit\}\}/g, data.nama_unit || '—')
       .replace(/\{\{nomor_unit\}\}/g, data.nomor_unit || '')
       .replace(/\{\{unit_lengkap\}\}/g, unit || '—')
       .replace(/\{\{nama_kecamatan\}\}/g, data.nama_kecamatan || '—')
+      .replace(/\{\{level\}\}/g, data.level || data.level_diujikan || '—')
+      .replace(/\{\{level_diujikan\}\}/g, data.level_diujikan || data.level || '—')
       .replace(/\{\{level_romawi\}\}/g, levelRomawi)
       .replace(/\{\{level_syahadah\}\}/g, levelRomawi)
       .replace(/\{\{nilai_akhir\}\}/g, data.nilai_akhir != null && data.nilai_akhir !== '' ? String(data.nilai_akhir) : '—')
       .replace(/\{\{predikat\}\}/g, data.predikat || '—')
       .replace(/\{\{kategori_gagal\}\}/g, data.kategori_gagal || '—')
-      .replace(/\{\{nomor_surat\}\}/g, (doc && doc.nomor) || '');
+      .replace(/\{\{judul_jenis\}\}/g, data.judul_jenis || 'SURAT KETERANGAN')
+      .replace(/\{\{tempat_lahir\}\}/g, data.tempat_lahir || '—')
+      .replace(/\{\{tanggal_lahir\}\}/g, data.tanggal_lahir || '—')
+      .replace(/\{\{ttl\}\}/g, data.ttl || ((data.tempat_lahir || '') + (data.tanggal_lahir ? ', ' + data.tanggal_lahir : '')).replace(/^, /, '') || '—')
+      .replace(/\{\{nama_orangtua\}\}/g, data.nama_orangtua || '—')
+      .replace(/\{\{prestasi\}\}/g, data.prestasi || '—')
+      .replace(/\{\{status_sktb\}\}/g, data.status_sktb || '—')
+      .replace(/\{\{label_sementara\}\}/g, data.label_sementara || '')
+      .replace(/\{\{nomor_sktb\}\}/g, data.nomor_sktb || '')
+      .replace(/\{\{sisa_remedial\}\}/g, data.sisa_remedial || '')
+      .replace(/\{\{nilai_tahap1\}\}/g, data.nilai_tahap1 || '—')
+      .replace(/\{\{fashohah\}\}/g, data.fashohah != null && data.fashohah !== '' ? String(data.fashohah) : '—')
+      .replace(/\{\{tajwid\}\}/g, data.tajwid != null && data.tajwid !== '' ? String(data.tajwid) : '—')
+      .replace(/\{\{nama_ttd\}\}/g, data.nama_ttd || '—')
+      .replace(/\{\{penandatangan\}\}/g, data.penandatangan || '')
+      .replace(/\{\{periode\}\}/g, data.periode || '')
+      .replace(/\{\{nomor_surat\}\}/g, (doc && doc.nomor) || data.nomor_surat || '');
   }
 
   function docParagrafNaskah(teks, data, doc) {
@@ -980,7 +999,9 @@
     var tpl = (d.template && d.template.id_template) || doc.id_template || '';
     var naskah = (d.template && d.template.naskah) || {};
     var peng = docPengaturanDari(d);
-    var logo = peng.kop.logo_url || (window.CONFIG && CONFIG.APP_LOGO_URL) || '';
+    var media = (d && d.media) || {};
+    var logo = media.logo_lembaga_url || peng.kop.logo_url || (window.CONFIG && CONFIG.APP_LOGO_URL) || '';
+    var latar = (tpl.indexOf('TPL-MQ-') === 0 && media.latar_url) ? media.latar_url : '';
     var verif = doc.token_qr || '';
     var verifTampil = peng.verif.tampil !== false && peng.verif.tampil !== 'Tidak';
     var kop = '<header class="doc-kop">' + (logo ? '<img class="doc-logo" src="' + esc(logo) + '" alt=""/>' : '') +
@@ -1017,6 +1038,31 @@
         docParagrafNaskah(naskah.isi_penutup || 'Mohon hadir pada jadwal remedial yang akan diinformasikan oleh pengurus kecamatan/unit masing-masing. Demikian surat ini kami sampaikan, atas perhatian dan kerjasamanya kami ucapkan terima kasih.', data, doc) +
         '<p class="doc-penutup">' + penutup + '</p>' + qr + '</article>';
     }
+    if (tpl === 'TPL-MQ-SKTB' || tpl === 'TPL-MQ-REMEDIAL' || tpl === 'TPL-MQ-PEMBINAAN') {
+      var judulMq = naskah.judul || (tpl === 'TPL-MQ-SKTB' ? 'Surat Keterangan Tamat Belajar' : (tpl === 'TPL-MQ-REMEDIAL' ? 'Surat Remedial Munaqosah' : 'Surat Keterangan Pembinaan'));
+      var labelMq = naskah.label_tujuan || (tpl === 'TPL-MQ-SKTB' ? 'Yang bertanda tangan di bawah ini menerangkan bahwa:' : 'Kepada Yth. Kepala Unit');
+      var isiMq = (naskah.isi_utama || '').trim();
+      var isiBaku = tpl === 'TPL-MQ-SKTB'
+        ? 'Santri Nomor {{nomor_induk}} atas nama {{nama_lengkap}}, lahir di {{tempat_lahir}} tanggal {{tanggal_lahir}}, anak dari {{nama_orangtua}}, telah menyelesaikan pendidikan di unit kami dengan prestasi {{prestasi}}.'
+        : (tpl === 'TPL-MQ-REMEDIAL' ? 'Peserta {{nama}} ({{nomor_induk}}) dinyatakan lulus bersyarat dan perlu remedial pada materi: {{kategori_gagal}}.' : 'Peserta {{nama}} belum memenuhi nilai minimal tahap 1 (bacaan {{fashohah}}, tajwid {{tajwid}}). Perlu pembinaan lanjutan di unit.');
+      var tblMq = '';
+      if (naskah.tampil_tabel !== false && naskah.tampil_tabel !== 'Tidak') {
+        if (tpl === 'TPL-MQ-SKTB') tblMq = '<table class="doc-tabel"><tr><th>Nomor Santri</th><th>Nama Lengkap</th><th>Tempat, Tanggal Lahir</th><th>Nama Orangtua</th></tr><tr><td>' + esc(data.nomor_induk || '—') + '</td><td>' + esc(data.nama_lengkap || data.nama || '—') + '</td><td>' + esc(data.ttl || ((data.tempat_lahir || '') + (data.tanggal_lahir ? ', ' + data.tanggal_lahir : '')).replace(/^, /, '') || '—') + '</td><td>' + esc(data.nama_orangtua || '—') + '</td></tr></table>';
+        else tblMq = '<table class="doc-tabel"><tr><th>Nilai akhir</th><th>Predikat</th><th>Kategori belum lulus</th></tr><tr><td>' + esc(String(data.nilai_akhir != null && data.nilai_akhir !== '' ? data.nilai_akhir : '—')) + '</td><td>' + esc(data.predikat || '—') + '</td><td>' + esc(data.kategori_gagal || '—') + '</td></tr></table>';
+      }
+      var sementaraMq = tpl === 'TPL-MQ-SKTB' && data.label_sementara ? '<p class="doc-sementara">' + esc(data.label_sementara) + (data.sisa_remedial ? ' · Sisa remedial: ' + esc(data.sisa_remedial) : '') + '</p>' : '';
+      var unitMq = data.nama_unit ? esc('[' + (data.nomor_unit || '') + '] ' + data.nama_unit) : '';
+      return '<article class="doc-lembar' + (latar ? ' doc-berlatar' : '') + '"' + (latar ? ' style="background-image:url(\'' + esc(latar) + '\')"' : '') + '>' + kop +
+        '<p class="doc-nomor">Nomor: <strong>' + esc(doc.nomor || '') + '</strong></p>' +
+        '<h2 class="doc-judul">' + esc(judulMq) + '</h2>' + sementaraMq +
+        '<p>' + esc(labelMq) + '<br/><strong>' + esc(data.nama_lengkap || data.nama || '-') + '</strong><br/>Nomor Induk: ' + esc(data.nomor_induk || '—') + '<br/>' +
+        unitMq + (unitMq ? ' • Kec. ' : 'Kec. ') + esc(data.nama_kecamatan || '—') + '</p>' +
+        docParagrafNaskah(naskah.salam !== undefined ? naskah.salam : 'Assalamu\'alaikum warahmatullahi wabarakatuh.', data, doc) +
+        (isiMq ? docParagrafNaskah(isiMq, data, doc) : docParagrafNaskah(isiBaku, data, doc)) +
+        tblMq +
+        docParagrafNaskah(naskah.isi_penutup || 'Demikian surat ini kami sampaikan untuk digunakan sebagaimana mestinya.', data, doc) +
+        (tpl === 'TPL-MQ-SKTB' && data.nama_ttd ? '<p class="doc-penutup">' + penutup + '<br/><span>' + esc(data.nama_ttd) + '</span></p>' : '<p class="doc-penutup">' + penutup + '</p>') + qr + '</article>';
+    }
     var isi = docParagraf(data.isi) || docParagraf(data.perihal) || '<p>' + esc(doc.judul || '') + '</p>';
     return '<article class="doc-lembar">' + kop +
       '<p class="doc-nomor">Nomor: <strong>' + esc(doc.nomor || '') + '</strong></p>' +
@@ -1024,6 +1070,27 @@
       (data.periode ? '<p class="doc-nomor">Periode: ' + esc(data.periode) + '</p>' : '') +
       '<div class="doc-isi">' + isi + '</div>' +
       '<p class="doc-penutup">' + penutup + '</p>' + qr + '</article>';
+  }
+
+  /** Kompres gambar unggahan (logo/latar) sebelum dikirim ke server. */
+  function mqKompresGambar(file, maxW, ok, gagal) {
+    var fr = new FileReader();
+    fr.onload = function () {
+      var img = new Image();
+      img.onload = function () {
+        var w = img.width, h = img.height, max = maxW || 1680;
+        if (w > max) { h = Math.round(h * max / w); w = max; }
+        var cv = document.createElement('canvas');
+        cv.width = w; cv.height = h;
+        cv.getContext('2d').drawImage(img, 0, 0, w, h);
+        var mime = String(file.type || '').indexOf('png') >= 0 ? 'image/png' : 'image/jpeg';
+        try { ok(cv.toDataURL(mime, mime === 'image/png' ? 0.92 : 0.85)); } catch (e) { gagal(e); }
+      };
+      img.onerror = function () { gagal(new Error('Gambar tidak valid.')); };
+      img.src = fr.result;
+    };
+    fr.onerror = function () { gagal(new Error('Gagal membaca berkas.')); };
+    fr.readAsDataURL(file);
   }
 
   /** Editor template surat — gas-doc-engine ringkas: naskah + kop + penandatangan + verifikasi + nomor/tanggal. */
@@ -1052,13 +1119,30 @@
         var g0 = paket.sumber_google || { engine: 'docs', file_id: '', url: '' };
         var meta = paket.meta || {};
         var vars = paket.var_tersedia || ['nama', 'nomor_induk', 'unit_lengkap', 'nama_kecamatan', 'level_romawi', 'nilai_akhir', 'predikat', 'kategori_gagal'];
-        var kembali = tpl === 'TPL-SH-REMEDIAL' ? '#/sh-remedial' : '#/doc-arsip';
+        var kembali = tpl === 'TPL-SH-REMEDIAL' ? '#/sh-remedial' : (tpl === 'TPL-MQ-SKTB' ? '#/mq-sertifikat' : (tpl.indexOf('TPL-MQ-') === 0 ? '#/mq-remedial' : '#/doc-arsip'));
         var contohData = {
           nama: 'Ahmad Contoh, S.Pd.', nomor_induk: 'UST-2026-001', nama_unit: 'LPQ Al-Ikhlas', nomor_unit: '12',
           nama_kecamatan: 'Tarakan Barat', level_syahadah: 1, nilai_akhir: 68, predikat: 'Remedial',
           kategori_gagal: 'Tajwid, Qiroah', isi: 'Contoh isi surat resmi. Paragraf baru dipisahkan baris kosong.',
           tanggal_surat: new Date().toISOString().slice(0, 10)
         };
+        if (tpl === 'TPL-MQ-SKTB') {
+          contohData = {
+            nama: 'Sulthan Zhafran Dzikri Al Jamal', nama_lengkap: 'Sulthan Zhafran Dzikri Al Jamal', nomor_induk: '26.093',
+            nama_unit: 'Unit 122 Baiturrahman', nomor_unit: '122', nama_kecamatan: 'Tarakan Barat',
+            tempat_lahir: 'Tarakan', tanggal_lahir: '10 Februari 2015', ttl: 'Tarakan, 10 Februari 2015',
+            nama_orangtua: 'Jamaluddin, S.T., M.H', level: 'C', prestasi: 'Cukup', status_sktb: 'Draf',
+            label_sementara: '', nomor_sktb: 'A-0001/34.02.09.122/XI/2026', nilai_akhir: 86, predikat: 'Jayyid',
+            sisa_remedial: '', nilai_tahap1: '88 / 85', judul_jenis: 'SURAT KETERANGAN TAMAT BELAJAR',
+            tanggal_surat: new Date().toISOString().slice(0, 10)
+          };
+        } else if (tpl === 'TPL-MQ-REMEDIAL') {
+          contohData.nama = 'Aisyah Contoh'; contohData.nama_lengkap = 'Aisyah Contoh';
+          contohData.level = 'C'; contohData.kategori_gagal = 'hafalan, kelancaran'; contohData.nilai_akhir = 72; contohData.predikat = 'Maqbul';
+        } else if (tpl === 'TPL-MQ-PEMBINAAN') {
+          contohData.nama = 'Bilal Contoh'; contohData.nama_lengkap = 'Bilal Contoh';
+          contohData.fashohah = 54; contohData.tajwid = 58;
+        }
         var contohDoc = { nomor: 'DOC/2026/12/0001', dibuat: new Date().toISOString().slice(0, 10), judul: 'Contoh Judul Surat', token_qr: 'CONTOH-PRATINJAU-TOKEN' };
 
         function nilai(sel, dflt) { var el = ctx.el.querySelector(sel); return el ? (el.type === 'checkbox' ? el.checked : el.value) : (dflt === undefined ? '' : dflt); }
@@ -1069,6 +1153,14 @@
             verifikasi: { tampil: !!nilai('#doc-ver-tampil', true), teks: nilai('[name="ver_teks"]') },
             nomor: { format: nilai('[name="nom_format"]'), prefix: nilai('[name="nom_prefix"]') },
             tanggal: { format: nilai('[name="tgl_format"]') }
+          };
+        }
+        var med0 = paket.media || {};
+        function mediaLokal() {
+          if (tpl.indexOf('TPL-MQ-') !== 0) return {};
+          return {
+            logo_lembaga_url: nilai('[name="mq_media_logo"]', med0.logo_lembaga_url || ''),
+            latar_url: nilai('[name="mq_media_latar"]', med0.latar_url || '')
           };
         }
         function naskahLokal() {
@@ -1093,7 +1185,8 @@
             dokumen: contohDoc, data: contohData,
             lembaga: { nama: (window.CONFIG && CONFIG.APP_NAMA) || 'LPPTKA-BKPRMI Kota Tarakan', tagline: 'Pratinjau naskah' },
             template: { id_template: tpl, naskah: naskahLokal() },
-            pengaturan: pL
+            pengaturan: pL,
+            media: mediaLokal()
           });
           zona.querySelectorAll('[data-doc-qr]').forEach(function (el) { docMuatQr(el, el.getAttribute('data-doc-qr')); });
         }
@@ -1110,6 +1203,21 @@
           '<label>Isi utama<textarea name="isi_utama" rows="4" class="input-penuh">' + esc(n.isi_utama || '') + '</textarea></label>' +
           '<label>Isi penutup<textarea name="isi_penutup" rows="4" class="input-penuh">' + esc(n.isi_penutup || '') + '</textarea></label>' +
           '<label class="baris-check"><input type="checkbox" id="doc-naskah-no-tabel"' + (n.tampil_tabel === false || n.tampil_tabel === 'Tidak' ? ' checked' : '') + '/> Sembunyikan tabel nilai</label>' +
+          (tpl.indexOf('TPL-MQ-') === 0 ? (function () {
+            var m0 = paket.media || {};
+            return '<h3>Latar &amp; Logo (khusus Munaqosah)</h3>' +
+              '<div class="mq-media-grid">' +
+              '<label class="bidang lebar"><span>Logo lembaga (opsional)</span>' +
+              '<input type="file" accept="image/png,image/jpeg,image/webp" class="mq-media-file" data-jenis="logo"/>' +
+              '<input name="mq_media_logo" class="input-penuh" value="' + esc(m0.logo_lembaga_url || '') + '" placeholder="URL logo lembaga (kosongkan = logo aplikasi)"/>' +
+              '<img class="mq-media-prev" src="' + esc(m0.logo_lembaga_url || '') + '" alt=""' + (m0.logo_lembaga_url ? '' : ' hidden') + ' style="max-height:60px;margin-top:6px"/></label>' +
+              '<label class="bidang lebar"><span>Latar surat / SKTB (opsional)</span>' +
+              '<input type="file" accept="image/png,image/jpeg,image/webp" class="mq-media-file" data-jenis="latar"/>' +
+              '<input name="mq_media_latar" class="input-penuh" value="' + esc(m0.latar_url || '') + '" placeholder="URL gambar latar A4 (kosongkan = tanpa latar)"/>' +
+              '<img class="mq-media-prev" src="' + esc(m0.latar_url || '') + '" alt=""' + (m0.latar_url ? '' : ' hidden') + ' style="max-height:90px;margin-top:6px;border:1px solid var(--border);border-radius:6px"/></label>' +
+              '<p class="meta lebar">Unggah PNG/JPG (diunggah ke Drive lembaga). Latar menutupi seluruh lembar A4 — sisakan area kosong untuk teks. Kosongkan URL lalu klik <strong>Simpan</strong> untuk menghapus.</p>' +
+              '</div>';
+          })() : '') +
           '<h3>Template Google (opsional)</h3>' +
           '<p class="meta">Desain di Google Docs / Sheets / Slides dengan placeholder <code>{{nama}}</code>. Tempel tautan atau ID file (akun GAS punya akses baca). Hasil cetak tetap lewat pratinjau HTML aplikasi.</p>' +
           '<label>Jenis file<select name="g_engine" class="input-penuh">' +
@@ -1183,9 +1291,36 @@
             Kom.toast(Kom.errMsg(er), 'galat');
           });
         });
+        if (tpl.indexOf('TPL-MQ-') === 0) {
+          ctx.on('.mq-media-file', 'change', function (e, inp) {
+            var f = inp.files && inp.files[0];
+            if (!f) return;
+            var jenis = inp.getAttribute('data-jenis') || 'latar';
+            var target = jenis === 'logo' ? '[name="mq_media_logo"]' : '[name="mq_media_latar"]';
+            var lbl = inp.closest('.bidang');
+            var prev = lbl && lbl.querySelector('.mq-media-prev');
+            Kom.toast('Mengompres & mengunggah ' + jenis + '…', 'info');
+            mqKompresGambar(f, 1680, function (dataUrl) {
+              T('mq.template.unggah', { jenis: jenis, data_url: dataUrl }, { lengkap: true }).then(function (r) {
+                var url = (r && r.data && r.data.url) || (r && r.url) || '';
+                if (!url) throw new Error('URL gambar tidak diterima dari server.');
+                var fld = ctx.el.querySelector(target);
+                if (fld) fld.value = url;
+                if (prev) { prev.src = url; prev.hidden = false; }
+                inp.value = '';
+                Kom.toast(jenis === 'logo' ? 'Logo diunggah — cek pratinjau, lalu Simpan.' : 'Latar diunggah — cek pratinjau, lalu Simpan.', 'sukses');
+                pratinjau();
+              }).catch(function (er) { Kom.toast(Kom.errMsg(er), 'galat'); });
+            }, function (er) { Kom.toast(Kom.errMsg(er), 'galat'); });
+          });
+        }
         ctx.on('#doc-naskah-simpan', 'click', function (e, btn) {
           btn.disabled = true;
           T('doc.template.simpan', { id_template: tpl, naskah: naskahLokal(), pengaturan: pengLokal(), sumber_google: sumberGoogleLokal() }, { lengkap: true }).then(function () {
+            if (tpl.indexOf('TPL-MQ-') === 0) {
+              return T('mq.template.media.simpan', { media: { logo_lembaga_url: nilai('[name="mq_media_logo"]', (paket.media || {}).logo_lembaga_url || ''), latar_url: nilai('[name="mq_media_latar"]', (paket.media || {}).latar_url || '') } }, { lengkap: true });
+            }
+          }).then(function () {
             Kom.toast('Template surat disimpan.', 'sukses');
             Kom.segar();
             btn.disabled = false;
@@ -1231,13 +1366,16 @@
       Router._pembersih.push(function () { document.body.classList.remove('cetak-dokumen'); });
       return Q('doc.detail', { id_dokumen: id }, { paksa: true }).then(function (d) {
         if (ctx.basi()) return;
+        var tplId = String((d && d.dokumen && d.dokumen.id_template) || (d && d.template && d.template.id_template) || '');
+        var kembaliKe = tplId === 'TPL-MQ-SKTB' ? '#/mq-sertifikat' : (tplId === 'TPL-MQ-REMEDIAL' || tplId === 'TPL-MQ-PEMBINAAN' ? '#/mq-remedial' : '#/doc-arsip');
+        var kembaliLabel = tplId.indexOf('TPL-MQ-') === 0 ? (tplId === 'TPL-MQ-SKTB' ? '← SKTB' : '← Remedial & Pembinaan') : '← Arsip';
         var html = '<div class="doc-toolbar no-print"><button type="button" class="btn btn-hijau" id="doc-btn-cetak">Cetak / PDF</button>' +
-          '<button type="button" class="btn btn-ghost" id="doc-btn-arsip">← Arsip</button></div>' +
+          '<button type="button" class="btn btn-ghost" id="doc-btn-arsip">' + kembaliLabel + '</button></div>' +
           '<div id="doc-zona" class="doc-zona">' + docHtmlSurat(d) + '</div>';
         ctx.el.innerHTML = Kom.kepala('Cetak Dokumen', 'Pratinjau dokumen resmi — simpan sebagai PDF lewat dialog cetak browser.', '') + html;
         ctx.el.querySelectorAll('[data-doc-qr]').forEach(function (el) { docMuatQr(el, el.getAttribute('data-doc-qr')); });
         ctx.on('#doc-btn-cetak', 'click', function () { window.print(); });
-        ctx.on('#doc-btn-arsip', 'click', function () { location.hash = '#/doc-arsip'; });
+        ctx.on('#doc-btn-arsip', 'click', function () { location.hash = kembaliKe; });
       }).catch(function (er) {
         if (!ctx.basi()) ctx.el.innerHTML = '<div class="kartu"><p class="galat">' + esc(Kom.errMsg(er)) + '</p></div>';
       });

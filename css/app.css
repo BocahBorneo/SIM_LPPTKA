@@ -1055,6 +1055,23 @@ tr.sh-rekap-total td{background:#F0FDF4;border-top:2px solid var(--emerald)}
 .doc-qr .meta{font-size:8pt;color:#6B7280;word-break:break-all;text-align:center}
 .doc-zona .doc-qr{position:absolute;right:22mm;bottom:16mm;margin:0}
 .zona-ttd{display:flex;justify-content:flex-end;margin-top:8mm}
+/* —— Latar & catatan khusus SKTB / surat Munaqosah —— */
+.doc-lembar.doc-berlatar{background-size:cover;background-position:center;background-repeat:no-repeat;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.doc-sementara{display:inline-block;margin:0 auto 4mm;padding:1mm 4mm;border:0.4mm solid #B45309;border-radius:1mm;color:#92400E;font-size:9.5pt;font-weight:700;letter-spacing:.06em;text-align:center;width:100%;box-sizing:border-box}
+@media print{.doc-lembar.doc-berlatar{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+.mq-sk-filter{margin-bottom:12px}
+.mq-sk-filter .filter-deret{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.mq-sk-filter .filter-deret select{min-width:180px;flex:1 1 220px}
+.mq-sk-filter .toolbar-cari{flex:1 1 240px;min-width:200px}
+.mq-sk-kpi{grid-template-columns:repeat(5,minmax(0,1fr));margin-bottom:14px}
+.mq-sk-kpi .kpi{min-height:100px}
+.mq-sk-kpi .kpi-ikon{font-size:.85rem}
+.mq-sk-catatan{margin:10px 2px 0}
+.mq-rm-nilai{width:84px;text-align:center}
+.mq-media-prev{display:block;max-width:100%;object-fit:contain;border:1px solid var(--border);border-radius:6px}
+@media(max-width:1100px){.mq-sk-kpi{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:700px){.mq-sk-kpi{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
 
 /* —— Cetak: hanya konten sertifikat / dokumen —— */
 @page sert-sheet{size:A4 landscape;margin:0}

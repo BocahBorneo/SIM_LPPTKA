@@ -976,94 +976,471 @@
   };
 
 
+  /* ============== SKTB / SERTIFIKAT LULUS ============== */
+  var MQ_STATUS_SKTB = {
+    '': 'Belum ada draf',
+    'Draf': 'Draf',
+    'Sementara': 'SKTB Sementara',
+    'Menunggu terbit': 'Menunggu terbit',
+    'Terbit': 'Terbit'
+  };
+  function mqStatusSktbBadge(st) {
+    var s = String(st || '');
+    if (s === 'Terbit') return Kom.badge('Terbit', 'hijau');
+    if (s === 'Sementara' || s === 'Menunggu terbit') return Kom.badge(MQ_STATUS_SKTB[s] || s, 'amber');
+    if (s === 'Draf') return Kom.badge('Draf', 'biru');
+    return Kom.badge('Belum ada draf', 'abu');
+  }
+  function mqOpsiAgenda(ag) {
+    return '<option value="">— Semua agenda —</option>' + (ag || []).map(function (a) {
+      return '<option value="' + esc(a.id_agenda_mq) + '">' + esc(a.judul || a.id_agenda_mq) + ' (' + esc(a.periode || '—') + ')</option>';
+    }).join('');
+  }
+  function mqOpsiKec(me, aktif) {
+    return Kom.opsiFilterKec(Kom.ref, me).map(function (o) {
+      return '<option value="' + esc(o.v) + '"' + (String(o.v) === String(aktif) ? ' selected' : '') + '>' + esc(o.t) + '</option>';
+    }).join('');
+  }
+  function mqPillsKec(me, aktif) {
+    var out = '<div class="tab-pill mq-sk-pills no-print" role="tablist" aria-label="Filter kecamatan">';
+    Kom.opsiFilterKec(Kom.ref, me).forEach(function (o) {
+      out += '<button type="button" class="tab-tombol' + (String(o.v) === String(aktif) ? ' aktif' : '') + '" data-mq-kec="' + esc(o.v) + '">' + esc(o.v ? o.t : 'Semua') + '</button>';
+    });
+    return out + '</div>';
+  }
+  /** Gambar pratinjau kecil (data URL / URL) untuk template munaqosah. */
+  function mqKompresGambar_(file, maxW, ok, gagal) {
+    var fr = new FileReader();
+    fr.onload = function () {
+      var img = new Image();
+      img.onload = function () {
+        var w = img.width, h = img.height, max = maxW || 1680;
+        if (w > max) { h = Math.round(h * max / w); w = max; }
+        var cv = document.createElement('canvas');
+        cv.width = w; cv.height = h;
+        cv.getContext('2d').drawImage(img, 0, 0, w, h);
+        var mime = String(file.type || '').indexOf('png') >= 0 ? 'image/png' : 'image/jpeg';
+        try { ok(cv.toDataURL(mime, mime === 'image/png' ? 0.92 : 0.85)); } catch (e) { gagal(e); }
+      };
+      img.onerror = function () { gagal(new Error('Gambar tidak valid.')); };
+      img.src = fr.result;
+    };
+    fr.onerror = function () { gagal(new Error('Gagal membaca berkas.')); };
+    fr.readAsDataURL(file);
+  }
+  function mqKembaliKe(active, q) {
+    var hash = Router._hashPath(active, q || {});
+    if (location.hash === hash) { Router.segarkanDiam(); return; }
+    Router.navigasi(active, q || {});
+  }
+
   Halaman['mq-sertifikat'] = {
-    muat: function () { return [['mq.sktb', {}], ['mq.agenda.opsi', {}]]; },
+    muat: function (q) {
+      var pay = { id_agenda_mq: (q && (q.agenda || q.id_agenda_mq)) || '', mode: 'semua' };
+      var me = (window.Sesi && Sesi.me && Sesi.me()) || {};
+      if (q && (q.kec || q.id_kecamatan)) pay.id_kecamatan = q.kec || q.id_kecamatan;
+      else if (me.role === 'supervisi_kec' && me.id_kecamatan) pay.id_kecamatan = String(me.id_kecamatan);
+      return [['mq.sktb', pay], ['mq.agenda', { hal: 1, ukuran: 40 }], ['ref.data', {}]];
+    },
     render: function (ctx) {
-      document.body.classList.add('halaman-app');
-      var st = { id_agenda_mq: '', id_kecamatan: '' };
-      function gambar(d, agenda) {
-        if (ctx.basi()) return;
-        var rows = d.baris || [];
-        var h = kepala('SKTB — Surat Keterangan Tamat Belajar', 'Draft / SKTB sementara (lulus bersyarat) / konfirmasi terbit.', 'mq-sertifikat');
-        h += '<div class="kartu toolbar"><select id="mq-sk-ag" class="filter-pilih"><option value="">Semua agenda</option>' +
-          (agenda.baris || []).map(function (a) { return '<option value="' + esc(a.id_agenda_mq) + '">' + esc(a.judul || a.id_agenda_mq) + '</option>'; }).join('') + '</select></div>';
-        h += '<div class="table-wrap"><table class="tabel"><thead><tr><th>Santri</th><th>Unit</th><th>Kelulusan</th><th>SKTB</th><th>Aksi</th></tr></thead><tbody>';
-        if (!rows.length) h += '<tr><td colspan="5" class="kosong">Belum ada peserta siap SKTB</td></tr>';
-        rows.forEach(function (r) {
-          h += '<tr><td><strong>' + esc(r.nama_santri) + '</strong><br><small>' + esc(r.no_registrasi || '') + '</small></td>';
-          h += '<td>' + esc(r.nama_unit) + '</td><td>' + Kom.badge(r.status_kelulusan || '-', r.status_kelulusan === 'Lulus Bersyarat' ? 'amber' : 'hijau') + '</td>';
-          h += '<td>' + esc(r.sktb_status || '—') + '</td><td class="kolom-aksi">';
-          h += '<button type="button" class="btn btn-kecil btn-hijau" data-skdraf="' + esc(r.id_pendaftaran) + '">Draft SKTB</button> ';
-          if ((Sesi.me() || {}).role === 'super_admin' || (Sesi.me() || {}).role === 'pengurus_kota') {
-            h += '<button type="button" class="btn btn-kecil" data-skterbit="' + esc(r.id_pendaftaran) + '">Konfirmasi terbit</button>';
-          }
-          h += ' <button type="button" class="btn btn-kecil btn-ghost" data-sklihat="' + esc(r.id_dokumen_sktb) + '">Lihat</button></td></tr>';
-        });
-        h += '</tbody></table></div>';
-        ctx.el.innerHTML = h;
-        ctx.on('[data-skdraf]', 'click', function (e, t) {
-          var id = t.getAttribute('data-skdraf');
-          T('mq.sktb.draf', { id_pendaftaran: id }, { lengkap: true }).then(function (res) {
-            Kom.toast('Draft SKTB dibuat: ' + (res.nomor || ''));
-            if (res.id_dokumen) location.hash = '#/verifikasi-dok?token=' + encodeURIComponent(res.token_qr || res.nomor || '');
-            Q('mq.sktb', { id_agenda_mq: st.id_agenda_mq, id_kecamatan: st.id_kecamatan }, { paksa: true }).then(function (d2) { gambar(d2, agenda); });
-          }).catch(function (er) { Kom.toast(Kom.errMsg(er), 'galat'); });
-        });
-        ctx.on('[data-skterbit]', 'click', function (e, t) {
-          if (!confirm('Konfirmasi penerbitan SKTB resmi untuk peserta ini?')) return;
-          T('mq.sktb.terbit', { id_pendaftaran: t.getAttribute('data-skterbit') }, { lengkap: true }).then(function () {
-            Kom.toast('SKTB diterbitkan.'); Q('mq.sktb', st, { paksa: true }).then(function (d2) { gambar(d2, agenda); });
-          }).catch(function (er) { Kom.toast(Kom.errMsg(er), 'galat'); });
+      siapkan(ctx);
+      var me = Sesi.me() || {};
+      var kosong = [];
+      var st = {
+        agenda: String((ctx.q && (ctx.q.agenda || ctx.q.id_agenda_mq)) || ''),
+        kec: (function () {
+          var u = ctx.q && (ctx.q.kec || ctx.q.id_kecamatan);
+          if (u) return String(u);
+          if (me.role === 'supervisi_kec' && me.id_kecamatan) return String(me.id_kecamatan);
+          return '';
+        })(),
+        q: '',
+        baris: [],
+        ringkas: {},
+        agendas: []
+      };
+
+      function bacaDari(d) {
+        d = d || {};
+        st.baris = d.baris || [];
+        st.ringkas = d.ringkas || {};
+      }
+      function muat(paksa) {
+        var pay = { id_agenda_mq: st.agenda, mode: 'semua' };
+        if (st.kec) pay.id_kecamatan = st.kec;
+        return Q('mq.sktb', pay, paksa ? { paksa: true } : undefined).then(function (d) {
+          if (ctx.basi()) return;
+          bacaDari(d);
+          gambar();
+        }).catch(function (er) { if (!ctx.basi()) galatKartu(ctx, 'SKTB / Sertifikat Lulus', 'Terbitkan draf dari nilai; pengurus kota konfirmasi TERBIT.', 'mq-sertifikat', er); });
+      }
+      function saring(rows) {
+        if (!st.q) return rows;
+        var ql = st.q.toLowerCase();
+        return rows.filter(function (r) {
+          return String((r.nama_santri || '') + ' ' + (r.nomor_induk || '') + ' ' + (r.nama_unit || '') + ' ' + (r.nomor_sktb || '')).toLowerCase().indexOf(ql) >= 0;
         });
       }
-      Promise.all([Q('mq.sktb', {}), Q('mq.agenda.opsi', {})]).then(function (r) {
-        if (ctx.basi()) return; gambar(r[0], r[1]);
-      }).catch(function (er) { galatKartu(ctx, 'SKTB', '', 'mq-sertifikat', er); });
+      var kelola = bolehKelola(me);
+      var admin = (function () { var rs = (me.roles || [me.role]); return rs.indexOf('super_admin') >= 0 || rs.indexOf('pengurus_kota') >= 0; })();
+      var bolehTpl = kelola && Kom.menuAda('doc-naskah');
+      function gambar() {
+        var kanan = kelola
+          ? (bolehTpl ? '<button type="button" class="btn btn-hijau btn-kecil" id="mq-sk-tpl">Studio template SKTB</button> ' : '') +
+            '<button type="button" class="btn btn-ghost btn-kecil" id="mq-sk-arsip">Arsip dokumen</button>'
+          : '';
+        var h = kepala('SKTB / Sertifikat Lulus', 'Draf SKTB dari nilai; peserta lulus bersyarat mendapat SKTB Sementara; pengurus kota mengonfirmasi TERBIT.', 'mq-sertifikat', kanan);
+        h += mqPillsKec(me, st.kec);
+        h += '<div class="kartu mq-sk-filter"><div class="filter-deret">' +
+          '<select id="mq-sk-ag" class="filter-pilih" aria-label="Agenda">' + mqOpsiAgenda(st.agendas) + '</select>' +
+          '<select id="mq-sk-kec" class="filter-pilih"' + (me.role === 'supervisi_kec' ? ' disabled title="Cakupan kecamatan Anda"' : '') + ' aria-label="Kecamatan">' + mqOpsiKec(me, st.kec) + '</select>' +
+          '<div class="toolbar-cari"><span>⌕</span><input id="mq-sk-q" type="search" placeholder="Cari nama / NIS / unit / nomor SKTB…" value="' + esc(st.q) + '"/></div>' +
+          '</div></div>';
+        var agel = ctx.el.querySelector('#mq-sk-ag');
+        if (agel) agel.value = st.agenda;
+        var r = st.ringkas || {};
+        h += '<div class="kpi-grid mq-sk-kpi">' +
+          '<article class="kpi k1"><div class="kpi-atas"><span></span><span class="kpi-ikon">∑</span></div><h3>' + Kom.angka(r.total || 0) + '</h3><small>Peserta siap SKTB</small></article>' +
+          '<article class="kpi k2"><div class="kpi-atas"><span></span><span class="kpi-ikon">✎</span></div><h3>' + Kom.angka(r.draft || 0) + '</h3><small>Draf</small></article>' +
+          '<article class="kpi k4"><div class="kpi-atas"><span></span><span class="kpi-ikon">◔</span></div><h3>' + Kom.angka(r.sementara || 0) + '</h3><small>SKTB Sementara</small></article>' +
+          '<article class="kpi k3"><div class="kpi-atas"><span></span><span class="kpi-ikon">⏳</span></div><h3>' + Kom.angka(r.menunggu_terbit || 0) + '</h3><small>Menunggu terbit</small></article>' +
+          '<article class="kpi k5"><div class="kpi-atas"><span></span><span class="kpi-ikon">✓</span></div><h3>' + Kom.angka(r.terbit || 0) + '</h3><small>Terbit</small></article>' +
+          '</div>';
+        var rows = saring(st.baris);
+        if (!rows.length) {
+          h += kosongKartu('Belum ada peserta siap SKTB', st.agenda ? 'Tidak ada santri yang memenuhi syarat SKTB pada filter ini.' : 'Lengkapi nilai di menu Input Nilai, lalu buka SKTB.');
+        } else {
+          h += '<div class="kartu"><div class="table-wrap"><table class="tabel tabel-padat"><thead><tr>' +
+            '<th>Santri</th><th>Unit</th><th>Nilai</th><th>Predikat</th><th>Status SKTB</th><th>Dokumen</th>' +
+            ((kelola) ? '<th class="kolom-aksi">AKSI</th>' : '') + '</tr></thead><tbody>';
+          rows.forEach(function (b, i) {
+            var dok = b.nomor_sktb || '—';
+            h += '<tr><td><strong>' + esc(b.nama_santri || '-') + '</strong><br/><small class="meta">' + esc(b.nomor_induk || '-') + ' · ' + esc(b.nama_unit || '-') + ' · ' + esc(b.nama_kecamatan || '—') + '</small></td>' +
+              '<td>' + esc(b.nama_unit || '-') + '</td>' +
+              '<td><b>' + esc(b.nilai_akhir !== '' && b.nilai_akhir !== undefined ? b.nilai_akhir : '—') + '</b></td>' +
+              '<td>' + esc(b.predikat || '—') + (b.label_sementara ? '<br/><span class="badge-pill amber">' + esc(b.label_sementara) + '</span>' : '') + '</td>' +
+              '<td>' + mqStatusSktbBadge(b.status_sktb) + '</td>' +
+              '<td>' + esc(dok) + '</td>';
+            if (kelola) {
+              h += '<td class="kolom-aksi">';
+              if (b.id_dokumen_sktb) h += '<button type="button" class="btn btn-kecil btn-ghost" data-mq-sk-lihat="' + esc(b.id_dokumen_sktb) + '">Lihat</button> ';
+              if (b.boleh_draft) h += '<button type="button" class="btn btn-kecil btn-ghost" data-mq-sk-draf="' + esc(b.id_pendaftaran) + '">' + (b.status_sktb === 'Sementara' ? 'Draf SKTB Sementara' : (b.id_dokumen_sktb ? 'Draf ulang' : 'Buat draf')) + '</button> ';
+              if (admin && b.boleh_terbit) h += '<button type="button" class="btn btn-kecil btn-hijau" data-mq-sk-terbit="' + esc(b.id_pendaftaran) + '">Terbitkan</button>';
+              h += '</td>';
+            }
+            h += '</tr>';
+          });
+          h += '</tbody></table></div><p class="meta mq-sk-catatan">SKTB Sementara otomatis untuk peserta <strong>Lulus Bersyarat</strong> (menunggu nilai remedial). Setelah remedial lulus, buka tab <strong>Remedial &amp; Pembinaan → Terbit SKTB Hasil Remedial</strong>.</p></div>';
+        }
+        Kom.gantiIsi(ctx.el, h);
+        var ag2 = ctx.el.querySelector('#mq-sk-ag');
+        if (ag2) ag2.value = st.agenda;
+
+      }
+      var terikat = false;
+      function ikat() {
+        if (terikat) return;
+        terikat = true;
+        function cari(id) { return st.baris.filter(function (x) { return String(x.id_pendaftaran) === String(id); })[0]; }
+        function nav() { var q = {}; if (st.agenda) q.agenda = st.agenda; if (st.kec) q.kec = st.kec; mqKembaliKe('mq-sertifikat', q); }
+        ctx.on('[data-mq-kec]', 'click', function (e, t) {
+          var v = t.getAttribute('data-mq-kec') || '';
+          if (String(st.kec) === v) return;
+          st.kec = v; nav();
+        });
+        ctx.on('#mq-sk-ag', 'change', function (e, t) { st.agenda = t.value; nav(); });
+        ctx.on('#mq-sk-kec', 'change', function (e, t) { st.kec = t.value; nav(); });
+        ctx.on('#mq-sk-q', 'input', debounce(function (e, t) { st.q = t.value; gambar(); }, 250));
+        if (bolehTpl) ctx.on('#mq-sk-tpl', 'click', function () { location.hash = '#/doc-naskah?tpl=TPL-MQ-SKTB'; });
+        ctx.on('#mq-sk-arsip', 'click', function () { location.hash = '#/doc-arsip'; });
+        ctx.on('[data-mq-sk-lihat]', 'click', function (e, t) {
+          var id = t.getAttribute('data-mq-sk-lihat');
+          if (id) location.hash = '#/doc-cetak?id=' + encodeURIComponent(id);
+        });
+        ctx.on('[data-mq-sk-draf]', 'click', function (e, t) {
+          var b = cari(t.getAttribute('data-mq-sk-draf'));
+          if (!b) return;
+          var prestasi = '';
+          if (b.status_kelulusan === 'Lulus') {
+            var p = window.prompt('Catatan prestasi pada SKTB (opsional):', b.prestasi_sktb || b.predikat || 'Cukup');
+            if (p === null) return;
+            prestasi = p;
+          }
+          t.disabled = true;
+          T('mq.sktb.draf', { id_pendaftaran: b.id_pendaftaran, prestasi: prestasi }, { lengkap: true })
+            .then(function (res) {
+              Kom.toast('Draf SKTB dibuat' + (res && res.nomor ? ': ' + res.nomor : '') + '.', 'sukses');
+              Kom.segar();
+              return muat(true);
+            })
+            .catch(function (er) { Kom.toast(Kom.errMsg(er), 'galat'); t.disabled = false; });
+        });
+        ctx.on('[data-mq-sk-terbit]', 'click', function (e, t) {
+          var b = cari(t.getAttribute('data-mq-sk-terbit'));
+          if (!b) return;
+          if (!confirm('Terbitkan SKTB untuk ' + (b.nama_santri || 'santri') + '? Status menjadi TERBIT dan tidak dapat diubah kembali.')) return;
+          t.disabled = true;
+          T('mq.sktb.terbit', { id_pendaftaran: b.id_pendaftaran }, { lengkap: true })
+            .then(function () { Kom.toast('SKTB diterbitkan.', 'sukses'); Kom.segar(); return muat(true); })
+            .catch(function (er) { Kom.toast(Kom.errMsg(er), 'galat'); t.disabled = false; });
+        });
+      }
+
+      var paket = ctx.muat && ctx.muat.hasil;
+      if (paket && paket.length >= 1) {
+        Kom.ref = paket[2] || Kom.ref || {};
+        var agDari = paket[1] || {};
+        st.agendas = (agDari && agDari.baris) || [];
+        bacaDari(paket[0]);
+        gambar();
+        ikat();
+        return Promise.resolve();
+      }
+      return Promise.all([Q('mq.sktb', {}), Q('mq.agenda', { hal: 1, ukuran: 40 }), Q('ref.data', {})]).then(function (r) {
+        if (ctx.basi()) return;
+        Kom.ref = r[2] || {};
+        st.agendas = (r[1] && r[1].baris) || [];
+        bacaDari(r[0]);
+        gambar();
+        ikat();
+      }).catch(function (er) { if (!ctx.basi()) galatKartu(ctx, 'SKTB / Sertifikat Lulus', '', 'mq-sertifikat', er); });
     }
   };
 
+  /* ============== REMEDIAL & PEMBINAAN ============== */
   Halaman['mq-remedial'] = {
-    muat: function () { return [['mq.sktb', {}]]; },
+    muat: function (q) {
+      var pay = { id_agenda_mq: (q && (q.agenda || q.id_agenda_mq)) || '', mode: 'semua' };
+      var me = (window.Sesi && Sesi.me && Sesi.me()) || {};
+      if (q && (q.kec || q.id_kecamatan)) pay.id_kecamatan = q.kec || q.id_kecamatan;
+      else if (me.role === 'supervisi_kec' && me.id_kecamatan) pay.id_kecamatan = String(me.id_kecamatan);
+      return [['mq.sktb', pay], ['mq.agenda', { hal: 1, ukuran: 40 }], ['ref.data', {}], ['mq.remedial.pan', {}]];
+    },
     render: function (ctx) {
-      document.body.classList.add('halaman-app');
-      function gambar(d) {
-        if (ctx.basi()) return;
-        var rows = (d.baris || []).filter(function (r) { return r.status_kelulusan === 'Lulus Bersyarat' || r.status_kelulusan === 'Pembinaan'; });
-        var h = kepala('Surat Remedial & Pembinaan', 'Remedial untuk lulus bersyarat; surat pembinaan untuk gagal tahap 1 (bacaan/tajwid).', 'mq-remedial');
-        h += '<div class="table-wrap"><table class="tabel"><thead><tr><th>Santri</th><th>Status</th><th>Nilai remedial</th><th>Surat</th></tr></thead><tbody>';
-        rows.forEach(function (r) {
-          h += '<tr><td><strong>' + esc(r.nama_santri) + '</strong></td><td>' + esc(r.status_kelulusan) + '</td><td>';
-          if (r.status_kelulusan === 'Lulus Bersyarat') {
-            h += '<input type="number" min="0" max="100" class="inp-kecil" data-nilrem="' + esc(r.id_pendaftaran) + '" placeholder="0-100"/></td><td>';
-            h += '<button type="button" class="btn btn-kecil" data-rem="' + esc(r.id_pendaftaran) + '">Terbit remedial</button>';
-          } else {
-            h += '—</td><td><button type="button" class="btn btn-kecil" data-pemb="' + esc(r.id_pendaftaran) + '">Terbit pembinaan</button>';
-          }
-          h += '</td></tr>';
+      siapkan(ctx);
+      var me = Sesi.me() || {};
+      var st = {
+        agenda: String((ctx.q && (ctx.q.agenda || ctx.q.id_agenda_mq)) || ''),
+        kec: (function () {
+          var u = ctx.q && (ctx.q.kec || ctx.q.id_kecamatan);
+          if (u) return String(u);
+          if (me.role === 'supervisi_kec' && me.id_kecamatan) return String(me.id_kecamatan);
+          return '';
+        })(),
+        baris: [],
+        agendas: [],
+        ringkas: {}
+      };
+      var pan = { peserta: [], jumlah: 0, min2: 65 };
+
+      function bacaDari(d, p) {
+        d = d || {};
+        st.baris = d.baris || [];
+        st.ringkas = d.ringkas || {};
+        pan = p || { peserta: [], jumlah: 0, min2: 65 };
+      }
+      function muat(paksa) {
+        var pay = { id_agenda_mq: st.agenda, mode: 'semua' };
+        if (st.kec) pay.id_kecamatan = st.kec;
+        var opt = paksa ? { paksa: true } : undefined;
+        return Promise.all([
+          Q('mq.sktb', pay, opt),
+          Q('mq.remedial.pan', {}, opt)
+        ]).then(function (r) {
+          if (ctx.basi()) return;
+          bacaDari(r[0], r[1]);
+          gambar();
+        }).catch(function (er) { if (!ctx.basi()) galatKartu(ctx, 'Surat Remedial & Pembinaan', '', 'mq-remedial', er); });
+      }
+      var kelola = bolehKelola(me);
+      var admin = (function () { var rs = (me.roles || [me.role]); return rs.indexOf('super_admin') >= 0 || rs.indexOf('pengurus_kota') >= 0; })();
+      var bolehTpl = kelola && Kom.menuAda('doc-naskah');
+      function gambar() {
+        var kanan = kelola
+          ? (bolehTpl ? '<button type="button" class="btn btn-ghost btn-kecil" id="mq-rm-tpl">Template surat</button> ' : '') +
+            '<button type="button" class="btn btn-ghost btn-kecil" id="mq-rm-arsip">Arsip dokumen</button>'
+          : '';
+        var h = kepala('Surat Remedial & Pembinaan', 'Pembinaan untuk peserta yang belum lulus tahap 1 (bacaan/tajwid); remedial untuk lulus bersyarat (kategori tahap 2 di bawah minimal).', 'mq-remedial', kanan);
+        h += mqPillsKec(me, st.kec);
+        h += '<div class="kartu mq-sk-filter"><div class="filter-deret">' +
+          '<select id="mq-rm-ag" class="filter-pilih" aria-label="Agenda">' + mqOpsiAgenda(st.agendas) + '</select>' +
+          '<select id="mq-rm-kec" class="filter-pilih"' + (me.role === 'supervisi_kec' ? ' disabled title="Cakupan kecamatan Anda"' : '') + ' aria-label="Kecamatan">' + mqOpsiKec(me, st.kec) + '</select>' +
+          '</div></div>';
+
+        var rows = st.baris;
+        var rem = rows.filter(function (r) { return r.status_kelulusan === 'Lulus Bersyarat'; });
+        var bem = rows.filter(function (r) { return r.status_kelulusan === 'Pembinaan'; });
+        h += '<div class="kpi-grid mq-sk-kpi">' +
+          '<article class="kpi k4"><div class="kpi-atas"><span></span><span class="kpi-ikon">✎</span></div><h3>' + Kom.angka(rem.length) + '</h3><small>Remedial (Lulus Bersyarat)</small></article>' +
+          '<article class="kpi k3"><div class="kpi-atas"><span></span><span class="kpi-ikon">»</span></div><h3>' + Kom.angka(bem.length) + '</h3><small>Pembinaan (gagal tahap 1)</small></article>' +
+          '<article class="kpi k1"><div class="kpi-atas"><span></span><span class="kpi-ikon">↻</span></div><h3>' + Kom.angka(pan.jumlah || 0) + '</h3><small>Siap terbit SKTB hasil remedial</small></article>' +
+          '</div>';
+
+        h += '<div class="kartu"><div class="kartu-kepala"><h3>1. Remedial — peserta Lulus Bersyarat</h3><span class="badge-pill biru">' + rem.length + ' peserta</span></div>';
+        if (!rem.length) {
+          h += '<p class="meta">Tidak ada peserta lulus bersyarat pada filter ini.</p>';
+        } else {
+          h += '<div class="table-wrap"><table class="tabel tabel-padat"><thead><tr><th>Santri</th><th>Unit</th><th>Kategori belum lulus</th><th>Nilai akhir</th><th>Nilai remedial</th><th>Surat remedial</th>' + (kelola ? '<th class="kolom-aksi">AKSI</th>' : '') + '</tr></thead><tbody>';
+          rem.forEach(function (r, i) {
+            var gagal = r.tahap2_gagal || r.gagal_kategori || '';
+            h += '<tr><td><strong>' + esc(r.nama_santri || '-') + '</strong><br/><small class="meta">' + esc(r.nomor_induk || '-') + ' · ' + esc(r.nama_kecamatan || '—') + '</small></td>' +
+              '<td>' + esc(r.nama_unit || '-') + '</td><td>' + esc(gagal || '—') + '</td>' +
+              '<td>' + esc(r.nilai_akhir !== '' && r.nilai_akhir !== undefined ? r.nilai_akhir : '—') + '</td>' +
+              '<td>' + (kelola ? '<input type="number" min="0" max="100" class="inp-kecil mq-rm-nilai" data-rem-nilai="' + esc(r.id_pendaftaran) + '" value="' + esc(r.nilai_remedial || '') + '" placeholder="0-100"/>' : esc(r.nilai_remedial || '—')) + '</td>' +
+              '<td>' + (r.id_dokumen_remedial ? 'Terbit' : '—') + '</td>';
+            if (kelola) {
+              h += '<td class="kolom-aksi">' +
+                (r.id_dokumen_remedial ? '<button type="button" class="btn btn-kecil btn-ghost" data-rm-lihat="' + esc(r.id_dokumen_remedial) + '">Lihat</button> ' : '') +
+                '<button type="button" class="btn btn-kecil btn-hijau" data-rem="' + esc(r.id_pendaftaran) + '">' + (r.id_dokumen_remedial ? 'Buat ulang' : 'Terbit surat remedial') + '</button> ' +
+                '<button type="button" class="btn btn-kecil btn-ghost" data-rm-sktb="' + esc(r.id_pendaftaran) + '">SKTB sementara</button>' +
+                '</td>';
+            }
+            h += '</tr>';
+          });
+          h += '</tbody></table></div>';
+        }
+        h += '</div>';
+
+        h += '<div class="kartu" style="margin-top:14px"><div class="kartu-kepala"><h3>2. Pembinaan — gagal tahap 1 (bacaan / tajwid)</h3><span class="badge-pill amber">' + bem.length + ' peserta</span></div>';
+        if (!bem.length) {
+          h += '<p class="meta">Tidak ada peserta yang perlu pembinaan pada filter ini.</p>';
+        } else {
+          h += '<div class="table-wrap"><table class="tabel tabel-padat"><thead><tr><th>Santri</th><th>Unit</th><th>Nilai tahap 1</th><th>Surat pembinaan</th>' + (kelola ? '<th class="kolom-aksi">AKSI</th>' : '') + '</tr></thead><tbody>';
+          bem.forEach(function (r) {
+            h += '<tr><td><strong>' + esc(r.nama_santri || '-') + '</strong><br/><small class="meta">' + esc(r.nomor_induk || '-') + ' · ' + esc(r.nama_kecamatan || '—') + '</small></td>' +
+              '<td>' + esc(r.nama_unit || '-') + '</td>' +
+              '<td>Bacaan ' + esc(r.fashohah !== undefined && r.fashohah !== '' ? r.fashohah : '—') + ' · Tajwid ' + esc(r.tajwid !== undefined && r.tajwid !== '' ? r.tajwid : '—') + '</td>' +
+              '<td>' + (r.id_dokumen_pembinaan ? 'Terbit' : '—') + '</td>';
+            if (kelola) {
+              h += '<td class="kolom-aksi">' +
+                (r.id_dokumen_pembinaan ? '<button type="button" class="btn btn-kecil btn-ghost" data-rm-lihat="' + esc(r.id_dokumen_pembinaan) + '">Lihat</button> ' : '') +
+                '<button type="button" class="btn btn-kecil btn-hijau" data-pemb="' + esc(r.id_pendaftaran) + '">' + (r.id_dokumen_pembinaan ? 'Buat ulang' : 'Terbit surat pembinaan') + '</button>' +
+                '</td>';
+            }
+            h += '</tr>';
+          });
+          h += '</tbody></table></div>';
+        }
+        h += '</div>';
+
+        var panRows = (pan.peserta || []);
+        if (panRows.length) {
+          h += '<div class="kartu" style="margin-top:14px"><div class="kartu-kepala"><h3>3. Terbit SKTB hasil remedial</h3><span class="badge-pill hijau">' + panRows.length + ' peserta</span></div>' +
+            '<p class="meta">Peserta remedial yang nilai remedialnya sudah mencapai minimal (≥ ' + esc(pan.min2 || 65) + ') — terbitkan SKTB final menggantikan SKTB Sementara.</p>' +
+            '<div class="table-wrap"><table class="tabel tabel-padat"><thead><tr><th>Santri</th><th>Unit</th><th>Nilai remedial</th><th>SKTB Sementara</th>' + (kelola ? '<th class="kolom-aksi">AKSI</th>' : '') + '</tr></thead><tbody>';
+          panRows.forEach(function (r) {
+            h += '<tr><td><strong>' + esc(r.nama_santri || '-') + '</strong><br/><small class="meta">' + esc(r.nomor_induk || '-') + ' · ' + esc(r.nama_kecamatan || '—') + '</small></td>' +
+              '<td>' + esc(r.nama_unit || '-') + '</td><td><b>' + esc(r.nilai_remedial || '—') + '</b></td>' +
+              '<td>' + (r.id_dokumen_sktb ? '<button type="button" class="btn btn-kecil btn-ghost" data-rm-lihat="' + esc(r.id_dokumen_sktb) + '">Lihat</button>' : '—') + '</td>';
+            if (kelola) {
+              h += '<td class="kolom-aksi">' + (admin ?
+                '<button type="button" class="btn btn-kecil btn-hijau" data-sk-remedial="' + esc(r.id_pendaftaran) + '">Terbit SKTB Hasil Remedial</button>' :
+                '<span class="meta">Menunggu pengurus kota</span>') + '</td>';
+            }
+            h += '</tr>';
+          });
+          h += '</tbody></table></div></div>';
+        }
+        Kom.gantiIsi(ctx.el, h);
+        var ag2 = ctx.el.querySelector('#mq-rm-ag'); if (ag2) ag2.value = st.agenda;
+      }
+      var terikat = false;
+      function ikat() {
+        if (terikat) return;
+        terikat = true;
+        function cari(id) { return st.baris.filter(function (x) { return String(x.id_pendaftaran) === String(id); })[0]; }
+        function cariPan(id) { return (pan.peserta || []).filter(function (x) { return String(x.id_pendaftaran) === String(id); })[0]; }
+
+        function nav() { var q = {}; if (st.agenda) q.agenda = st.agenda; if (st.kec) q.kec = st.kec; mqKembaliKe('mq-remedial', q); }
+        ctx.on('[data-mq-kec]', 'click', function (e, t) {
+          var v = t.getAttribute('data-mq-kec') || '';
+          if (String(st.kec) === v) return;
+          st.kec = v; nav();
         });
-        if (!rows.length) h = h.replace('</tbody>', '<tr><td colspan="4" class="kosong">Tidak ada peserta remedial/pembinaan</td></tr></tbody>');
-        h += '</table></div>';
-        ctx.el.innerHTML = h;
+        ctx.on('#mq-rm-ag', 'change', function (e, t) { st.agenda = t.value; nav(); });
+        ctx.on('#mq-rm-kec', 'change', function (e, t) { st.kec = t.value; nav(); });
+        if (bolehTpl) ctx.on('#mq-rm-tpl', 'click', function () { location.hash = '#/doc-naskah?tpl=TPL-MQ-REMEDIAL'; });
+        if (kelola) ctx.on('#mq-rm-arsip', 'click', function () { location.hash = '#/doc-arsip'; });
+        ctx.on('[data-rm-lihat]', 'click', function (e, t) {
+          var id = t.getAttribute('data-rm-lihat');
+          if (id) location.hash = '#/doc-cetak?id=' + encodeURIComponent(id);
+        });
         ctx.on('[data-rem]', 'click', function (e, t) {
-          T('mq.remedial.terbit', { id_pendaftaran: t.getAttribute('data-rem') }, { lengkap: true }).then(function (res) {
-            Kom.toast('Surat remedial: ' + (res.nomor || ''));
-          }).catch(function (er) { Kom.toast(Kom.errMsg(er), 'galat'); });
+          var id = t.getAttribute('data-rem');
+          if (!cari(id) && !cariPan(id)) return;
+          var inp = ctx.el.querySelector('[data-rem-nilai="' + id + '"]');
+          var nilai = inp && inp.value !== '' ? Number(inp.value) : null;
+          t.disabled = true;
+          var mauTerbit = function () { return T('mq.remedial.terbit', { id_pendaftaran: id }, { lengkap: true }); };
+          var janji = function () {
+            if (nilai !== null && !isNaN(nilai)) return T('mq.remedial.nilai', { data: { id_pendaftaran: id, nilai_remedial: nilai } }, { lengkap: true }).then(mauTerbit);
+            return mauTerbit();
+          };
+          janji().then(function (res) {
+            Kom.toast('Surat remedial: ' + ((res && res.nomor) || 'terbit') + '.', 'sukses');
+            Kom.segar();
+            return muat(true);
+          }).catch(function (er) { Kom.toast(Kom.errMsg(er), 'galat'); t.disabled = false; });
         });
         ctx.on('[data-pemb]', 'click', function (e, t) {
-          T('mq.pembinaan.terbit', { id_pendaftaran: t.getAttribute('data-pemb') }, { lengkap: true }).then(function (res) {
-            Kom.toast('Surat pembinaan: ' + (res.nomor || ''));
+          var id = t.getAttribute('data-pemb');
+          if (!cari(id)) return;
+          t.disabled = true;
+          T('mq.pembinaan.terbit', { id_pendaftaran: id }, { lengkap: true }).then(function (res) {
+            Kom.toast('Surat pembinaan: ' + ((res && res.nomor) || 'terbit') + '.', 'sukses');
+            Kom.segar();
+            return muat(true);
+          }).catch(function (er) { Kom.toast(Kom.errMsg(er), 'galat'); t.disabled = false; });
+        });
+        ctx.on('[data-rm-sktb]', 'click', function (e, t) {
+          var id = t.getAttribute('data-rm-sktb');
+          if (!cari(id)) return;
+          t.disabled = true;
+          T('mq.sktb.draf', { id_pendaftaran: id, sementara: true }, { lengkap: true }).then(function (res) {
+            Kom.toast('SKTB Sementara: ' + ((res && res.nomor) || 'terbit') + '.', 'sukses');
+            Kom.segar();
+            return muat(true);
+          }).catch(function (er) { Kom.toast(Kom.errMsg(er), 'galat'); t.disabled = false; });
+        });
+        ctx.on('[data-sk-remedial]', 'click', function (e, t) {
+          var id = t.getAttribute('data-sk-remedial');
+          if (!cariPan(id)) return;
+          if (!confirm('Terbitkan SKTB hasil remedial? SKTB Sementara akan diganti SKTB final (TERBIT).')) return;
+          t.disabled = true;
+          T('mq.sktb.terbit.remedial', { id_pendaftaran: id }, { lengkap: true }).then(function (res) {
+            Kom.toast('SKTB hasil remedial terbit: ' + ((res && res.nomor) || ''), 'sukses');
+            Kom.segar();
+            return muat(true);
+          }).catch(function (er) { Kom.toast(Kom.errMsg(er), 'galat'); t.disabled = false; });
+        });
+        ctx.on('[data-rem-nilai]', 'change', function (e, t) {
+          var id = t.getAttribute('data-rem-nilai');
+          var v = Number(t.value);
+          if (!id || t.value === '' || isNaN(v) || v < 0) return;
+          T('mq.remedial.nilai', { data: { id_pendaftaran: id, nilai_remedial: v } }, { lengkap: true }).then(function (r) {
+            Kom.toast('Nilai remedial disimpan' + (r && r.status_kelulusan === 'Lulus' ? ' — peserta LULUS.' : '.'), 'sukses');
+            Kom.segar();
           }).catch(function (er) { Kom.toast(Kom.errMsg(er), 'galat'); });
         });
-        ctx.on('[data-nilrem]', 'change', function (e, t) {
-          var id = t.getAttribute('data-nilrem');
-          var v = Number(t.value);
-          if (!id || isNaN(v)) return;
-          T('mq.remedial.nilai', { data: { id_pendaftaran: id, nilai_remedial: v } }, { lengkap: true }).then(function () {
-            Kom.toast('Nilai remedial disimpan.');
-          });
-        });
       }
-      Q('mq.sktb', {}).then(gambar).catch(function (er) { galatKartu(ctx, 'Remedial', '', 'mq-remedial', er); });
+
+      var paket = ctx.muat && ctx.muat.hasil;
+      if (paket && paket.length >= 1) {
+        Kom.ref = paket[2] || Kom.ref || {};
+        st.agendas = (paket[1] && paket[1].baris) || [];
+        bacaDari(paket[0], paket[3]);
+        gambar();
+        ikat();
+        return Promise.resolve();
+      }
+      return Promise.all([Q('mq.sktb', {}), Q('mq.agenda', { hal: 1, ukuran: 40 }), Q('ref.data', {}), Q('mq.remedial.pan', {})]).then(function (r) {
+        if (ctx.basi()) return;
+        Kom.ref = r[2] || {};
+        st.agendas = (r[1] && r[1].baris) || [];
+        bacaDari(r[0], r[3]);
+        gambar();
+        ikat();
+      }).catch(function (er) { if (!ctx.basi()) galatKartu(ctx, 'Surat Remedial & Pembinaan', '', 'mq-remedial', er); });
     }
   };
 
