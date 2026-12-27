@@ -2,7 +2,7 @@
 (function () {
   var NAV = [
     ['kelengkapan-ceklist', 'Ceklist Unit'],
-    ['kelengkapan-unit', 'Unggah Dokumen']
+    ['kelengkapan-unit', 'Unggah Dokumen'], ['kelengkapan-jenis', 'Jenis Dokumen']
   ];
   var ROLE_KELOLA = ['super_admin', 'pengurus_kota', 'supervisi_kec'];
 

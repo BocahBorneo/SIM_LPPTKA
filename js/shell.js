@@ -73,7 +73,11 @@ var Shell = {
         (notif ? '<span class="badge-notif">' + notif + '</span>' : '') + '</button>' +
         '<button type="button" class="btn-icon" id="btn-pengaturan-top" title="Pengaturan aplikasi">⚙</button>' +
         '<div class="topbar-user"><div class="topbar-avatar">' + inisial + '</div><div><strong>' + esc(me.nama || '') + '</strong>' +
-        '<small>' + esc(me.label_role || '') + '</small></div></div></div>' +
+        '<small>' + esc(me.label_role || '') + '</small>' +
+        ((me.roles && me.roles.length > 1) ? ('<div class="topbar-roles">' + me.roles.filter(function (r) { return r !== me.role; }).map(function (r) {
+          return '<span class="badge-pill kecil">' + esc(String(r).replace(/_/g, ' ')) + '</span>';
+        }).join('') + '</div>') : '') +
+        '</div></div></div>' +
         '<h1 id="judul-hal">' + esc((boot.ui && boot.ui.judul_dashboard) || 'Dashboard') + '</h1>';
     }
 

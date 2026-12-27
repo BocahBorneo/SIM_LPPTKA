@@ -1,7 +1,7 @@
 Halaman.dashboard = {
   muat: function () {
     var bln = new Date().getMonth() + 1, thn = new Date().getFullYear();
-    return [["dash.data", { bulan: bln, tahun: thn, ringkasan_sh: false }]];
+    return [["dash.data", { bulan: bln, tahun: thn, ringkasan_sh: false }], ["informasi.dashboard", {}]];
   },
   render: function (ctx) {
     document.body.classList.add("halaman-app");
@@ -69,7 +69,16 @@ Halaman.dashboard = {
         html += '</ul></section>';
       }
 
-      html += '<section class="kartu portal-bantuan"><h3>Butuh bantuan?</h3><p>Asisten AI memahami peran Anda dan bisa menjawab cara cek nilai, sertifikat, atau iuran.</p>';
+      
+      var infoP = d.informasi_beranda && d.informasi_beranda.data ? d.informasi_beranda.data : {};
+      if (infoP.pengumuman && infoP.pengumuman.length) {
+        html += '<section class="kartu portal-agenda"><h3>Pengumuman</h3><ul class="portal-agenda-list">';
+        infoP.pengumuman.slice(0, 4).forEach(function (k) {
+          html += '<li><strong>' + esc(k.judul || '') + '</strong><span>' + esc(k.tanggal_tayang || '') + '</span></li>';
+        });
+        html += '</ul></section>';
+      }
+html += '<section class="kartu portal-bantuan"><h3>Butuh bantuan?</h3><p>Asisten AI memahami peran Anda dan bisa menjawab cara cek nilai, sertifikat, atau iuran.</p>';
       html += '<a class="btn btn-ghost" href="#/asisten">Buka Asisten AI</a></section>';
 
       ctx.el.innerHTML = html;
@@ -113,7 +122,34 @@ if (ctx.basi() || !d) return;
         html += '</div></section>';
       }
 
-      html += '<div class="grid-3"><section class="kartu"><h3>Tren Iuran & Setoran</h3>';
+      
+      var info = d.informasi_beranda && d.informasi_beranda.data ? d.informasi_beranda.data : {};
+      var infoTampil = d.informasi_beranda && d.informasi_beranda.tampil ? d.informasi_beranda.tampil : [];
+      if (infoTampil.length) {
+        html += '<section class="kartu dash-info-pilihan"><h3>Informasi</h3><div class="dash-info-grid">';
+        infoTampil.forEach(function (w) {
+          if (w.id === 'rekap_syahadah' && info.rekap_syahadah && info.rekap_syahadah.length) {
+            html += '<div class="info-kartu"><strong>Syahadah Guru</strong><ul>';
+            info.rekap_syahadah.forEach(function (a) {
+              html += '<li>' + esc(a.judul || '') + ' — ' + (a.ringkasan && a.ringkasan.lulus ? a.ringkasan.lulus + ' lulus' : '') + '</li>';
+            });
+            html += '</ul></div>';
+          }
+          if (w.id === 'rekap_munaqosah' && info.rekap_munaqosah && info.rekap_munaqosah.ringkasan) {
+            var rm = info.rekap_munaqosah.ringkasan;
+            html += '<div class="info-kartu"><strong>Munaqosah</strong><p>' + (rm.total_pendaftar || 0) + ' pendaftar · ' + (rm.nilai_lengkap || 0) + ' nilai lengkap · ' + (rm.lulus || 0) + ' lulus</p></div>';
+          }
+          if (w.id === 'pengumuman' && info.pengumuman && info.pengumuman.length) {
+            html += '<div class="info-kartu"><strong>Pengumuman</strong><ul>';
+            info.pengumuman.slice(0, 4).forEach(function (k) {
+              html += '<li>' + esc(k.judul || '') + '</li>';
+            });
+            html += '</ul></div>';
+          }
+        });
+        html += '</div></section>';
+      }
+html += '<div class="grid-3"><section class="kartu"><h3>Tren Iuran & Setoran</h3>';
       html += '<span class="legend-pill"><i style="background:#2563EB"></i> Iuran (Rp Jt)</span>';
       html += '<span class="legend-pill"><i style="background:#16A34A"></i> Setoran (Rp Jt)</span><div id="g-line"></div></section>';
       html += '<section class="kartu"><h3>Sebaran Santri per Level</h3><div class="donut-wrap"><div id="g-donut"></div><ul class="legenda"></ul></div></section>';
@@ -198,7 +234,11 @@ if (ctx.basi() || !d) return;
       else gambarEksekutif(d);
     }
 
-    if (d0) { gambar(d0); return Promise.resolve(); }
+    if (d0) {
+      if (ctx.muat && ctx.muat.hasil && ctx.muat.hasil[1] && !d0.informasi_beranda) d0.informasi_beranda = ctx.muat.hasil[1];
+      gambar(d0);
+      return Promise.resolve();
+    }
     return Q("dash.data", pay).then(gambar);
   }
 };

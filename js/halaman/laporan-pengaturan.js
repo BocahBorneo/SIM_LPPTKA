@@ -83,8 +83,8 @@
     var me = Sesi.me() || {};
     var role = me.role || '';
     var tab;
-    if (role === 'super_admin') tab = [['pengguna', 'Pengguna & Role'], ['pendaftaran', 'Verifikasi Pendaftaran'], ['lembaga', 'Pengaturan Lembaga'], ['pintasan', 'Akses Cepat Beranda'], ['supabase', 'Database Supabase'], ['log', 'Log Aktivitas'], ['rahasia', 'Kredensial (Super Admin)']];
-    else if (role === 'pengurus_kota') tab = [['pengguna', 'Pengguna & Role'], ['pendaftaran', 'Verifikasi Pendaftaran'], ['lembaga', 'Pengaturan Lembaga'], ['pintasan', 'Akses Cepat Beranda'], ['log', 'Log Aktivitas']];
+    if (role === 'super_admin') tab = [['pengguna', 'Pengguna & Role'], ['pendaftaran', 'Verifikasi Pendaftaran'], ['lembaga', 'Pengaturan Lembaga'], ['informasi-dashboard', 'Informasi Beranda'], ['pintasan', 'Akses Cepat Beranda'], ['supabase', 'Database Supabase'], ['log', 'Log Aktivitas'], ['rahasia', 'Kredensial (Super Admin)']];
+    else if (role === 'pengurus_kota') tab = [['pengguna', 'Pengguna & Role'], ['pendaftaran', 'Verifikasi Pendaftaran'], ['lembaga', 'Pengaturan Lembaga'], ['informasi-dashboard', 'Informasi Beranda'], ['pintasan', 'Akses Cepat Beranda'], ['log', 'Log Aktivitas']];
     else tab = [['pendaftaran', 'Verifikasi Pendaftaran']];
     return Kom.tabsMenu(aktif, tab);
   }
@@ -160,7 +160,13 @@
           var aktif = String(u.status || 'Aktif').toLowerCase() === 'aktif';
           var sumber = u.label_sumber || (u.id_sdm ? 'Ustadz/ah' : (u.id_santri ? 'Santri' : 'Langsung'));
           var warnaSumber = sumber === 'Ustadz/ah' ? 'biru' : (sumber === 'Santri' ? 'amber' : (sumber === 'Pendaftaran Mandiri' ? 'hijau' : 'biru'));
-          h += '<tr><td><strong>' + esc(u.nama || '-') + '</strong>' + (u.nama_asal && u.nama_asal !== u.nama ? '<br><small>' + esc(u.nama_asal) + '</small>' : '') + '</td><td>' + esc(u.email || '-') + '</td><td>' + Kom.badge(u.label_role || u.role || '-', Kom.warnaRole(u.role)) + '</td>' +
+          var roleHtml = Kom.badge(u.label_role || u.role || '-', Kom.warnaRole(u.role));
+          if (u.roles && u.roles.length > 1) {
+            u.roles.filter(function (r) { return r !== u.role; }).forEach(function (r) {
+              roleHtml += ' ' + Kom.badge(String(r).replace(/_/g, ' '), Kom.warnaRole(r));
+            });
+          }
+          h += '<tr><td><strong>' + esc(u.nama || '-') + '</strong>' + (u.nama_asal && u.nama_asal !== u.nama ? '<br><small>' + esc(u.nama_asal) + '</small>' : '') + '</td><td>' + esc(u.email || '-') + '</td><td>' + roleHtml + '</td>' +
             '<td>' + Kom.badge(sumber, warnaSumber) + '</td>' +
             '<td>' + esc(cakupan) + '</td>' +
             '<td><span class="toggle' + (aktif ? ' aktif' : '') + '" data-toggle-status="' + i + '" role="button" title="' + (aktif ? 'Nonaktifkan' : 'Aktifkan') + '"><i></i></span></td>' +
@@ -193,7 +199,7 @@
         ctx.on('[data-toggle-status]', 'click', function (e, t) {
           var u = rows[Number(t.getAttribute('data-toggle-status'))];
           var baru = String(u.status || 'Aktif').toLowerCase() === 'aktif' ? 'Nonaktif' : 'Aktif';
-          T('pengaturan.pengguna.simpan', { mode: 'ubah', data: { id_pengguna: u.id_pengguna, nama: u.nama, email: u.email, role: u.role, id_unit: u.id_unit || '', id_kecamatan: u.id_kecamatan || '', id_santri: u.id_santri || '', id_sdm: u.id_sdm || '', sumber: u.sumber || 'langsung', status: baru } }, { lengkap: true }).then(function () {
+          T('pengaturan.pengguna.simpan', { mode: 'ubah', data: { id_pengguna: u.id_pengguna, nama: u.nama, email: u.email, role: u.role, role_tambahan: u.role_tambahan || '', id_unit: u.id_unit || '', id_kecamatan: u.id_kecamatan || '', id_santri: u.id_santri || '', id_sdm: u.id_sdm || '', sumber: u.sumber || 'langsung', status: baru } }, { lengkap: true }).then(function () {
             Kom.toast('Status ' + u.nama + ' → ' + baru); Kom.segar(); muat(true);
           }).catch(function (er) { Kom.toast(Kom.errMsg(er), 'galat'); });
         });
@@ -211,6 +217,7 @@
           { name: 'id_santri', label: 'Pilih Santri (dipakai jika sumber = Santri / Wali)', type: 'select', opsi: function () { return opsiSumber('santri'); } },
           { name: 'nama', label: 'Nama Lengkap', wajib: true, lebar: true },
           { name: 'email', label: 'Email Google', type: 'email', wajib: true, lebar: true },
+          { name: 'role_tambahan', label: 'Peran tambahan (rangkap jabatan)', type: 'text', placeholder: 'munaqish,supervisi_kec (pisahkan koma)' },
           { name: 'role', label: 'Role RBAC (Pengangkatan)', type: 'select', opsi: ROLE_OPTS, wajib: true, def: 'admin_unit' },
           { name: 'id_unit', label: 'Cakupan Unit (Kepala Unit / Admin Unit / Wali)', type: 'select', opsi: function (ref) { return Kom.opsiUnit(ref); } },
           { name: 'id_kecamatan', label: 'Cakupan Kecamatan (Supervisi Kecamatan)', type: 'select', opsi: function (ref) { return Kom.opsiKec(ref); } },
@@ -246,6 +253,36 @@
   };
   Kom.warnaRole = function (r) {
     return { super_admin: 'hijau', pengurus_kota: 'biru', supervisi_kec: 'amber', kepala_unit: 'hijau', admin_unit: 'hijau', munaqish: 'amber', wali: 'biru' }[r] || 'biru';
+  };
+
+
+  Halaman['informasi-dashboard'] = {
+    muat: function () { return [['informasi.dashboard', {}]]; },
+    render: function (ctx) {
+      document.body.classList.add('halaman-app');
+      return Q('informasi.dashboard', {}, { paksa: true }).then(function (info) {
+        if (ctx.basi()) return;
+        var widget = info.widget || [];
+        var h = Kom.kepala('Informasi Beranda', 'Pilih widget yang ditampilkan ke semua pengguna di dashboard.', tabPengaturan('informasi-dashboard'));
+        h += '<div class="kartu"><p class="meta">Centang item yang ingin ditampilkan di beranda eksekutif & portal.</p><form id="form-info-dash">';
+        widget.forEach(function (w, i) {
+          var on = w.aktif !== false && w.aktif !== 'Tidak';
+          h += '<label class="bidang" style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="w_' + i + '"' + (on ? ' checked' : '') + '/><span>' + esc(w.label || w.id) + '</span></label>';
+        });
+        h += '<div class="modal-aksi"><button type="submit" class="btn btn-hijau">Simpan</button></div></form></div>';
+        ctx.el.innerHTML = h;
+        ctx.on('#form-info-dash', 'submit', function (e, f) {
+          e.preventDefault();
+          var baru = widget.map(function (w, i) {
+            var c = f.querySelector('[name="w_' + i + '"]');
+            return { id: w.id, label: w.label, urutan: w.urutan || i + 1, aktif: c && c.checked };
+          });
+          T('informasi.dashboard.simpan', { data: { widget: baru } }, { lengkap: true }).then(function () {
+            Kom.toast('Pengaturan informasi beranda disimpan.'); Kom.segar();
+          }).catch(function (er) { Kom.toast(Kom.errMsg(er), 'galat'); });
+        });
+      });
+    }
   };
 
   /* —— Lembaga —— */

@@ -1296,3 +1296,7 @@ body.mode-portal .topbar-search{max-width:280px}
 @media(max-width:480px){
   .kel-guru-kepala{flex-direction:column;align-items:flex-start}
 }
+.topbar-roles { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.topbar-roles .badge-pill.kecil { font-size: 10px; padding: 2px 6px; }
+.dash-info-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+.dash-info-pilihan .info-kartu { padding: 10px 12px; border: 1px solid var(--line, #e2e8f0); border-radius: 10px; background: var(--card, #fff); }
