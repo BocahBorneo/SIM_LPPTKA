@@ -8,6 +8,19 @@
     var tabs = Kom.tabsMenu(aktif, daftar);
     return tabs ? '<div class="tab-pil-kartu">' + tabs.replace('tab-pill', 'tab-pill tab-pill-dalam') + '</div>' : '';
   }
+  function filterKecDef(me) {
+    return (me && me.role === 'supervisi_kec' && me.id_kecamatan) ? String(me.id_kecamatan) : '';
+  }
+  function labelSaluranBkprmi(s) {
+    return s === 'Langsung_BKPRMI' ? 'Langsung ke BKPRMI' : 'Via kecamatan';
+  }
+  function toolbarFilterKec(ref, me, id, val) {
+    var kunciKec = me.role === 'supervisi_kec';
+    return '<select id="' + esc(id) + '" class="filter-pilih"' + (kunciKec ? ' disabled title="Cakupan kecamatan Anda"' : '') + '>' +
+      Kom.opsiFilterKec(ref, me).map(function (o) {
+        return '<option value="' + esc(o.v) + '"' + (String(o.v) === String(val || '') ? ' selected' : '') + '>' + esc(o.t) + '</option>';
+      }).join('') + '</select>';
+  }
   function kompresGambar(file, maxW, kualitas) {
     maxW = maxW || 1600;
     kualitas = kualitas || 0.82;
@@ -43,7 +56,13 @@
   function formSetoranProgram(opts) {
     opts = opts || {};
     var jenis = opts.jenis || 'IBU';
-    return '<div class="form-grid">' +
+    var saluranBk = String(jenis).toUpperCase() === 'BKPRMI'
+      ? '<label class="bidang lebar"><span>Saluran infaq</span><select name="saluran_setoran">' +
+        '<option value="Via_Kecamatan">Setor / transfer via koordinator kecamatan LPPTKA</option>' +
+        '<option value="Langsung_BKPRMI">Transfer langsung ke rekening BKPRMI</option>' +
+        '</select><small class="meta">Langsung ke BKPRMI diverifikasi pengurus kota; via kecamatan dapat diverifikasi supervisi kecamatan.</small></label>'
+      : '';
+    return '<div class="form-grid">' + saluranBk +
       '<label class="bidang lebar"><span>Unit</span><select name="id_unit" required>' + Kom.opsiUnit(Kom.ref).map(function (o) {
         return '<option value="' + esc(o.v) + '">' + esc(o.t) + '</option>';
       }).join('') + '</select></label>' +
@@ -61,6 +80,9 @@
     var j = String(jenis || row.jenis || '').toUpperCase();
     if (me.role === 'super_admin' || me.role === 'pengurus_kota') return true;
     if (me.role === 'supervisi_kec' && ['IBU', 'SPU'].indexOf(j) >= 0) return true;
+    if (me.role === 'supervisi_kec' && j === 'BKPRMI') {
+      return String(row.saluran_setoran || 'Via_Kecamatan') !== 'Langsung_BKPRMI';
+    }
     return false;
   }
   function verifikasiProgram(idSetoran, status, cb) {
@@ -83,6 +105,7 @@
           metode: fd.get('metode') || 'Transfer',
           no_referensi: fd.get('no_referensi') || '',
           id_agenda: fd.get('id_agenda') || '',
+          saluran_setoran: fd.get('saluran_setoran') || '',
           id_setoran: fd.get('id_setoran') || ''
         },
         unggah: { data_url: dataUrl, nama: file.name }
@@ -218,8 +241,9 @@
   /* ============== SETORAN LEMBAGA ============== */
   Kom.crud({
     id: 'setoran', judul: 'Keuangan (Infak, Iuran & BKU)', namaItem: 'Setoran Lembaga', cari: 'Cari unit / periode…', tambah: 'Tambah Setoran',
-    sub: 'Catat setoran rutin unit TPA/TPQ ke LPPTKA dan verifikasi oleh pengurus kota.',
+    sub: 'Setoran rutin unit (bukan IBU/SPU/BKPRMI). Koordinasi per kecamatan; verifikasi oleh supervisi kecamatan atau pengurus kota.',
     aksi: 'keuangan.setoran', simpan: 'keuangan.setoran.simpan',
+    filter: { kunci: 'id_kecamatan', def: filterKecDef, opsi: function (ref, me) { return Kom.opsiFilterKec(ref, me); } },
     bolehTambah: function (me) { return ['super_admin', 'pengurus_kota', 'supervisi_kec', 'kepala_unit', 'admin_unit'].indexOf(me.role) >= 0; },
     kolom: [
       { key: 'nama_unit', label: 'Unit', render: function (r) { return '<strong>' + esc(r.nama_unit || '-') + '</strong><br><small>' + esc(r.nama_kecamatan || '') + '</small>'; } },
@@ -238,7 +262,11 @@
     ],
     aksiBaris: [{
       label: '✓ Verifikasi', kelas: 'btn-hijau',
-      tampil: function (r, me) { return (me.role === 'super_admin' || me.role === 'pengurus_kota') && (r.status || 'Menunggu') !== 'Valid'; },
+      tampil: function (r, me) {
+        if (!r || (r.status || 'Menunggu') === 'Valid') return false;
+        if (me.role === 'super_admin' || me.role === 'pengurus_kota') return true;
+        return me.role === 'supervisi_kec';
+      },
       payload: function (r) { return { id_setoran: r.id_setoran, status: 'Valid' }; },
       aksi: 'keuangan.setoran.verifikasi', pesan: function () { return 'Setoran diverifikasi sebagai Valid.'; }
     }],
@@ -249,7 +277,7 @@
   /* ============== BUKU KAS UMUM ============== */
   Kom.crud({
     id: 'bku', judul: 'Keuangan (Infak, Iuran & BKU)', namaItem: 'Transaksi BKU', cari: 'Cari uraian / kategori…', tambah: 'Tambah Transaksi',
-    sub: 'Rekapitulasi arus kas operasional LPPTKA-BKPRMI Kota Tarakan.',
+    sub: 'Arus kas tingkat kota (agregasi LPPTKA-BKPRMI). Untuk rincian per kecamatan gunakan Setoran Lembaga atau program IBU/SPU/BKPRMI.',
     aksi: 'keuangan.bku', simpan: 'keuangan.bku.simpan',
     bolehTambah: function (me) { return ['super_admin', 'pengurus_kota'].indexOf(me.role) >= 0; },
     kolom: [
@@ -276,19 +304,25 @@
   /* ============== IBU — KARTU KONTROL ============== */
   Halaman['keu-ibu'] = {
     muat: function () {
+      var me = Sesi.me() || {};
       var tahun = new Date().getFullYear();
-      return [['keuangan.ibu.kartu', { tahun: tahun }], ['keuangan.program', { jenis: 'IBU', hal: 1, ukuran: 15 }], ['ref.data', {}]];
+      var kec = filterKecDef(me);
+      return [
+        ['keuangan.ibu.kartu', { tahun: tahun, id_kecamatan: kec }],
+        ['keuangan.program', { jenis: 'IBU', hal: 1, ukuran: 15, id_kecamatan: kec }],
+        ['ref.data', {}]
+      ];
     },
     render: function (ctx) {
       document.body.classList.add('halaman-app'); document.body.classList.remove('halaman-masuk');
       if (window.innerWidth < 900) document.body.classList.add('sidebar-tutup');
       var me = Sesi.me() || {};
-      var st = { tahun: new Date().getFullYear() };
+      var st = { tahun: new Date().getFullYear(), id_kecamatan: filterKecDef(me) };
       var bolehSetor = ['super_admin', 'pengurus_kota', 'supervisi_kec', 'kepala_unit', 'admin_unit'].indexOf(me.role) >= 0;
       function muat(paksa) {
         return Promise.all([
-          Q('keuangan.ibu.kartu', { tahun: st.tahun }, paksa ? { paksa: true } : undefined),
-          Q('keuangan.program', { jenis: 'IBU', hal: 1, ukuran: 20 }, paksa ? { paksa: true } : undefined),
+          Q('keuangan.ibu.kartu', { tahun: st.tahun, id_kecamatan: st.id_kecamatan }, paksa ? { paksa: true } : undefined),
+          Q('keuangan.program', { jenis: 'IBU', hal: 1, ukuran: 20, id_kecamatan: st.id_kecamatan }, paksa ? { paksa: true } : undefined),
           Q('ref.data', {})
         ]).then(function (r) {
           if (ctx.basi()) return;
@@ -303,7 +337,8 @@
           bolehSetor ? '<button type="button" class="btn btn-hijau" id="btn-setor-ibu">+ Catat Setoran IBU</button>' : '');
         h += tab('keu-ibu');
         h += '<div class="kartu"><div class="kartu-kepala"><div><h3>Kartu kontrol ' + st.tahun + '</h3><p class="meta">Hijau = terverifikasi · Kuning = menunggu · Abu = belum setor</p></div>' +
-          '<select id="ibu-tahun">' + opsiTahun(st.tahun) + '</select></div>';
+          '<div class="filter-deret">' + toolbarFilterKec(Kom.ref, me, 'ibu-kec', st.id_kecamatan) +
+          '<select id="ibu-tahun">' + opsiTahun(st.tahun) + '</select></div></div>';
         if (!baris.length) {
           h += '<div class="kosong"><strong>Belum ada unit</strong><p>Data unit akan muncul sesuai cakupan akun Anda.</p></div>';
         } else {
@@ -333,6 +368,7 @@
         h += '</tbody></table></div></div>';
         ctx.el.innerHTML = h;
         ctx.on('#ibu-tahun', 'change', function (e, t) { st.tahun = Number(t.value); muat(true); });
+        ctx.on('#ibu-kec', 'change', function (e, t) { st.id_kecamatan = t.value; muat(true); });
         ctx.on('#btn-setor-ibu', 'click', function () { bukaSetorIbu(''); });
         ctx.on('[data-unit-ibu]', 'click', function (e, t) { bukaSetorIbu(t.getAttribute('data-unit-ibu')); });
         ctx.on('[data-verif-ibu]', 'click', function (e, t) {
@@ -357,18 +393,26 @@
   /* ============== SPU ============== */
   Halaman['keu-spu'] = {
     muat: function () {
-      return [['pembinaan.agenda', { q: '', hal: 1, ukuran: 30 }], ['keuangan.program', { jenis: 'SPU', hal: 1, ukuran: 15 }], ['keuangan.program.tarif', {}], ['ref.data', {}]];
+      var me = Sesi.me() || {};
+      var kec = filterKecDef(me);
+      return [
+        ['pembinaan.agenda', { q: '', hal: 1, ukuran: 30, id_kecamatan: kec }],
+        ['keuangan.program', { jenis: 'SPU', hal: 1, ukuran: 15, id_kecamatan: kec }],
+        ['keuangan.program.tarif', {}],
+        ['ref.data', {}]
+      ];
     },
     render: function (ctx) {
       document.body.classList.add('halaman-app'); document.body.classList.remove('halaman-masuk');
       var me = Sesi.me() || {};
+      var st = { id_kecamatan: filterKecDef(me) };
       var tarif = { spu_per_guru: 15000 };
       var agenda = [];
       var bolehSetor = ['super_admin', 'pengurus_kota', 'supervisi_kec', 'kepala_unit', 'admin_unit'].indexOf(me.role) >= 0;
       function muat(paksa) {
         return Promise.all([
-          Q('pembinaan.agenda', { q: '', hal: 1, ukuran: 40 }, paksa ? { paksa: true } : undefined),
-          Q('keuangan.program', { jenis: 'SPU', hal: 1, ukuran: 20 }, paksa ? { paksa: true } : undefined),
+          Q('pembinaan.agenda', { q: '', hal: 1, ukuran: 40, id_kecamatan: st.id_kecamatan }, paksa ? { paksa: true } : undefined),
+          Q('keuangan.program', { jenis: 'SPU', hal: 1, ukuran: 20, id_kecamatan: st.id_kecamatan }, paksa ? { paksa: true } : undefined),
           Q('keuangan.program.tarif', {}, paksa ? { paksa: true } : undefined),
           Q('ref.data', {})
         ]).then(function (r) {
@@ -386,7 +430,8 @@
         var rows = (daftar && daftar.baris) || [];
         var h = Kom.kepala('Infaq konsumsi SPU', 'Silaturahim pembinaan unit: hadir × Rp ' + Kom.rp(tarif.spu_per_guru) + ' per guru.', '', '');
         h += tab('keu-spu');
-        h += '<div class="kartu"><div class="kartu-kepala"><h3>Hitung dari agenda pembinaan</h3></div>';
+        h += '<div class="kartu"><div class="kartu-kepala"><h3>Hitung dari agenda pembinaan</h3>' +
+          toolbarFilterKec(Kom.ref, me, 'spu-kec', st.id_kecamatan) + '</div>';
         h += '<label class="bidang lebar"><span>Pilih agenda</span><select id="spu-agenda"><option value="">— Pilih —</option>' +
           agenda.map(function (a) {
             return '<option value="' + esc(a.id_agenda) + '">' + esc(Kom.tgl(a.tanggal) + ' · ' + (a.judul || a.jenis || '')) + '</option>';
@@ -402,6 +447,7 @@
         h += '</tbody></table></div></div>';
         ctx.el.innerHTML = h;
         var hitung = null;
+        ctx.on('#spu-kec', 'change', function (e, t) { st.id_kecamatan = t.value; muat(true); });
         ctx.on('#spu-agenda', 'change', function (e, t) {
           var id = t.value;
           var btn = ctx.el.querySelector('#spu-simpan');
@@ -435,16 +481,23 @@
   /* ============== BKPRMI ============== */
   Halaman['keu-bkprmi'] = {
     muat: function () {
-      return [['keuangan.program', { jenis: 'BKPRMI', hal: 1, ukuran: 20 }], ['keuangan.program.tarif', {}], ['ref.data', {}]];
+      var me = Sesi.me() || {};
+      var kec = filterKecDef(me);
+      return [
+        ['keuangan.program', { jenis: 'BKPRMI', hal: 1, ukuran: 20, id_kecamatan: kec }],
+        ['keuangan.program.tarif', {}],
+        ['ref.data', {}]
+      ];
     },
     render: function (ctx) {
       document.body.classList.add('halaman-app'); document.body.classList.remove('halaman-masuk');
       var me = Sesi.me() || {};
+      var st = { id_kecamatan: filterKecDef(me) };
       var tarif = { bkprmi_triwulan: 50000 };
       var bolehSetor = ['super_admin', 'pengurus_kota', 'supervisi_kec', 'kepala_unit', 'admin_unit'].indexOf(me.role) >= 0;
       function muat(paksa) {
         return Promise.all([
-          Q('keuangan.program', { jenis: 'BKPRMI', hal: 1, ukuran: 25 }, paksa ? { paksa: true } : undefined),
+          Q('keuangan.program', { jenis: 'BKPRMI', hal: 1, ukuran: 25, id_kecamatan: st.id_kecamatan }, paksa ? { paksa: true } : undefined),
           Q('keuangan.program.tarif', {}, paksa ? { paksa: true } : undefined),
           Q('ref.data', {})
         ]).then(function (r) {
@@ -454,13 +507,17 @@
       }
       function gambar(daftar) {
         var rows = (daftar && daftar.baris) || [];
-        var h = Kom.kepala('Infaq BKPRMI', 'Insentif ustadz-ah per triwulan/semester — dikoordinir unit. Tarif acuan triwulan: ' + Kom.rp(tarif.bkprmi_triwulan) + '.', '',
+        var h = Kom.kepala('Infaq BKPRMI', 'Kontribusi LPPTKA ke BKPRMI: via koordinator kecamatan atau transfer langsung. Tarif acuan triwulan: ' + Kom.rp(tarif.bkprmi_triwulan) + '.', '',
           bolehSetor ? '<button type="button" class="btn btn-hijau" id="btn-setor-bk">+ Catat infaq</button>' : '');
         h += tab('keu-bkprmi');
-        h += '<div class="kartu"><div class="table-wrap"><table class="tabel"><thead><tr><th>Unit</th><th>Periode</th><th>Nominal</th><th>Metode</th><th>Status</th><th class="kolom-aksi">AKSI</th></tr></thead><tbody>';
-        if (!rows.length) h += '<tr><td colspan="6" class="kosong">Belum ada setoran BKPRMI.</td></tr>';
+        h += '<div class="kartu"><div class="kartu-kepala"><h3>Riwayat infaq BKPRMI</h3>' +
+          toolbarFilterKec(Kom.ref, me, 'bk-kec', st.id_kecamatan) + '</div>';
+        h += '<div class="table-wrap"><table class="tabel"><thead><tr><th>Unit</th><th>Periode</th><th>Saluran</th><th>Nominal</th><th>Metode</th><th>Status</th><th class="kolom-aksi">AKSI</th></tr></thead><tbody>';
+        if (!rows.length) h += '<tr><td colspan="7" class="kosong">Belum ada setoran BKPRMI.</td></tr>';
         rows.forEach(function (r, i) {
-          h += '<tr><td>' + esc(r.nama_unit) + '<br><small>' + esc(r.nama_kecamatan) + '</small></td><td>' + esc(r.periode) + '</td><td>' + Kom.rp(r.nominal) + '</td><td>' + esc(r.metode || '-') + '</td>' +
+          h += '<tr><td>' + esc(r.nama_unit) + '<br><small>' + esc(r.nama_kecamatan) + '</small></td><td>' + esc(r.periode) + '</td>' +
+            '<td>' + Kom.badge(labelSaluranBkprmi(r.saluran_setoran), r.saluran_setoran === 'Langsung_BKPRMI' ? 'hijau' : 'biru') + '</td>' +
+            '<td>' + Kom.rp(r.nominal) + '</td><td>' + esc(r.metode || '-') + '</td>' +
             '<td>' + Kom.status(r.status) + '</td><td class="kolom-aksi">' +
             (r.tautan_bukti ? '<a class="btn btn-kecil btn-ghost" href="' + esc(r.tautan_bukti) + '" target="_blank" rel="noopener">Bukti</a> ' : '') +
             (bolehVerifProgram(me, 'BKPRMI', r) ? '<button type="button" class="btn btn-kecil btn-hijau" data-verif-bk="' + i + '">✓</button>' : '') +
@@ -468,6 +525,7 @@
         });
         h += '</tbody></table></div></div>';
         ctx.el.innerHTML = h;
+        ctx.on('#bk-kec', 'change', function (e, t) { st.id_kecamatan = t.value; muat(true); });
         ctx.on('#btn-setor-bk', 'click', function () {
           var d = new Date();
           var tri = Math.ceil((d.getMonth() + 1) / 3);

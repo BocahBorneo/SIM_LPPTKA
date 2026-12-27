@@ -367,7 +367,10 @@ var Kom = {
           h += '</div>';
           h += '<div class="table-wrap"><table class="tabel"><thead><tr>';
           (cfg.kolom || []).forEach(function (k) { h += '<th' + (k.lebar ? ' style="width:' + k.lebar + '"' : '') + '>' + esc(k.label) + '</th>'; });
-          var aksiBaris = (cfg.aksiBaris || []).filter(function (a) { return !a.tampil || a.tampil(null, me); });
+          var aksiBaris = (cfg.aksiBaris || []).filter(function (a) {
+            if (!a.tampil) return true;
+            return !!a.tampil({ status: 'Menunggu' }, me);
+          });
           live.aksiBaris = aksiBaris;
           var adaEdit = bolehTambah && cfg.edit !== false && (!cfg.editRole || cfg.editRole(me));
           if (aksiBaris.length || adaEdit) h += '<th class="kolom-aksi">AKSI</th>';
