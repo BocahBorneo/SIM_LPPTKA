@@ -1227,3 +1227,61 @@ a.portal-kartu:hover{transform:translateY(-2px);box-shadow:0 12px 28px rgba(15,2
 .portal-bantuan p{font-size:.85rem;color:var(--muted);margin:0 0 12px}
 body.mode-portal .topbar-search{max-width:280px}
 @media(max-width:700px){.portal-hero{flex-direction:column}.portal-hero-badge{display:none}}
+
+/* Kelengkapan Unit */
+.kel-tab-wrap{margin-bottom:12px}
+.kel-toolbar{padding:12px 14px;margin-bottom:12px}
+.kel-filter-deret{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:flex-end}
+.kel-filter-kec,.kel-filter-cari{display:flex;flex-direction:column;gap:4px;min-width:0}
+.kel-filter-kec .filter-pilih{min-width:min(100%,200px)}
+.kel-filter-cari{flex:1 1 180px;max-width:320px}
+.kel-filter-label{font-size:.72rem;font-weight:600;color:var(--muted)}
+.kel-stat-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:12px}
+.kel-stat{padding:12px 14px;border-radius:12px;border:1px solid var(--border);background:#fff;text-align:center}
+.kel-stat-angka{display:block;font-size:1.35rem;font-weight:700;line-height:1.2}
+.kel-stat-label{font-size:.72rem;color:var(--muted)}
+.kel-stat-ok .kel-stat-angka{color:var(--emerald)}
+.kel-stat-warn .kel-stat-angka{color:#D97706}
+.kel-stat-bad .kel-stat-angka{color:#DC2626}
+.kel-bar{height:6px;border-radius:999px;background:#E2E8F0;overflow:hidden}
+.kel-bar-isi{height:100%;border-radius:999px;background:linear-gradient(90deg,var(--emerald),#34D399);transition:width .25s ease}
+.kel-bar-td{display:flex;flex-direction:column;gap:4px;min-width:120px}
+.kel-daftar-wrap{padding:0}
+.kel-tabel-wrap{display:block}
+.kel-kartu-grid{display:none;gap:10px;padding:12px}
+.kel-baris-unit{cursor:pointer}
+.kel-baris-unit:hover{background:#F8FFFC}
+.kel-unit-kartu,.kel-pilih-kartu{display:flex;flex-direction:column;align-items:stretch;gap:6px;width:100%;padding:12px 14px;text-align:left;border:1px solid var(--border);border-radius:14px;background:#fff;cursor:pointer;font-family:inherit;transition:border-color .12s,box-shadow .12s}
+.kel-unit-kartu:hover,.kel-pilih-kartu:hover{border-color:#A7F3D0;box-shadow:0 2px 8px rgba(15,107,79,.08)}
+.kel-unit-nama,.kel-pilih-nama{font-weight:600;font-size:.92rem}
+.kel-unit-foot,.kel-pilih-foot{font-size:.75rem;color:var(--muted)}
+.kel-pilih-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
+.kel-petunjuk-pilih{margin:0 0 12px}
+.kel-panel-kepala{align-items:flex-start;gap:12px;flex-wrap:wrap}
+.kel-ringkas-kanan{display:flex;flex-direction:column;align-items:flex-end;gap:6px;min-width:140px}
+.kel-badge-wajib{white-space:nowrap}
+.kelengkapan-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;padding:12px 14px 14px}
+.kelengkapan-item{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border:1px solid var(--border);border-radius:12px;background:#FAFBFC}
+.kelengkapan-item-head{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
+.kel-item-meta{margin:0}
+.kel-item-aksi{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto}
+.kel-nav-balik{margin-bottom:8px}
+.kel-td-aksi{text-align:right;white-space:nowrap}
+@media(max-width:900px){
+  .kel-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .kel-tabel-wrap{display:none}
+  .kel-kartu-grid{display:grid}
+  .kel-filter-cari{max-width:none;flex:1 1 100%}
+  .kelengkapan-grid{grid-template-columns:1fr}
+  .kel-panel-kepala{flex-direction:column}
+  .kel-ringkas-kanan{align-items:flex-start;width:100%}
+  .kel-tabel-cek .tabel thead{display:none}
+  .kel-tabel-cek tr{display:block;padding:10px 0;border-bottom:1px solid var(--border)}
+  .kel-tabel-cek td{display:flex;justify-content:space-between;gap:10px;padding:4px 12px;border:none}
+  .kel-tabel-cek td::before{content:attr(data-label);font-weight:600;color:var(--muted);font-size:.75rem}
+  .kel-td-aksi{display:none}
+}
+@media(max-width:480px){
+  .kel-pilih-grid,.kel-stat-grid{grid-template-columns:1fr}
+  .kel-item-aksi .btn{flex:1 1 auto;justify-content:center}
+}
