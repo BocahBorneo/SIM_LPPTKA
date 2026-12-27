@@ -1285,3 +1285,14 @@ body.mode-portal .topbar-search{max-width:280px}
   .kel-pilih-grid,.kel-stat-grid{grid-template-columns:1fr}
   .kel-item-aksi .btn{flex:1 1 auto;justify-content:center}
 }
+
+/* Kelengkapan per guru */
+.kel-guru-blok{padding:10px 14px 12px;border-top:1px solid var(--border)}
+.kel-guru-kepala{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 10px;margin-bottom:8px}
+.kel-guru-kepala strong{font-size:.92rem}
+.kel-guru-kepala .meta{font-size:.72rem}
+.kel-guru-blok .kelengkapan-grid{padding:0}
+.kel-guru-blok + .kel-guru-blok{margin-top:0}
+@media(max-width:480px){
+  .kel-guru-kepala{flex-direction:column;align-items:flex-start}
+}
