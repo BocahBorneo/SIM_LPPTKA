@@ -2,7 +2,8 @@
 (function () {
   var NAV = [
     ['mq-agenda', 'Agenda'], ['mq-daftar', 'Pendaftaran'], ['mq-plot', 'Plot Peserta'],
-    ['mq-jadwal', 'Jadwal & Penguji'], ['mq-absensi', 'Absensi'], ['mq-nilai', 'Input Nilai'],
+    ['mq-jadwal', 'Jadwal & Penguji'], ['mq-absensi', 'Absensi'], ['mq-bank', 'Soal & Pedoman'],
+    ['mq-nilai', 'Input Nilai'],
     ['mq-rekap', 'Rekap Nilai'], ['mq-kelulusan', 'Kelulusan & Wisuda'], ['mq-verifikasi', 'Verifikasi']
   ];
   var ROLE_KELOLA = ['super_admin', 'pengurus_kota', 'supervisi_kec'];
@@ -18,6 +19,10 @@
     if (window.hariIni) return window.hariIni();
     var d = new Date();
     return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+  }
+  function mqNormMetode(m) {
+    if (m === 'rata' || m === 'rata-rata' || m === 'rata_rata') return 'rata';
+    return 'jumlah';
   }
   function siapkan(ctx) {
     document.body.classList.add('halaman-app'); document.body.classList.remove('halaman-masuk');
@@ -374,6 +379,212 @@
     if (st === 'Perlu perbaikan') return Kom.badge(st, 'merah');
     return Kom.badge(st || 'Belum lengkap', 'abu');
   }
+
+/* ============== BANK SOAL & PEDOMAN ============== */
+  Halaman['mq-bank'] = {
+    muat: function () { return [['mq.agenda', { hal: 1, ukuran: 40 }]]; },
+    render: function (ctx) {
+      siapkan(ctx);
+      var me = Sesi.me() || {}, boleh = bolehKelola(me);
+      var st = { ag: (ctx.q && ctx.q.ag) || '', kat: '' };
+      var bank = null, agendas = [];
+
+      function muat(refresh) {
+        var opt = refresh ? { paksa: true } : undefined;
+        return Q('mq.agenda', { hal: 1, ukuran: 40 }, opt).then(function (r) {
+          if (ctx.basi()) return;
+          agendas = (r && r.baris) || [];
+          if (!st.ag && agendas[0]) st.ag = agendas[0].id_agenda_mq;
+          if (!st.ag) { bank = { kategori: [] }; gambar(); return; }
+          return Q('mq.bank', { id_agenda_mq: st.ag }, opt).then(function (b) {
+            if (ctx.basi()) return;
+            bank = b || { kategori: [] };
+            if (!st.kat && bank.kategori && bank.kategori[0]) st.kat = bank.kategori[0].id_kategori;
+            gambar();
+          });
+        }).catch(function (er) { if (!ctx.basi()) galatKartu(ctx, 'Soal & Pedoman Munaqosah', '', 'mq-bank', er); });
+      }
+
+      function katAktif() {
+        return (bank && bank.kategori || []).filter(function (k) { return k.id_kategori === st.kat; })[0] || null;
+      }
+
+      function bkMaksKat() {
+        var el = ctx.el.querySelector('#bk-maks');
+        return Number(el && el.value) || (katAktif() && katAktif().nilai_maks) || 100;
+      }
+
+      function gambar() {
+        var k = katAktif();
+        var kats = (bank && bank.kategori) || [];
+        var h = kepala('Soal & Pedoman', 'Atur kisi-kisi penilaian dan butir indikator per kategori materi ujian (contoh: Fashohah, Tajwid).', 'mq-bank');
+        h += '<div class="sh-bank-toolbar"><label class="sh-field sh-field-inline"><span class="sh-field-label">Agenda munaqosah</span>' +
+          '<select id="mq-bk-ag" class="sh-input">' + agendas.map(function (a) {
+            return '<option value="' + esc(a.id_agenda_mq) + '"' + (a.id_agenda_mq === st.ag ? ' selected' : '') + '>' + esc(a.judul || a.id_agenda_mq) + '</option>';
+          }).join('') + '</select></label></div>';
+        h += '<div class="sh-split">';
+        h += '<aside class="sh-panel sh-panel-kiri"><div class="sh-panel-head"><h3 class="sh-panel-title">Kategori Materi</h3><span class="sh-count">' + kats.length + '</span></div><ul class="sh-list-kat">';
+        kats.forEach(function (x, xi) {
+          var akt = x.id_kategori === st.kat;
+          var noUrut = Number(x.urutan) || (xi + 1);
+          h += '<li><button type="button" class="sh-kat-btn' + (akt ? ' aktif' : '') + '" data-kat="' + esc(x.id_kategori) + '">' +
+            '<span class="sh-kat-baris"><span class="sh-kat-urut">' + esc(String(noUrut)) + '</span><span class="sh-kat-nama">' + esc(x.nama_kategori) + '</span></span>' +
+            '<span class="sh-kat-maks">maks ' + esc(String(x.nilai_maks || 100)) + '</span></button></li>';
+        });
+        if (boleh) h += '<li class="sh-list-aksi"><button type="button" class="btn btn-kecil btn-outline btn-block" id="sh-bk-tambah-kat">+ Kategori</button></li>';
+        h += '</ul></aside>';
+        h += '<div class="sh-panel sh-panel-kanan">';
+        if (!k) {
+          h += '<div class="sh-kosong">' + kosongKartu('Pilih agenda', boleh ? 'Tambahkan kategori materi untuk agenda ini.' : 'Belum ada kategori.') + '</div>';
+        } else {
+          var met = mqNormMetode(k.metode_nilai);
+          var butir = k.butir && k.butir.length ? k.butir : [{ judul_butir: '', skor_maks: k.nilai_maks, teks_soal: '', id_soal: '' }];
+          h += '<header class="sh-kat-header"><h2 class="sh-kat-judul">' + esc(k.nama_kategori) + '</h2></header>';
+          if (boleh) {
+            h += '<div class="sh-form-grid sh-form-grid-2">';
+            h += '<label class="sh-field"><span class="sh-field-label">Metode nilai</span><select id="bk-metode" class="sh-input">' +
+              '<option value="jumlah"' + (met === 'jumlah' ? ' selected' : '') + '>Jumlah butir</option>' +
+              '<option value="rata"' + (met === 'rata' ? ' selected' : '') + '>Rata-rata butir</option></select></label>';
+            h += '<label class="sh-field"><span class="sh-field-label">Nilai maksimal</span><input id="bk-maks" type="number" min="1" step="any" class="sh-input" value="' + esc(String(k.nilai_maks || 100)) + '"/></label>';
+            h += '<label class="sh-field"><span class="sh-field-label">No. urut kategori</span><input id="bk-urutan" type="number" min="1" step="1" class="sh-input" value="' + esc(String(Number(k.urutan) || (kats.map(function (z) { return z.id_kategori; }).indexOf(k.id_kategori) + 1) || 1)) + '"/>' +
+              '<span class="sh-hint">Kategori ditampilkan urut dari nomor terkecil (mis. Terjemahan Lafdziyah = 2).</span></label>';
+            h += '</div>';
+            h += '<label class="sh-field"><span class="sh-field-label">Minimal lulus</span><input id="bk-min" type="number" min="0" step="any" class="sh-input sh-input-sm" value="' + esc(String(k.min_lulus || 0)) + '"/>' +
+              '<span class="sh-hint">0 = tanpa batas minimum</span></label>';
+            h += '<label class="sh-field"><span class="sh-field-label">Kisi-kisi</span><textarea id="bk-kisi" class="sh-input sh-textarea" rows="5" placeholder="Pedoman / kisi-kisi penilaian…">' + esc(k.kisi_kisi || '') + '</textarea></label>';
+            h += '<section class="sh-butir-seksi"><h4 class="sh-section-title">Butir penilaian</h4><div id="bk-butir-wrap">';
+            butir.forEach(function (b, i) {
+              h += '<article class="sh-butir-kartu" data-i="' + i + '"><div class="sh-butir-baris-atas">' +
+                '<label class="sh-field sh-field-grow"><span class="sh-field-label">Judul butir</span>' +
+                '<input data-f="judul" class="sh-input" placeholder="Contoh: Fashohah, Tajwid…" value="' + esc(b.judul_butir || '') + '"/></label>' +
+                '<label class="sh-field sh-field-maks"><span class="sh-field-label">Skor maks</span>' +
+                '<input data-f="maks" type="number" min="1" step="any" class="sh-input sh-inp-butir-maks" value="' + esc(String(b.skor_maks || k.nilai_maks || 100)) + '"/></label>' +
+                '<button type="button" class="sh-butir-hapus" title="Hapus butir" data-hapus-butir="' + i + '" aria-label="Hapus">×</button></div>' +
+                '<label class="sh-field"><span class="sh-field-label">Teks soal / indikator</span>' +
+                '<textarea data-f="teks" class="sh-input sh-textarea sh-textarea-sm" rows="2" placeholder="Indikator penilaian atau teks soal…">' + esc(b.teks_soal || '') + '</textarea></label></article>';
+            });
+            h += '</div><button type="button" class="btn btn-kecil btn-outline" id="sh-bk-tambah-butir">+ Tambah Butir</button></section>';
+            h += '<footer class="sh-form-footer"><p class="sh-footnote">Mengubah butir setelah ada nilai dapat mengubah hasil peserta.</p>' +
+              '<button type="button" class="btn btn-hijau" id="sh-bk-simpan">Simpan Perubahan</button></footer>';
+          } else {
+            h += '<p class="sh-readonly-meta"><strong>' + esc(shMetodeLabel(met)) + '</strong> · Maks <strong>' + esc(String(k.nilai_maks)) + '</strong> · Lulus ≥ <strong>' + esc(String(k.min_lulus)) + '</strong></p>';
+            if (k.kisi_kisi) h += '<div class="sh-kisi-baca">' + esc(k.kisi_kisi) + '</div>';
+          }
+          if (k.pedoman && k.pedoman.length) {
+            h += '<details class="sh-details"><summary>Pedoman predikat (' + k.pedoman.length + ')</summary><ul class="sh-pedoman-list">' +
+              k.pedoman.map(function (p) { return '<li><strong>' + esc(p.kriteria) + '</strong> ' + esc(String(p.skor_min)) + ' – ' + esc(String(p.skor_maks)) + '</li>'; }).join('') + '</ul></details>';
+          }
+        }
+        h += '</div></div>';
+        Kom.gantiIsi(ctx.el, h);
+        ctx.el.querySelectorAll('.sh-inp-butir-maks').forEach(function (inp) {
+          inp.setAttribute('max', String(bkMaksKat()));
+        });
+      }
+
+      function kumpulButir() {
+        var k0 = katAktif();
+        if (!k0) return [];
+        var maksKat = bkMaksKat();
+        var arr = [];
+        ctx.el.querySelectorAll('.sh-butir-kartu').forEach(function (row, idx) {
+          var judul = (row.querySelector('[data-f="judul"]') || {}).value || '';
+          var teks = (row.querySelector('[data-f="teks"]') || {}).value || '';
+          var m = Number((row.querySelector('[data-f="maks"]') || {}).value);
+          if (isNaN(m) || m <= 0) m = maksKat;
+          if (m > maksKat) m = maksKat;
+          var old = (k0.butir || [])[idx] || {};
+          arr.push({ id_soal: old.id_soal || '', judul_butir: judul, skor_maks: m, teks_soal: teks || judul, urutan: idx + 1 });
+        });
+        return arr;
+      }
+
+      function terapkanBankBaru(b) {
+        if (b && b.kategori) {
+          bank = b;
+          if (window.Data && Data.setelahTulis) Data.setelahTulis(['mq.bank'], []);
+          gambar();
+          return true;
+        }
+        return false;
+      }
+
+      ctx.on('#mq-bk-ag', 'change', function (e, t) { st.ag = t.value; st.kat = ''; bank = null; muat(true); });
+      ctx.on('.sh-kat-btn', 'click', function (e, t) { st.kat = t.getAttribute('data-kat'); gambar(); });
+      ctx.on('#sh-bk-tambah-kat', 'click', function () {
+        var nama = prompt('Nama kategori materi:');
+        if (!nama || !st.ag) return;
+        var katsAda = (bank && bank.kategori) || [];
+        var urutBaru = katsAda.reduce(function (m, z) { return Math.max(m, Number(z.urutan) || 0); }, 0) + 1;
+        T('mq.bank.simpan', { data: { id_agenda_mq: st.ag, kategori: { nama_kategori: nama, metode_nilai: 'jumlah', nilai_maks: 100, min_lulus: 75, urutan: urutBaru } } }, { lengkap: true })
+          .then(function (res) {
+            Kom.toast('Kategori ditambahkan');
+            var d = (res && res.data) || res;
+            if (!terapkanBankBaru(d.bank)) return muat(true);
+          })
+          .catch(function (er) { Kom.toast(Kom.errMsg(er), 'galat'); });
+      });
+      ctx.on('#sh-bk-tambah-butir', 'click', function () {
+        var k0 = katAktif();
+        if (!k0) return;
+        k0.butir = kumpulButir().concat([{ judul_butir: '', skor_maks: bkMaksKat(), teks_soal: '' }]);
+        gambar();
+      });
+      ctx.on('[data-hapus-butir]', 'click', function (e, t) {
+        e.preventDefault();
+        var k0 = katAktif();
+        if (!k0) return;
+        var idx = Number(t.getAttribute('data-hapus-butir'));
+        var list = kumpulButir();
+        if (list.length <= 1) { Kom.toast('Minimal satu butir penilaian.', 'galat'); return; }
+        list.splice(idx, 1);
+        k0.butir = list;
+        gambar();
+      });
+      ctx.on('#bk-maks', 'input', function () {
+        var m = bkMaksKat();
+        ctx.el.querySelectorAll('.sh-inp-butir-maks').forEach(function (inp) {
+          inp.setAttribute('max', String(m));
+          if (Number(inp.value) > m) inp.value = String(m);
+        });
+      });
+      ctx.on('.sh-inp-butir-maks', 'change', function (e, t) {
+        var m = bkMaksKat();
+        if (Number(t.value) > m) { t.value = String(m); Kom.toast('Skor maks butir tidak boleh melebihi nilai maksimal kategori (' + m + ').', 'galat'); }
+      });
+      ctx.on('#sh-bk-simpan', 'click', function (e, t) {
+        var k0 = katAktif();
+        if (!k0 || !st.ag) return;
+        var maks = bkMaksKat();
+        var metode = (ctx.el.querySelector('#bk-metode') || {}).value || 'jumlah';
+        var butir = kumpulButir();
+        if (!butir.length) { Kom.toast('Tambahkan minimal satu butir penilaian.', 'galat'); return; }
+        var payload = {
+          id_agenda_mq: st.ag,
+          id_kategori: k0.id_kategori,
+          kategori: {
+            id_kategori: k0.id_kategori,
+            metode_nilai: metode,
+            nilai_maks: maks,
+            urutan: Number((ctx.el.querySelector('#bk-urutan') || {}).value) || 1,
+            min_lulus: Number((ctx.el.querySelector('#bk-min') || {}).value) || 0,
+            kisi_kisi: (ctx.el.querySelector('#bk-kisi') || {}).value || ''
+          },
+          butir: butir
+        };
+        t.disabled = true;
+        T('mq.bank.simpan', { data: payload }, { lengkap: true }).then(function (res) {
+          Kom.toast('Pedoman tersimpan');
+          var d = (res && res.data) || res;
+          if (!terapkanBankBaru(d.bank)) return muat(true);
+        }).catch(function (er) { Kom.toast(Kom.errMsg(er), 'galat'); }).finally(function () { t.disabled = false; });
+      });
+      return muat(false);
+    }
+  };
+
+  Halaman['mq-soal'] = Halaman['mq-bank'];
+  Halaman['mq-pedoman'] = Halaman['mq-bank'];
 
   /* ============== ABSENSI ============== */
   Halaman['mq-absensi'] = {
