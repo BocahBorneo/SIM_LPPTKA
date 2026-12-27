@@ -21,6 +21,49 @@
         return '<option value="' + esc(o.v) + '"' + (String(o.v) === String(val || '') ? ' selected' : '') + '>' + esc(o.t) + '</option>';
       }).join('') + '</select></label>';
   }
+  function kecAwal(q, me) {
+    var dariUrl = q && (q.kec || q.id_kecamatan);
+    if (dariUrl) return String(dariUrl);
+    return filterKecDef(me);
+  }
+  function pillKecamatan(ref, me, aktif) {
+    var opsi = Kom.opsiFilterKec(ref, me);
+    return '<div class="tab-pill kel-kec-pill no-print" role="tablist" aria-label="Filter kecamatan">' +
+      opsi.map(function (o) {
+        var label = o.t === 'Semua kecamatan' ? 'Semua' : o.t;
+        var sel = String(o.v) === String(aktif || '') ? ' aktif' : '';
+        return '<button type="button" class="tab-tombol kel-pill-kec' + sel + '" data-kec="' + esc(o.v) + '" role="tab"' +
+          (sel ? ' aria-selected="true"' : '') + '>' + esc(label) + '</button>';
+      }).join('') + '</div>';
+  }
+  function blokFilterKec(ref, me, idSelect, aktif) {
+    return '<div class="kel-kec-grup no-print">' + pillKecamatan(ref, me, aktif) +
+      Kom.gridKec(ref, { metrik: 'unit', aktif: aktif }) +
+      '</div><div class="kartu kel-toolbar"><div class="filter-deret kel-filter-deret">' +
+      toolbarFilterKec(ref, me, idSelect, aktif) + '</div></div>';
+  }
+  function pasangFilterKec(ctx, st, halamanId, onUbah) {
+    function setKec(v) {
+      st.id_kecamatan = String(v || '');
+      if (halamanId) {
+        var q = {};
+        if (st.id_unit) q.unit = st.id_unit;
+        if (st.id_kecamatan) q.kec = st.id_kecamatan;
+        Router.navigasi(halamanId, q);
+        return;
+      }
+      onUbah();
+    }
+    ctx.on('.kel-pill-kec', 'click', function (e, t) {
+      var v = t.getAttribute('data-kec') || '';
+      setKec(String(st.id_kecamatan) === v ? '' : v);
+    });
+    ctx.on('.kartu-kec[data-kec]', 'click', function (e, t) {
+      var v = t.getAttribute('data-kec') || '';
+      setKec(String(st.id_kecamatan) === v ? '' : v);
+    });
+    ctx.on('#kel-cek-kec, #kel-up-kec', 'change', function (e, t) { setKec(t.value); });
+  }
   function badgeStatus(st) {
     if (st === 'Lengkap') return Kom.badge(st, 'hijau');
     if (st === 'Proses') return Kom.badge(st, 'amber');
@@ -87,7 +130,9 @@
         t.disabled = true;
         var proses = /^image\//.test(file.type) ? kompresGambar(file) : Promise.resolve(file);
         proses.then(fileKeDataUrl).then(function (dataUrl) {
-          return T('kelengkapan.simpan', { data: { id_jenis: idJenis, id_unit: idUnit, id_sdm: idSdm }, unggah: { data_url: dataUrl, nama: file.name } }, { lengkap: true });
+          var data = { id_jenis: idJenis, id_unit: idUnit };
+          if (idSdm) data.id_sdm = idSdm;
+          return T('kelengkapan.simpan', { data: data, unggah: { data_url: dataUrl, nama: file.name } }, { lengkap: true });
         }).then(function () {
           Kom.toast('Dokumen terunggah, menunggu verifikasi.');
           if (window.Data && Data.setelahTulis) Data.setelahTulis(['kelengkapan.panel', 'kelengkapan.ceklist'], []);
@@ -125,6 +170,23 @@
     return h;
   }
 
+  function htmlItemUnit(p, it, bolehVerifikasi) {
+    var stc = it.status === 'Valid' ? 'hijau' : (it.status === 'Menunggu' ? 'amber' : (it.status === 'Ditolak' ? 'merah' : 'abu'));
+    var h = '<article class="kelengkapan-item"><div class="kelengkapan-item-head"><strong>' + esc(it.nama) + '</strong>' +
+      (it.wajib === 'Ya' ? '<span class="badge-pill merah">Wajib</span>' : '') +
+      '<span class="badge-pill biru">Per unit</span></div>' +
+      '<p class="meta kel-item-meta">Status: ' + Kom.badge(it.status || 'Belum', stc) +
+      (it.tanggal ? ' · ' + Kom.tgl(it.tanggal) : '') + '</p><div class="kel-item-aksi">';
+    if (it.tautan) h += '<a class="btn btn-kecil btn-ghost" href="' + esc(it.tautan) + '" target="_blank" rel="noopener">Lihat</a>';
+    h += '<button type="button" class="btn btn-kecil btn-hijau" data-unggah="' + esc(it.id_jenis) + '" data-unit="' + esc(p.id_unit) + '">Unggah / ganti</button>';
+    if (bolehVerifikasi && it.id_file) {
+      h += '<button type="button" class="btn btn-kecil btn-ghost" data-valid="' + esc(it.id_file) + '">Valid</button>';
+      h += '<button type="button" class="btn btn-kecil btn-ghost" data-tolak="' + esc(it.id_file) + '">Tolak</button>';
+    }
+    h += '</div></article>';
+    return h;
+  }
+
   function htmlPanelUnggah(p, bolehVerifikasi) {
     var r = p.ringkas || {};
     var h = '<div class="kartu kelengkapan-panel"><div class="kartu-kepala kel-panel-kepala">' +
@@ -133,11 +195,20 @@
       barKemajuan(r.persen || 0) +
       '<span class="badge-pill hijau kel-badge-wajib">Wajib ' + (r.terisi || 0) + '/' + (r.wajib || 0) + ' · ' + (r.persen || 0) + '%</span>' +
       '</div></div>';
+    var itemUnit = p.item_unit || [];
+    if (itemUnit.length) {
+      h += '<div class="kel-unit-blok"><h4>Dokumen unit (SK Unit LPPTKA Kota)</h4><div class="kelengkapan-grid">';
+      itemUnit.forEach(function (it) { h += htmlItemUnit(p, it, bolehVerifikasi); });
+      h += '</div></div>';
+    }
     var guruList = p.guru || [];
-    if (!guruList.length) {
-      h += '<div class="kartu kosong-kartu"><div class="kosong"><strong>Belum ada guru aktif di unit ini</strong>' +
-        '<p class="meta">Tambahkan Ustadz/ah di Master Data → Ustadz/ah, lalu periksa kembali.</p></div></div></div>';
+    if (!guruList.length && !itemUnit.length) {
+      h += '<div class="kartu kosong-kartu"><div class="kosong"><strong>Belum ada data kelengkapan untuk unit ini</strong>' +
+        '<p class="meta">Tambahkan Ustadz/ah di Master Data jika perlu dokumen per guru.</p></div></div></div>';
       return h;
+    }
+    if (guruList.length) {
+      h += '<div class="kel-unit-blok" style="border-bottom:0"><h4>Dokumen per guru (SK, KTP, rekening)</h4></div>';
     }
     guruList.forEach(function (g) {
       h += '<div class="kel-guru-blok"><div class="kel-guru-kepala"><strong>' + esc(g.nama || '-') + '</strong>' +
@@ -163,7 +234,7 @@
       document.body.classList.remove('halaman-masuk');
       if (window.innerWidth < 900) document.body.classList.add('sidebar-tutup');
       var me = Sesi.me() || {};
-      var st = { id_kecamatan: filterKecDef(me), q: String((ctx.q && ctx.q.q) || '').trim() };
+      var st = { id_kecamatan: kecAwal(ctx.q, me), q: String((ctx.q && ctx.q.q) || '').trim() };
       var dataCek = null;
 
       function muat(paksa) {
@@ -201,11 +272,13 @@
         var g = (!String(st.q || '').trim() && dataCek && dataCek.ringkas_global)
           ? dataCek.ringkas_global
           : ringkasDariBaris(baris);
-        var h = Kom.kepala('Kelengkapan Administrasi Unit', 'Pantau kelengkapan KTP & rekening guru per unit. Klik unit untuk mengunggah dokumen.', tab('kelengkapan-ceklist'));
+        var h = Kom.kepala('Kelengkapan Administrasi Unit',
+          'Pantau SK Unit, SK/KTP/rekening guru per TPA/TPQ. Pilih kecamatan lalu ketuk unit untuk mengunggah.',
+          tab('kelengkapan-ceklist'));
+        h += blokFilterKec(Kom.ref, me, 'kel-cek-kec', st.id_kecamatan);
         h += '<div class="kartu kel-toolbar"><div class="filter-deret kel-filter-deret">' +
-          toolbarFilterKec(Kom.ref, me, 'kel-cek-kec', st.id_kecamatan) +
           '<label class="kel-filter-cari"><span class="kel-filter-label">Cari unit</span>' +
-          '<input type="search" id="kel-cek-cari" class="filter-pilih" placeholder="Nama unit atau kecamatan…" value="' + esc(st.q) + '"/></label></div></div>';
+          '<input type="search" id="kel-cek-cari" class="filter-pilih" placeholder="Nama unit…" value="' + esc(st.q) + '"/></label></div></div>';
         h += '<div class="kel-stat-grid">' +
           '<div class="kel-stat"><span class="kel-stat-angka">' + g.total + '</span><span class="kel-stat-label">Unit</span></div>' +
           '<div class="kel-stat kel-stat-ok"><span class="kel-stat-angka">' + g.lengkap + '</span><span class="kel-stat-label">Lengkap</span></div>' +
@@ -215,14 +288,20 @@
           h += '<div class="kartu kosong-kartu"><div class="kosong"><strong>Tidak ada unit</strong><p class="meta">Ubah filter kecamatan atau kata kunci pencarian.</p></div></div>';
         } else {
           h += '<div class="kartu kel-daftar-wrap"><div class="table-wrap kel-tabel-wrap"><table class="tabel tabel-padat kel-tabel-cek"><thead><tr>' +
-            '<th>Unit</th><th>Kecamatan</th><th>KTP &amp; rekening guru</th><th>Status</th><th></th></tr></thead><tbody>';
+            '<th>Unit</th><th>Kecamatan</th><th>Kelengkapan wajib</th><th>Status</th><th></th></tr></thead><tbody>';
+          var kecGrp = '';
           baris.forEach(function (r) {
             var rk = r.ringkas || {};
+            var kec = r.nama_kecamatan || '—';
+            if (kec !== kecGrp) {
+              kecGrp = kec;
+              h += '<tr class="kel-kec-judul"><td colspan="5">' + esc(kec) + '</td></tr>';
+            }
             h += '<tr class="kel-baris-unit" data-unit="' + esc(r.id_unit) + '" tabindex="0" role="button">' +
               '<td data-label="Unit"><strong>' + esc(r.nama_unit) + '</strong></td>' +
               '<td data-label="Kecamatan">' + esc(r.nama_kecamatan || '—') + '</td>' +
               '<td data-label="Progress"><div class="kel-bar-td">' + barKemajuan(rk.persen) +
-              '<span class="meta">' + (rk.terisi || 0) + '/' + (rk.wajib || 0) + ' (' + (rk.persen || 0) + '%)</span></div></td>' +
+              '<span class="meta">' + (rk.terisi || 0) + '/' + (rk.wajib || 0) + ' (' + (rk.persen || 0) + '%) · ' + (rk.guru || 0) + ' guru</span></div></td>' +
               '<td data-label="Status">' + badgeStatus(r.status) + '</td>' +
               '<td class="kel-td-aksi"><span class="meta">Kelola →</span></td></tr>';
           });
@@ -239,7 +318,7 @@
         }
         Kom.gantiIsi(ctx.el, h);
 
-        ctx.on('#kel-cek-kec', 'change', function (e, t) { st.id_kecamatan = t.value; st.q = ''; muat(true); });
+        pasangFilterKec(ctx, st, 'kelengkapan-ceklist', function () { st.q = ''; muat(true); });
         ctx.on('#kel-cek-cari', 'input', function (e, t) {
           st.q = t.value.trim();
           gambar();
@@ -274,7 +353,9 @@
       var me = (window.Sesi && Sesi.me) ? Sesi.me() : {};
       var unitFix = me.id_unit && ['kepala_unit', 'admin_unit'].indexOf(me.role) >= 0;
       var idUnit = unitFix ? String(me.id_unit) : String((q && q.unit) || '');
-      if (!idUnit) return [['ref.data', {}]];
+      var pay = {};
+      if (q && q.kec) pay.id_kecamatan = q.kec;
+      if (!idUnit) return [['kelengkapan.ceklist', pay], ['ref.data', {}]];
       return [['kelengkapan.panel', { id_unit: idUnit }], ['ref.data', {}]];
     },
     render: function (ctx) {
@@ -286,7 +367,7 @@
       var bolehKelola = ROLE_KELOLA.indexOf(me.role) >= 0;
       var bolehVerifikasi = bolehKelola;
       var st = {
-        id_kecamatan: filterKecDef(me),
+        id_kecamatan: kecAwal(ctx.q, me),
         id_unit: unitTetap ? String(me.id_unit) : String((ctx.q && ctx.q.unit) || ''),
         tahap: unitTetap || (ctx.q && ctx.q.unit) ? 'form' : 'daftar',
         q: ''
@@ -316,13 +397,12 @@
         var h = Kom.kepala('Kelengkapan Administrasi Unit',
           'Pilih unit dulu — form unggah dokumen akan muncul setelah unit dipilih.',
           tab('kelengkapan-unit'));
-        h += '<div class="kartu kel-toolbar"><div class="filter-deret kel-filter-deret">' +
-          toolbarFilterKec(Kom.ref, me, 'kel-up-kec', st.id_kecamatan);
+        h += blokFilterKec(Kom.ref, me, 'kel-up-kec', st.id_kecamatan);
         if (bolehKelola) {
-          h += '<label class="kel-filter-cari"><span class="kel-filter-label">Cari</span>' +
-            '<input type="search" id="kel-up-cari" class="filter-pilih" placeholder="Nama unit…" value="' + esc(st.q) + '"/></label>';
+          h += '<div class="kartu kel-toolbar"><div class="filter-deret kel-filter-deret">' +
+            '<label class="kel-filter-cari"><span class="kel-filter-label">Cari</span>' +
+            '<input type="search" id="kel-up-cari" class="filter-pilih" placeholder="Nama unit…" value="' + esc(st.q) + '"/></label></div></div>';
         }
-        h += '</div></div>';
         if (!daftarUnit.length) {
           h += '<div class="kartu kosong-kartu"><div class="kosong"><strong>Belum ada unit di filter ini</strong></div></div>';
         } else {
@@ -339,7 +419,7 @@
         }
         Kom.gantiIsi(ctx.el, h);
 
-        ctx.on('#kel-up-kec', 'change', function (e, t) { st.id_kecamatan = t.value; muatDaftar(true); });
+        pasangFilterKec(ctx, st, 'kelengkapan-unit', function () { muatDaftar(true); });
         var cariDebounce;
         ctx.on('#kel-up-cari', 'input', function (e, t) {
           clearTimeout(cariDebounce);
@@ -357,7 +437,7 @@
         var panels = (d && d.panels) || [];
         var p = panels[0];
         var h = Kom.kepala('Kelengkapan Administrasi Unit',
-          'Kelengkapan KTP & rekening setiap guru di unit (pemberkasan insentif). PDF/JPG/PNG — gambar dikompres di perangkat.',
+          'Unggah SK Unit (LPPTKA), SK/KTP/rekening guru. PDF/JPG/PNG — gambar dikompres di perangkat.',
           tab('kelengkapan-unit'));
         if (bolehKelola && !unitTetap) {
           h += '<div class="kel-nav-balik"><button type="button" class="btn btn-kecil btn-ghost" id="kel-kembali-daftar">← Pilih unit lain</button></div>';
@@ -377,15 +457,56 @@
         });
       }
 
+      var batch = ctx.muat;
+      if (batch && batch.hasil && batch.hasil.length) {
+        Kom.ref = batch.hasil[batch.hasil.length - 1] || Kom.ref || {};
+        if (st.tahap === 'form' && st.id_unit) {
+          gambarForm(batch.hasil[0]);
+          return Promise.resolve();
+        }
+        daftarUnit = (batch.hasil[0] && batch.hasil[0].baris) || [];
+        gambarDaftar();
+        return Promise.resolve();
+      }
       return Q('ref.data', {}).then(function (ref) {
         Kom.ref = ref || {};
-        if (st.tahap === 'form' && st.id_unit) {
-          if (ctx.muat && ctx.muat.hasil && ctx.muat.hasil[0]) { gambarForm(ctx.muat.hasil[0]); return; }
-          return muatPanel(false);
-        }
-        if (ctx.muat && ctx.muat.hasil && ctx.muat.hasil[0]) { daftarUnit = (ctx.muat.hasil[0] && ctx.muat.hasil[0].baris) || []; gambarDaftar(); return; }
+        if (st.tahap === 'form' && st.id_unit) return muatPanel(false);
         return muatDaftar(false);
       });
     }
   };
+
+  var ROLE_JENIS = ['super_admin', 'pengurus_kota'];
+  Kom.crud({
+    id: 'kelengkapan-jenis',
+    judul: 'Jenis Dokumen Kelengkapan',
+    namaItem: 'Jenis',
+    sub: 'Master jenis berkas unit (SK Unit, SK/KTP/rekening guru). Perubahan disinkronkan otomatis saat daftar dibaca.',
+    aksi: 'kelengkapan.jenis.kelola',
+    simpan: 'kelengkapan.jenis.simpan',
+    idField: 'id_jenis',
+    cari: 'Cari nama atau kode…',
+    tambah: 'Tambah jenis',
+    bolehTambah: function (me) { return ROLE_JENIS.indexOf(me.role) >= 0; },
+    editRole: function (me) { return ROLE_JENIS.indexOf(me.role) >= 0; },
+    kolom: [
+      { key: 'urutan', label: 'Urut', lebar: '56px' },
+      { key: 'kode', label: 'Kode' },
+      { key: 'nama', label: 'Nama dokumen' },
+      { key: 'wajib', label: 'Wajib', render: function (r) { return Kom.badge(r.wajib === 'Ya' ? 'Ya' : 'Tidak', r.wajib === 'Ya' ? 'hijau' : 'abu'); } },
+      { key: 'aktif', label: 'Aktif', render: function (r) { return Kom.status(r.aktif || 'Ya'); } },
+      { key: 'deskripsi', label: 'Keterangan', render: function (r) { return esc(r.deskripsi || '—'); } }
+    ],
+    form: [
+      { name: 'kode', label: 'Kode (unik)', wajib: true, placeholder: 'SK_UNIT' },
+      { name: 'nama', label: 'Nama tampilan', wajib: true, lebar: true },
+      { name: 'urutan', label: 'Urutan', type: 'number', def: '10' },
+      { name: 'wajib', label: 'Wajib', type: 'select', opsi: [{ v: 'Ya', t: 'Ya' }, { v: 'Tidak', t: 'Tidak' }], def: 'Ya' },
+      { name: 'aktif', label: 'Aktif', type: 'select', opsi: [{ v: 'Ya', t: 'Ya' }, { v: 'Tidak', t: 'Tidak' }], def: 'Ya' },
+      { name: 'deskripsi', label: 'Deskripsi (cakupan:unit atau cakupan:guru)', type: 'textarea', lebar: true, rows: 2 }
+    ],
+    payloadList: function () { return {}; },
+    atas: function () { return tab('kelengkapan-jenis'); },
+    kosong: 'Belum ada jenis dokumen.'
+  });
 })();
