@@ -1,7 +1,7 @@
 Halaman.dashboard = {
   muat: function () {
     var bln = new Date().getMonth() + 1, thn = new Date().getFullYear();
-    return [["dash.data", { bulan: bln, tahun: thn, ringkasan_sh: false }], ["informasi.dashboard", {}]];
+    return [["dash.data", { bulan: bln, tahun: thn, ringkasan_sh: false }]];
   },
   render: function (ctx) {
     document.body.classList.add("halaman-app");
@@ -217,28 +217,31 @@ html += '<div class="grid-3"><section class="kartu"><h3>Tren Iuran & Setoran</h3
       html += '</ul></section><section class="kartu"><h3>Per Kecamatan</h3><div id="g-barh"></div></section></div>';
 
       ctx.el.innerHTML = html;
+      /* Grafik ditunda 1 frame agar KPI & kartu tampil dulu (terasa lebih cepat di HP). */
       var tren = d.tren_iuran_setoran || [];
-      var iuranJt = tren.map(function (x) { return (Number(x.iuran) || 0) / 1e6; });
-      var setoranJt = tren.map(function (x) { return (Number(x.setoran) || 0) / 1e6; });
-      var lbl = ["J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"];
-      Grafik.line(document.getElementById("g-line"), [
-        { data: iuranJt, color: "#2563EB" },
-        { data: setoranJt, color: "#16A34A" }
-      ], lbl);
-      Grafik.donut(document.getElementById("g-donut"), d.level || []);
-      Grafik.barV(document.getElementById("g-barv"), tren);
-      Grafik.barH(document.getElementById("g-barh"), d.kecamatan || []);
+      var level = d.level || [];
+      var kec = d.kecamatan || [];
+      requestAnimationFrame(function () {
+        if (typeof ctx.basi === "function" && ctx.basi()) return;
+        var iuranJt = tren.map(function (x) { return (Number(x.iuran) || 0) / 1e6; });
+        var setoranJt = tren.map(function (x) { return (Number(x.setoran) || 0) / 1e6; });
+        var lbl = ["J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"];
+        var elLine = document.getElementById("g-line");
+        if (elLine) Grafik.line(elLine, [{ data: iuranJt, color: "#2563EB" }, { data: setoranJt, color: "#16A34A" }], lbl);
+        var elDonut = document.getElementById("g-donut");
+        if (elDonut) Grafik.donut(elDonut, level);
+        var elBarV = document.getElementById("g-barv");
+        if (elBarV) Grafik.barV(elBarV, tren);
+        var elBarH = document.getElementById("g-barh");
+        if (elBarH) Grafik.barH(elBarH, kec);
+      });
     }
     function gambar(d) {
       if (d && d.tampilan === "portal") gambarPortal(d);
       else gambarEksekutif(d);
     }
 
-    if (d0) {
-      if (ctx.muat && ctx.muat.hasil && ctx.muat.hasil[1] && !d0.informasi_beranda) d0.informasi_beranda = ctx.muat.hasil[1];
-      gambar(d0);
-      return Promise.resolve();
-    }
+    if (d0) { gambar(d0); return Promise.resolve(); }
     return Q("dash.data", pay).then(gambar);
   }
 };
